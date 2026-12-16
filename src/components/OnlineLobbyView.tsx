@@ -5,6 +5,7 @@ import { GameCatalogEntry, OnlinePlayer, RoomState } from '../types';
 import { VerifiedDiscInfo } from '../lib/discScanner';
 
 interface OnlineLobbyViewProps {
+  sessionId: string;
   rooms: RoomState[];
   onlinePlayers: OnlinePlayer[];
   verifiedDiscs: VerifiedDiscInfo[];
@@ -21,9 +22,11 @@ interface OnlineLobbyViewProps {
     isPublic: boolean;
   }) => void;
   onJoinRoom: (roomId: string, roomCode?: string) => void;
+  onChallengePlayer: (targetSessionId: string) => void;
 }
 
 export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
+  sessionId,
   rooms,
   onlinePlayers,
   verifiedDiscs,
@@ -31,6 +34,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
   selectedMods,
   onCreateRoom,
   onJoinRoom,
+  onChallengePlayer,
 }) => {
   const games = BLOODY_ROAR_GAMES as GameCatalogEntry[];
   const [filterGame, setFilterGame] = useState<string>('all');
@@ -255,17 +259,29 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                       )}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {fighter ? `${fighter.name} (${fighter.beast})` : p.favoriteFighter} • {p.region}
+                      {fighter ? `${fighter.name} (${fighter.beast})` : p.favoriteFighter} •{' '}
+                      {p.activity === 'vs-cpu' ? 'Đang đánh với Máy' : p.region}
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="mono" style={{ fontWeight: 700, color: 'var(--accent-amber)' }}>
-                      {p.elo} Elo
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <div className="mono" style={{ fontWeight: 700, color: 'var(--accent-amber)' }}>
+                        {p.elo} Elo
+                      </div>
+                      <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                        <Radio size={10} style={{ verticalAlign: 'middle', marginRight: 3 }} />
+                        {p.pingMs ?? '--'} ms
+                      </div>
                     </div>
-                    <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                      <Radio size={10} style={{ verticalAlign: 'middle', marginRight: 3 }} />
-                      {p.pingMs ?? '--'} ms
-                    </div>
+                    {p.sessionId !== sessionId && p.acceptingChallenges !== false && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => onChallengePlayer(p.sessionId)}
+                      >
+                        Thách Đấu!
+                      </button>
+                    )}
                   </div>
                 </div>
               );

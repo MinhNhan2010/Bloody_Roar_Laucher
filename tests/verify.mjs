@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { parseDiscImage } from '../shared/discParserCore.js';
 import { resolveRuntimePlan } from '../desktop/runtimes.mjs';
+import { createMatchState, stepMatch, computeCpuInput } from '../shared/kumiteEngine.js';
 
 function makeSyntheticIso({ stride, dataOffset, cnfText, volumeId = 'BLOODY_ROAR' }) {
   const totalSectors = 25;
@@ -369,10 +370,64 @@ try {
   assert.equal(completed.hostProfile.elo, 1216);
   assert.equal(completed.guestProfile.elo, 1184);
 
+  // Online Challenger Interrupt ("HERE COMES A NEW CHALLENGER!")
+  host.ws.send(JSON.stringify({ type: 'set-challenger-status', acceptingChallenges: true, activity: 'vs-cpu' }));
+  guest.ws.send(JSON.stringify({ type: 'challenge-player', targetSessionId: 'host-test-001', fighterId: 'shenlong', gameId: 'br2' }));
+  const hostAlert = await host.waitFor((m) => m.type === 'challenger-alert');
+  const guestAlert = await guest.waitFor((m) => m.type === 'challenger-alert');
+  assert.equal(hostAlert.room.runtimeMode, 'kumite');
+  assert.equal(guestAlert.room.status, 'playing');
+
+  guest.ws.send(JSON.stringify({
+    type: 'kumite-sync',
+    roomId: hostAlert.room.id,
+    kind: 'input',
+    payload: { left: true, punch: true },
+  }));
+  const syncedInput = await host.waitFor((m) => m.type === 'kumite-sync' && m.kind === 'input');
+  assert.equal(syncedInput.payload.punch, true);
+
   host.ws.close();
   guest.ws.close();
-  console.log('✓ WebSocket Lobby, Netplay Gate, Mod Strip, Relay & Elo passed.');
+  console.log('✓ WebSocket Lobby, Netplay Gate, Challenger Interrupt, Relay & Elo passed.');
 } finally {
   serverProc.kill('SIGTERM');
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
 }
+
+console.log('4. Testing 60Hz Kumite Engine (CPU AI, Beastorize, Wall Break & K.O.)...');
+{
+  const m = createMatchState({ mode: 'cpu', p1FighterId: 'yugo', p2FighterId: 'shenlong', difficulty: 'hard' });
+  // Advance past 55-frame intro
+  for (let i = 0; i < 60; i += 1) stepMatch(m, {}, {});
+  assert.equal(m.phase, 'fight');
+
+  // Verify CPU AI walks toward P1 when far
+  const cpuAct = computeCpuInput(m, 'hard');
+  assert.equal(cpuAct.left, true);
+
+  // Move P1 near P2 and test Beastorize transformation (gauge starts at 55 >= 50)
+  m.p1.x = m.p2.x - 60;
+  stepMatch(m, { beast: true }, {});
+  assert.equal(m.p1.isBeast, true);
+  assert.equal(m.callout, 'BEASTORIZE!');
+
+  // Test Wall Break -> Ring-Out mechanic
+  m.p2.x = 812;
+  m.p2.vx = 10;
+  m.p2.state = 'hitstun';
+  m.rightWallHp = 64;
+  stepMatch(m, {}, {});
+  assert.equal(m.rightWallBroken, true);
+  assert.equal(m.callout, 'WALL BREAK!');
+
+  // Knock P2 out past broken right wall
+  m.p2.x = 832;
+  m.p2.vx = 6;
+  m.p2.state = 'knockdown';
+  stepMatch(m, {}, {});
+  assert.equal(m.phase, 'roundEnd');
+  assert.equal(m.endReason, 'RING OUT!');
+  assert.equal(m.p1Wins, 1);
+}
+console.log('✓ 60Hz Kumite Engine passed.');

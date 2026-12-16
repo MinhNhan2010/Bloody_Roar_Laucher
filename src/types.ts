@@ -71,6 +71,8 @@ export interface OnlinePlayer {
   pingMs: number | null;
   desktopConnected: boolean;
   verifiedDiscCount: number;
+  acceptingChallenges?: boolean;
+  activity?: string;
 }
 
 export interface RoomMessage {
@@ -90,7 +92,7 @@ export interface RoomState {
   discRegion: string;
   discSerial: string;
   discFingerprint: string;
-  runtimeMode: 'browser' | 'desktop';
+  runtimeMode: 'browser' | 'desktop' | 'kumite';
   modPlan: string[];
   effectiveModPlan: string[];
   strippedMods: string[];

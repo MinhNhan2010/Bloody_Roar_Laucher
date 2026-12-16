@@ -1,0 +1,1123 @@
+/**
+ * Bloody Roar Zoanthrope Kumite — 60 Hz Fighting Simulation, CPU AI & Canvas Renderer.
+ * Zero external dependencies; shared across Web UI, Node.js tests, and interactive artifacts.
+ */
+
+export const ARENA_WIDTH = 860;
+export const ARENA_HEIGHT = 330;
+export const ARENA_LEFT = 46;
+export const ARENA_RIGHT = 814;
+export const GROUND_Y = 266;
+export const MAX_HP = 240;
+export const WALL_MAX_HP = 256; // 0x100 from Bloody Roar Extreme
+
+export const KUMITE_FIGHTERS = [
+  {
+    id: 'yugo',
+    name: 'Yugo Ogami',
+    beast: 'Wolf',
+    era: 'BR1',
+    color: '#d9261c',
+    beastColor: '#f59e0b',
+    speed: 4.8,
+    reach: 70,
+    power: 1.0,
+    driveName: 'Spiral Fang',
+  },
+  {
+    id: 'long',
+    name: 'Long (Shin)',
+    beast: 'Tiger',
+    era: 'BR1',
+    color: '#ea580c',
+    beastColor: '#fbbf24',
+    speed: 4.9,
+    reach: 72,
+    power: 1.02,
+    driveName: 'Zenith Furor',
+  },
+  {
+    id: 'shenlong',
+    name: 'Shenlong',
+    beast: 'Blood Tiger',
+    era: 'BR2',
+    color: '#b91c1c',
+    beastColor: '#ef4444',
+    speed: 5.0,
+    reach: 74,
+    power: 1.1,
+    driveName: 'Tiger Darkness',
+  },
+  {
+    id: 'bakuryu',
+    name: 'Bakuryu',
+    beast: 'Mole',
+    era: 'BR2',
+    color: '#475569',
+    beastColor: '#38bdf8',
+    speed: 5.6,
+    reach: 64,
+    power: 0.94,
+    driveName: 'Smoking Cannon',
+  },
+  {
+    id: 'uriko',
+    name: 'Uriko',
+    beast: 'Half-Beast',
+    era: 'BR2',
+    color: '#e11d48',
+    beastColor: '#fb7185',
+    speed: 5.5,
+    reach: 62,
+    power: 0.92,
+    driveName: 'Cat Pounce Barrage',
+  },
+  {
+    id: 'stun',
+    name: 'Stun',
+    beast: 'Insect',
+    era: 'BR2',
+    color: '#059669',
+    beastColor: '#34d399',
+    speed: 4.0,
+    reach: 80,
+    power: 1.2,
+    driveName: 'VTOL Bash',
+  },
+  {
+    id: 'xion',
+    name: 'Xion',
+    beast: 'Unborn',
+    era: 'BR3',
+    color: '#991b1b',
+    beastColor: '#f97316',
+    speed: 5.1,
+    reach: 78,
+    power: 1.08,
+    driveName: 'Chaos Burst',
+  },
+  {
+    id: 'cronos',
+    name: 'Cronos',
+    beast: 'Phoenix',
+    era: 'Extreme',
+    color: '#b45309',
+    beastColor: '#fde047',
+    speed: 5.2,
+    reach: 73,
+    power: 1.06,
+    driveName: 'Phoenix Talon',
+  },
+  {
+    id: 'reiji',
+    name: 'Reiji',
+    beast: 'Crow',
+    era: 'BR4',
+    color: '#334155',
+    beastColor: '#f87171',
+    speed: 5.4,
+    reach: 74,
+    power: 1.12,
+    driveName: 'Yatagarasu Dive',
+  },
+];
+
+export const ARCADE_LADDER_STAGES = [
+  { stage: 1, gameLabel: 'Bloody Roar 1 (PS1)', fighterId: 'yugo', cpuName: 'CPU Yugo (BR1)', difficulty: 'easy' },
+  { stage: 2, gameLabel: 'Bloody Roar II (PS1)', fighterId: 'shenlong', cpuName: 'CPU Shenlong (BR2)', difficulty: 'normal' },
+  { stage: 3, gameLabel: 'Bloody Roar 3 (PS2)', fighterId: 'xion', cpuName: 'CPU Xion (BR3)', difficulty: 'normal' },
+  { stage: 4, gameLabel: 'Primal Fury / Extreme', fighterId: 'cronos', cpuName: 'CPU Cronos (Extreme)', difficulty: 'hard' },
+  { stage: 5, gameLabel: 'Bloody Roar 4 (Final Boss)', fighterId: 'reiji', cpuName: 'BOSS Reiji (BR4)', difficulty: 'hard' },
+];
+
+export function getKumiteFighter(id) {
+  return KUMITE_FIGHTERS.find((f) => f.id === id) || KUMITE_FIGHTERS[0];
+}
+
+function createFighterState(slot, fighterId, label, x, facing) {
+  return {
+    slot,
+    fighterId: getKumiteFighter(fighterId).id,
+    label: label || getKumiteFighter(fighterId).name,
+    x,
+    y: GROUND_Y,
+    vx: 0,
+    vy: 0,
+    facing, // 1 right, -1 left
+    hp: MAX_HP,
+    recoverableHp: MAX_HP,
+    beastGauge: 55, // Start with half beast gauge like Arcade BR2/3
+    isBeast: false,
+    state: 'idle', // idle | walk | crouch | jump | attack | guard | hitstun | knockdown | transform | drive
+    stateFrame: 0,
+    moveName: '',
+    moveHitChecked: false,
+    moveStartup: 0,
+    moveActive: 0,
+    moveTotal: 0,
+    moveDamage: 0,
+    moveReach: 0,
+    movePush: 0,
+    moveKnockdown: false,
+    comboStep: 0,
+    comboReceived: 0,
+    invulnFrames: 0,
+    prevButtons: {},
+  };
+}
+
+export function createMatchState({
+  mode = 'cpu', // 'cpu' | 'arcade' | 'local2p' | 'online'
+  p1FighterId = 'yugo',
+  p2FighterId = 'shenlong',
+  p1Name = 'P1',
+  p2Name = 'CPU',
+  difficulty = 'normal',
+  arcadeStage = 1,
+} = {}) {
+  return {
+    mode,
+    difficulty,
+    arcadeStage,
+    round: 1,
+    roundsToWin: 2,
+    p1Wins: 0,
+    p2Wins: 0,
+    timerFrames: 60 * 60,
+    phase: 'intro', // intro | fight | roundEnd | matchOver
+    phaseFrames: 55,
+    callout: 'ROUND 1',
+    calloutTimer: 55,
+    superFreeze: 0,
+    hitStop: 0,
+    leftWallHp: WALL_MAX_HP,
+    rightWallHp: WALL_MAX_HP,
+    leftWallBroken: false,
+    rightWallBroken: false,
+    winnerSlot: 0, // 0 none, 1 p1, 2 p2
+    endReason: '',
+    p1: createFighterState(1, p1FighterId, p1Name, 250, 1),
+    p2: createFighterState(2, p2FighterId, p2Name, 610, -1),
+    sparks: [],
+    frameCount: 0,
+    events: [],
+  };
+}
+
+export function resetRoundState(match) {
+  const p1f = match.p1.fighterId;
+  const p2f = match.p2.fighterId;
+  const p1Name = match.p1.label;
+  const p2Name = match.p2.label;
+  const keepP1Gauge = Math.max(50, match.p1.beastGauge);
+  const keepP2Gauge = Math.max(50, match.p2.beastGauge);
+
+  match.p1 = createFighterState(1, p1f, p1Name, 250, 1);
+  match.p2 = createFighterState(2, p2f, p2Name, 610, -1);
+  match.p1.beastGauge = keepP1Gauge;
+  match.p2.beastGauge = keepP2Gauge;
+  match.timerFrames = 60 * 60;
+  match.leftWallHp = WALL_MAX_HP;
+  match.rightWallHp = WALL_MAX_HP;
+  match.leftWallBroken = false;
+  match.rightWallBroken = false;
+  match.phase = 'intro';
+  match.phaseFrames = 55;
+  match.callout = `ROUND ${match.round}`;
+  match.calloutTimer = 55;
+  match.superFreeze = 0;
+  match.hitStop = 0;
+  match.sparks = [];
+  match.endReason = '';
+}
+
+function addSpark(match, x, y, color, count = 8) {
+  for (let i = 0; i < count; i += 1) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const spd = 2.5 + Math.random() * 4.5;
+    match.sparks.push({
+      x,
+      y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd - 1.2,
+      life: 16 + Math.floor(Math.random() * 8),
+      color,
+    });
+  }
+}
+
+function justPressed(fighter, input, key) {
+  return Boolean(input[key]) && !Boolean(fighter.prevButtons[key]);
+}
+
+function startAttack(fighter, def, config) {
+  const dmgScale = (fighter.isBeast ? 1.24 : 1.0) * def.power;
+  fighter.state = config.state || 'attack';
+  fighter.stateFrame = 0;
+  fighter.moveName = config.name;
+  fighter.moveHitChecked = false;
+  fighter.moveStartup = config.startup;
+  fighter.moveActive = config.active;
+  fighter.moveTotal = config.total;
+  fighter.moveDamage = Math.round(config.damage * dmgScale);
+  fighter.moveReach = Math.round(def.reach + (config.reachBonus || 0) + (fighter.isBeast ? 10 : 0));
+  fighter.movePush = config.push;
+  fighter.moveKnockdown = Boolean(config.knockdown);
+  if (config.vx) fighter.vx = fighter.facing * config.vx;
+  if (config.vy) fighter.vy = config.vy;
+}
+
+function handleFighterInput(match, f, opp, input) {
+  const def = getKumiteFighter(f.fighterId);
+  const onGround = f.y >= GROUND_Y;
+
+  if (f.state === 'hitstun' || f.state === 'knockdown') {
+    return;
+  }
+
+  // Allow 3-hit Punch chain cancel during recovery or late active
+  const canChainPunch =
+    f.state === 'attack' &&
+    f.moveName.startsWith('PUNCH') &&
+    f.stateFrame >= f.moveStartup + 2 &&
+    f.comboStep < 3 &&
+    justPressed(f, input, 'punch');
+
+  if (canChainPunch) {
+    f.comboStep += 1;
+    startAttack(f, def, {
+      name: `PUNCH_${f.comboStep}`,
+      startup: 4,
+      active: 4,
+      total: 15,
+      damage: f.comboStep === 3 ? 20 : 12,
+      reachBonus: f.comboStep === 3 ? 12 : 2,
+      push: f.comboStep === 3 ? 12 : 4,
+      knockdown: f.comboStep === 3,
+      vx: 3.2,
+    });
+    return;
+  }
+
+  if (f.state === 'attack' || f.state === 'transform' || f.state === 'drive') {
+    return;
+  }
+
+  // Face opponent automatically when idle/walking/guarding on ground
+  if (onGround) {
+    f.facing = opp.x >= f.x ? 1 : -1;
+  }
+
+  // Beast Drive Super (V)
+  if (onGround && f.isBeast && f.beastGauge >= 25 && justPressed(f, input, 'drive')) {
+    f.beastGauge = 0;
+    f.invulnFrames = 26;
+    match.superFreeze = 22;
+    match.callout = `${def.driveName.toUpperCase()}!`;
+    match.calloutTimer = 46;
+    match.events.push('beast');
+    startAttack(f, def, {
+      state: 'drive',
+      name: 'BEAST_DRIVE',
+      startup: 7,
+      active: 14,
+      total: 32,
+      damage: 48,
+      reachBonus: 36,
+      push: 22,
+      knockdown: true,
+      vx: 10.5,
+    });
+    return;
+  }
+
+  // Beastorize Transform / Beast Claw (C)
+  if (onGround && justPressed(f, input, 'beast')) {
+    if (!f.isBeast && f.beastGauge >= 50) {
+      f.isBeast = true;
+      f.hp = Math.min(MAX_HP, Math.max(f.hp, f.recoverableHp));
+      f.invulnFrames = 20;
+      match.callout = 'BEASTORIZE!';
+      match.calloutTimer = 34;
+      match.events.push('beast');
+      addSpark(match, f.x, f.y - 50, def.beastColor, 14);
+      startAttack(f, def, {
+        state: 'transform',
+        name: 'BEAST_SHOCKWAVE',
+        startup: 3,
+        active: 8,
+        total: 18,
+        damage: 10,
+        reachBonus: 32,
+        push: 16,
+        knockdown: true,
+      });
+      return;
+    }
+    startAttack(f, def, {
+      name: f.isBeast ? 'BEAST_CLAW' : 'HEAVY_STRIKE',
+      startup: 6,
+      active: 5,
+      total: 21,
+      damage: f.isBeast ? 24 : 17,
+      reachBonus: 16,
+      push: 12,
+      knockdown: true,
+      vx: 4.5,
+    });
+    return;
+  }
+
+  // Guard or Close Throw (Q)
+  if (onGround && input.guard) {
+    const pressingForward = (f.facing === 1 && input.right) || (f.facing === -1 && input.left);
+    if (pressingForward && Math.abs(opp.x - f.x) <= 72 && opp.y >= GROUND_Y - 12 && justPressed(f, input, 'guard')) {
+      startAttack(f, def, {
+        name: 'THROW',
+        startup: 4,
+        active: 4,
+        total: 22,
+        damage: 28,
+        reachBonus: 6,
+        push: 22,
+        knockdown: true,
+      });
+      return;
+    }
+    f.state = 'guard';
+    f.vx = 0;
+    return;
+  }
+
+  // Attacks (Punch Z / Kick X)
+  if (justPressed(f, input, 'punch')) {
+    f.comboStep = 1;
+    startAttack(f, def, {
+      name: 'PUNCH_1',
+      startup: 4,
+      active: 4,
+      total: 14,
+      damage: 11,
+      reachBonus: 0,
+      push: 4,
+      knockdown: false,
+      vx: onGround ? 2.0 : 0,
+    });
+    return;
+  }
+
+  if (justPressed(f, input, 'kick')) {
+    if (!onGround) {
+      startAttack(f, def, {
+        name: 'AIR_KICK',
+        startup: 4,
+        active: 9,
+        total: 18,
+        damage: 18,
+        reachBonus: 10,
+        push: 9,
+        knockdown: false,
+      });
+    } else if (input.down) {
+      startAttack(f, def, {
+        name: 'LOW_SWEEP',
+        startup: 6,
+        active: 5,
+        total: 22,
+        damage: 18,
+        reachBonus: 14,
+        push: 8,
+        knockdown: true,
+      });
+    } else {
+      startAttack(f, def, {
+        name: 'HEAVY_KICK',
+        startup: 6,
+        active: 5,
+        total: 20,
+        damage: 20,
+        reachBonus: 16,
+        push: 12,
+        knockdown: false,
+        vx: 3.0,
+      });
+    }
+    return;
+  }
+
+  // Movement
+  if (onGround) {
+    if (input.up) {
+      f.vy = -12.6;
+      f.vx = input.left ? -def.speed * 1.15 : input.right ? def.speed * 1.15 : 0;
+      f.state = 'jump';
+      f.stateFrame = 0;
+    } else if (input.down) {
+      f.state = 'crouch';
+      f.vx = 0;
+    } else if (input.left) {
+      f.state = 'walk';
+      f.vx = -def.speed * (f.isBeast ? 1.12 : 1.0);
+    } else if (input.right) {
+      f.state = 'walk';
+      f.vx = def.speed * (f.isBeast ? 1.12 : 1.0);
+    } else {
+      f.state = 'idle';
+      f.vx = 0;
+    }
+  }
+}
+
+function advanceFighterPhysics(match, f) {
+  f.stateFrame += 1;
+  if (f.invulnFrames > 0) f.invulnFrames -= 1;
+
+  // Passive Beast Gauge regeneration
+  if (match.phase === 'fight') {
+    if (!f.isBeast) {
+      f.beastGauge = Math.min(100, f.beastGauge + 0.08);
+    }
+  }
+
+  f.x += f.vx;
+  if (f.y < GROUND_Y || f.vy !== 0) {
+    f.y += f.vy;
+    f.vy += 0.68;
+    if (f.y >= GROUND_Y) {
+      f.y = GROUND_Y;
+      f.vy = 0;
+      if (f.state === 'jump' || f.state === 'attack') {
+        f.state = 'idle';
+        f.vx = 0;
+      }
+    }
+  } else {
+    f.vx *= 0.78;
+    if (Math.abs(f.vx) < 0.2) f.vx = 0;
+  }
+
+  // Wall collision & Ring-Out check
+  if (f.x < ARENA_LEFT) {
+    if (match.leftWallBroken && (f.state === 'hitstun' || f.state === 'knockdown')) {
+      if (f.x < ARENA_LEFT - 16) {
+        f.hp = 0;
+        match.endReason = 'RING OUT!';
+        match.events.push('ko');
+      }
+    } else {
+      f.x = ARENA_LEFT;
+      if (f.state === 'hitstun' && Math.abs(f.vx) > 4 && !match.leftWallBroken) {
+        match.leftWallHp = Math.max(0, match.leftWallHp - 64);
+        f.hp = Math.max(0, f.hp - 12);
+        f.vx = 4;
+        addSpark(match, ARENA_LEFT + 6, f.y - 48, '#f59e0b', 10);
+        if (match.leftWallHp === 0) {
+          match.leftWallBroken = true;
+          match.callout = 'WALL BREAK!';
+          match.calloutTimer = 42;
+          match.events.push('wallBreak');
+        }
+      }
+    }
+  }
+
+  if (f.x > ARENA_RIGHT) {
+    if (match.rightWallBroken && (f.state === 'hitstun' || f.state === 'knockdown')) {
+      if (f.x > ARENA_RIGHT + 16) {
+        f.hp = 0;
+        match.endReason = 'RING OUT!';
+        match.events.push('ko');
+      }
+    } else {
+      f.x = ARENA_RIGHT;
+      if (f.state === 'hitstun' && Math.abs(f.vx) > 4 && !match.rightWallBroken) {
+        match.rightWallHp = Math.max(0, match.rightWallHp - 64);
+        f.hp = Math.max(0, f.hp - 12);
+        f.vx = -4;
+        addSpark(match, ARENA_RIGHT - 6, f.y - 48, '#f59e0b', 10);
+        if (match.rightWallHp === 0) {
+          match.rightWallBroken = true;
+          match.callout = 'WALL BREAK!';
+          match.calloutTimer = 42;
+          match.events.push('wallBreak');
+        }
+      }
+    }
+  }
+
+  // State completion transitions
+  if (
+    (f.state === 'attack' || f.state === 'transform' || f.state === 'drive') &&
+    f.stateFrame >= f.moveTotal
+  ) {
+    f.state = 'idle';
+    f.stateFrame = 0;
+    f.comboStep = 0;
+  } else if (f.state === 'hitstun' && f.stateFrame >= 17) {
+    f.state = 'idle';
+    f.stateFrame = 0;
+    f.comboReceived = 0;
+  } else if (f.state === 'knockdown' && f.stateFrame >= 32) {
+    f.state = 'idle';
+    f.stateFrame = 0;
+    f.invulnFrames = 14;
+    f.comboReceived = 0;
+  }
+}
+
+function resolveHitCheck(match, attacker, defender) {
+  if (
+    attacker.state !== 'attack' &&
+    attacker.state !== 'transform' &&
+    attacker.state !== 'drive'
+  ) {
+    return;
+  }
+  if (attacker.moveHitChecked) return;
+  if (
+    attacker.stateFrame < attacker.moveStartup ||
+    attacker.stateFrame > attacker.moveStartup + attacker.moveActive
+  ) {
+    return;
+  }
+  if (defender.invulnFrames > 0 || defender.hp <= 0) return;
+
+  const dx = defender.x - attacker.x;
+  const inFront = attacker.facing === 1 ? dx >= -16 && dx <= attacker.moveReach : dx <= 16 && dx >= -attacker.moveReach;
+  const dy = Math.abs(defender.y - attacker.y);
+  if (!inFront || dy > 78) return;
+
+  attacker.moveHitChecked = true;
+  const isThrow = attacker.moveName === 'THROW';
+  const isLow = attacker.moveName === 'LOW_SWEEP';
+  const blocking =
+    !isThrow &&
+    defender.state === 'guard' &&
+    (!isLow || defender.y < GROUND_Y);
+
+  if (blocking) {
+    const chip = attacker.isBeast ? Math.max(2, Math.round(attacker.moveDamage * 0.16)) : 0;
+    defender.hp = Math.max(1, defender.hp - chip);
+    defender.vx = attacker.facing * (attacker.movePush * 0.55);
+    attacker.beastGauge = Math.min(100, attacker.beastGauge + 4);
+    match.hitStop = 3;
+    match.events.push('block');
+    addSpark(match, (attacker.x + defender.x) / 2, defender.y - 52, '#38bdf8', 5);
+    return;
+  }
+
+  const dmg = attacker.moveDamage;
+  defender.hp = Math.max(0, defender.hp - dmg);
+  defender.recoverableHp = Math.min(
+    MAX_HP,
+    Math.max(defender.hp, defender.recoverableHp - Math.round(dmg * 0.45))
+  );
+  defender.comboReceived += 1;
+
+  if (defender.isBeast) {
+    defender.beastGauge = Math.max(0, defender.beastGauge - Math.round(dmg * 0.7));
+    if (defender.beastGauge === 0) {
+      defender.isBeast = false;
+      match.callout = 'BEAST BREAK!';
+      match.calloutTimer = 36;
+      match.events.push('wallBreak');
+    }
+  } else {
+    defender.beastGauge = Math.min(100, defender.beastGauge + Math.round(dmg * 0.55));
+  }
+  attacker.beastGauge = Math.min(100, attacker.beastGauge + (attacker.isBeast ? 0 : 8));
+
+  defender.state = attacker.moveKnockdown ? 'knockdown' : 'hitstun';
+  defender.stateFrame = 0;
+  defender.vx = attacker.facing * attacker.movePush;
+  if (attacker.moveKnockdown) {
+    defender.vy = -5.6;
+  }
+
+  match.hitStop = attacker.moveKnockdown ? 6 : 3;
+  match.events.push(attacker.moveKnockdown ? 'heavy' : 'hit');
+  addSpark(
+    match,
+    (attacker.x + defender.x) / 2,
+    defender.y - 50,
+    attacker.isBeast ? '#f59e0b' : '#ef4444',
+    attacker.moveKnockdown ? 12 : 7
+  );
+}
+
+/**
+ * Generates CPU AI input based on match state and difficulty ('easy' | 'normal' | 'hard').
+ */
+export function computeCpuInput(match, difficulty = 'normal') {
+  const cpu = match.p2;
+  const opp = match.p1;
+  const input = {
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+    punch: false,
+    kick: false,
+    beast: false,
+    guard: false,
+    drive: false,
+  };
+
+  if (match.phase !== 'fight') return input;
+
+  const dx = opp.x - cpu.x;
+  const dist = Math.abs(dx);
+  const towardLeft = dx < 0;
+  const aggro = difficulty === 'hard' ? 0.88 : difficulty === 'normal' ? 0.58 : 0.28;
+  const guardChance = difficulty === 'hard' ? 0.82 : difficulty === 'normal' ? 0.48 : 0.16;
+
+  // Transform to Beast when gauge >= 65
+  if (!cpu.isBeast && cpu.beastGauge >= 65 && (match.frameCount % 15 === 0)) {
+    input.beast = true;
+    return input;
+  }
+
+  // Unleash Beast Drive finisher when in Beast & in range
+  if (cpu.isBeast && cpu.beastGauge >= 30 && dist < 130 && Math.random() < (difficulty === 'hard' ? 0.14 : 0.05)) {
+    input.drive = true;
+    return input;
+  }
+
+  // Defensive Guard if P1 is attacking nearby
+  if (
+    (opp.state === 'attack' || opp.state === 'drive') &&
+    dist < 105 &&
+    Math.random() < guardChance
+  ) {
+    input.guard = true;
+    return input;
+  }
+
+  // Keep pressure or move in
+  if (dist > 82) {
+    if (towardLeft) input.left = true;
+    else input.right = true;
+    if (dist > 220 && Math.random() < 0.025 * aggro) {
+      input.up = true;
+    }
+    return input;
+  }
+
+  // Anti-air if P1 jumped
+  if (opp.y < GROUND_Y - 26 && Math.random() < 0.15 * aggro) {
+    input.kick = true;
+    return input;
+  }
+
+  // Close-range mixups: punch chain, sweep, guard-break throw, beast claw
+  const roll = Math.random();
+  if (roll < 0.14 * aggro) {
+    input.punch = true;
+  } else if (roll < 0.22 * aggro) {
+    input.kick = true;
+    if (opp.state === 'guard') input.down = true;
+  } else if (roll < 0.26 * aggro && dist < 68 && opp.state === 'guard') {
+    if (towardLeft) input.left = true;
+    else input.right = true;
+    input.guard = true;
+  } else if (roll < 0.30 * aggro && cpu.isBeast) {
+    input.beast = true;
+  } else if (dist > 56) {
+    if (towardLeft) input.left = true;
+    else input.right = true;
+  }
+
+  return input;
+}
+
+/**
+ * Advances simulation by one 60 Hz frame.
+ */
+export function stepMatch(match, p1Input = {}, p2Input = {}) {
+  match.events = [];
+  match.frameCount += 1;
+
+  if (match.calloutTimer > 0) match.calloutTimer -= 1;
+
+  // Update sparks even during freeze
+  match.sparks = match.sparks.filter((s) => {
+    s.x += s.vx;
+    s.y += s.vy;
+    s.vy += 0.25;
+    s.life -= 1;
+    return s.life > 0;
+  });
+
+  if (match.superFreeze > 0) {
+    match.superFreeze -= 1;
+    return match;
+  }
+
+  if (match.hitStop > 0) {
+    match.hitStop -= 1;
+    return match;
+  }
+
+  if (match.phase === 'intro') {
+    match.phaseFrames -= 1;
+    if (match.phaseFrames === 20) {
+      match.callout = 'FIGHT!';
+      match.calloutTimer = 28;
+    }
+    if (match.phaseFrames <= 0) {
+      match.phase = 'fight';
+    }
+    return match;
+  }
+
+  if (match.phase === 'roundEnd') {
+    match.phaseFrames -= 1;
+    if (match.phaseFrames <= 0) {
+      if (match.p1Wins >= match.roundsToWin || match.p2Wins >= match.roundsToWin) {
+        match.phase = 'matchOver';
+        match.winnerSlot = match.p1Wins >= match.roundsToWin ? 1 : 2;
+        match.callout = match.winnerSlot === 1 ? `${match.p1.label} WINS!` : `${match.p2.label} WINS!`;
+        match.calloutTimer = 9999;
+      } else {
+        match.round += 1;
+        resetRoundState(match);
+      }
+    }
+    return match;
+  }
+
+  if (match.phase === 'matchOver') {
+    return match;
+  }
+
+  // Active Fight Phase
+  if (match.timerFrames > 0) match.timerFrames -= 1;
+
+  handleFighterInput(match, match.p1, match.p2, p1Input);
+  handleFighterInput(match, match.p2, match.p1, p2Input);
+
+  advanceFighterPhysics(match, match.p1);
+  advanceFighterPhysics(match, match.p2);
+
+  // Body pushbox separation
+  const sep = Math.abs(match.p1.x - match.p2.x);
+  const dyBody = Math.abs(match.p1.y - match.p2.y);
+  if (sep < 38 && dyBody < 56) {
+    const pushHalf = (38 - sep) / 2;
+    if (match.p1.x <= match.p2.x) {
+      match.p1.x = Math.max(ARENA_LEFT, match.p1.x - pushHalf);
+      match.p2.x = Math.min(ARENA_RIGHT, match.p2.x + pushHalf);
+    } else {
+      match.p2.x = Math.max(ARENA_LEFT, match.p2.x - pushHalf);
+      match.p1.x = Math.min(ARENA_RIGHT, match.p1.x + pushHalf);
+    }
+  }
+
+  resolveHitCheck(match, match.p1, match.p2);
+  resolveHitCheck(match, match.p2, match.p1);
+
+  match.p1.prevButtons = { ...p1Input };
+  match.p2.prevButtons = { ...p2Input };
+
+  // Check K.O. / Ring Out / Time Over
+  if (match.p1.hp <= 0 || match.p2.hp <= 0 || match.timerFrames === 0) {
+    match.phase = 'roundEnd';
+    match.phaseFrames = 90;
+    if (match.p1.hp <= 0 && match.p2.hp <= 0) {
+      match.p1Wins += 1;
+      match.p2Wins += 1;
+      match.callout = 'DOUBLE K.O.!';
+    } else if (match.p2.hp <= 0) {
+      match.p1Wins += 1;
+      match.callout = match.endReason || 'K.O.!';
+    } else if (match.p1.hp <= 0) {
+      match.p2Wins += 1;
+      match.callout = match.endReason || 'K.O.!';
+    } else {
+      match.callout = 'TIME OVER!';
+      if (match.p1.hp >= match.p2.hp) match.p1Wins += 1;
+      else match.p2Wins += 1;
+    }
+    match.calloutTimer = 90;
+    match.events.push('ko');
+  }
+
+  return match;
+}
+
+function drawFighterBody(ctx, f, palette) {
+  const def = getKumiteFighter(f.fighterId);
+  const bodyColor = f.isBeast ? def.beastColor : def.color;
+  const isCrouch = f.state === 'crouch';
+  const height = isCrouch ? 50 : 76;
+  const topY = f.y - height;
+
+  ctx.save();
+  ctx.translate(f.x, 0);
+
+  // Beast Aura
+  if (f.isBeast) {
+    ctx.fillStyle = `${def.beastColor}33`;
+    ctx.beginPath();
+    ctx.ellipse(0, f.y - height / 2, 32, height * 0.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, GROUND_Y + 4, 22, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Knockdown rotation
+  if (f.state === 'knockdown') {
+    ctx.translate(0, f.y - 16);
+    ctx.rotate(-f.facing * 1.35);
+    ctx.translate(0, -(f.y - 16));
+  }
+
+  // Legs
+  const stride = f.state === 'walk' ? Math.sin(f.stateFrame * 0.35) * 9 : 0;
+  ctx.strokeStyle = palette.fg;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-7, f.y - 30);
+  ctx.lineTo(-10 + stride, f.y);
+  ctx.moveTo(7, f.y - 30);
+  ctx.lineTo(10 - stride, f.y);
+  ctx.stroke();
+
+  // Torso
+  ctx.fillStyle = bodyColor;
+  ctx.fillRect(-15, topY + 20, 30, height - 44);
+
+  // Head + Beast Ears/Horns/Wings
+  ctx.fillStyle = f.state === 'hitstun' ? '#ffffff' : bodyColor;
+  ctx.beginPath();
+  ctx.arc(0, topY + 12, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (f.isBeast) {
+    // Beast ears / talons
+    ctx.fillStyle = palette.warn;
+    ctx.beginPath();
+    ctx.moveTo(-10, topY + 6);
+    ctx.lineTo(-16, topY - 10);
+    ctx.lineTo(-2, topY + 2);
+    ctx.moveTo(10, topY + 6);
+    ctx.lineTo(16, topY - 10);
+    ctx.lineTo(2, topY + 2);
+    ctx.fill();
+  }
+
+  // Eyes direction
+  ctx.fillStyle = f.isBeast ? '#ffffff' : palette.bg;
+  ctx.fillRect(f.facing === 1 ? 4 : -9, topY + 9, 5, 3);
+
+  // Attack limb extension or Guard shield
+  if (f.state === 'guard') {
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(f.facing * 16, topY + 34, 24, -1.1, 1.1);
+    ctx.stroke();
+  } else if (
+    (f.state === 'attack' || f.state === 'drive' || f.state === 'transform') &&
+    f.stateFrame >= f.moveStartup &&
+    f.stateFrame <= f.moveStartup + f.moveActive + 4
+  ) {
+    const ext = Math.min(68, f.moveReach - 18);
+    ctx.strokeStyle = f.isBeast ? def.beastColor : palette.warn;
+    ctx.lineWidth = f.isBeast ? 10 : 7;
+    ctx.beginPath();
+    ctx.moveTo(f.facing * 10, topY + (f.moveName.includes('KICK') || f.moveName.includes('SWEEP') ? 46 : 28));
+    ctx.lineTo(
+      f.facing * (12 + ext),
+      topY + (f.moveName === 'LOW_SWEEP' ? height - 6 : f.moveName.includes('KICK') ? 38 : 26)
+    );
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export function renderMatchCanvas(ctx, match, palette = {}) {
+  const colors = {
+    bg: palette.bg || '#141110',
+    fg: palette.fg || '#f2eee9',
+    muted: palette.muted || '#9c948c',
+    primary: palette.primary || '#d9261c',
+    warn: palette.warn || '#f59e0b',
+    ok: palette.ok || '#22c55e',
+  };
+
+  ctx.clearRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+
+  // Background (Darkens during Beast Drive Super Freeze)
+  ctx.fillStyle = match.superFreeze > 0 ? '#050204' : colors.bg;
+  ctx.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+
+  // Arena Floor Grid Line
+  ctx.strokeStyle = colors.muted;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(20, GROUND_Y + 2);
+  ctx.lineTo(ARENA_WIDTH - 20, GROUND_Y + 2);
+  ctx.stroke();
+
+  // Destructible Walls (Left & Right)
+  const drawWall = (x, hp, broken) => {
+    if (broken) {
+      ctx.fillStyle = `${colors.muted}44`;
+      ctx.fillRect(x - 6, GROUND_Y - 12, 12, 14);
+      return;
+    }
+    const ratio = hp / WALL_MAX_HP;
+    ctx.fillStyle = ratio > 0.5 ? colors.muted : colors.primary;
+    ctx.fillRect(x - 6, 86, 12, GROUND_Y - 84);
+    ctx.fillStyle = colors.warn;
+    ctx.fillRect(x - 6, 80, 12 * ratio, 4);
+  };
+  drawWall(ARENA_LEFT - 12, match.leftWallHp, match.leftWallBroken);
+  drawWall(ARENA_RIGHT + 12, match.rightWallHp, match.rightWallBroken);
+
+  // Fighters
+  drawFighterBody(ctx, match.p1, colors);
+  drawFighterBody(ctx, match.p2, colors);
+
+  // Sparks
+  for (const s of match.sparks) {
+    ctx.fillStyle = s.color;
+    ctx.fillRect(s.x - 2, s.y - 2, 5, 5);
+  }
+
+  // Top Arcade HUD (Health + Blue Recoverable HP + Beast Gauge + Timer)
+  const barW = 310;
+  // P1 Bar (right-aligned toward center)
+  ctx.fillStyle = '#00000055';
+  ctx.fillRect(36, 18, barW, 16);
+  ctx.fillStyle = '#38bdf877'; // Recoverable blue health
+  ctx.fillRect(36 + barW * (1 - match.p1.recoverableHp / MAX_HP), 18, barW * (match.p1.recoverableHp / MAX_HP), 16);
+  ctx.fillStyle = colors.primary;
+  ctx.fillRect(36 + barW * (1 - match.p1.hp / MAX_HP), 18, barW * (match.p1.hp / MAX_HP), 16);
+
+  // P2 Bar (left-aligned from center)
+  const p2BarX = ARENA_WIDTH - 36 - barW;
+  ctx.fillStyle = '#00000055';
+  ctx.fillRect(p2BarX, 18, barW, 16);
+  ctx.fillStyle = '#38bdf877';
+  ctx.fillRect(p2BarX, 18, barW * (match.p2.recoverableHp / MAX_HP), 16);
+  ctx.fillStyle = colors.ok;
+  ctx.fillRect(p2BarX, 18, barW * (match.p2.hp / MAX_HP), 16);
+
+  // Beast Gauges
+  ctx.fillStyle = '#00000055';
+  ctx.fillRect(36, 38, 200, 7);
+  ctx.fillRect(ARENA_WIDTH - 236, 38, 200, 7);
+  ctx.fillStyle = match.p1.isBeast || match.p1.beastGauge >= 50 ? colors.warn : colors.muted;
+  ctx.fillRect(36 + 200 * (1 - match.p1.beastGauge / 100), 38, 200 * (match.p1.beastGauge / 100), 7);
+  ctx.fillStyle = match.p2.isBeast || match.p2.beastGauge >= 50 ? colors.warn : colors.muted;
+  ctx.fillRect(ARENA_WIDTH - 236, 38, 200 * (match.p2.beastGauge / 100), 7);
+
+  // Round Win Dots & Timer
+  const secs = Math.ceil(match.timerFrames / 60);
+  ctx.fillStyle = colors.fg;
+  ctx.font = 'bold 22px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(String(secs).padStart(2, '0'), ARENA_WIDTH / 2, 36);
+
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'left';
+  const p1Def = getKumiteFighter(match.p1.fighterId);
+  ctx.fillText(
+    `${match.p1.label} • ${p1Def.name}${match.p1.isBeast ? ` [${p1Def.beast.toUpperCase()}]` : ''} (${match.p1Wins}★)`,
+    36,
+    60
+  );
+
+  ctx.textAlign = 'right';
+  const p2Def = getKumiteFighter(match.p2.fighterId);
+  ctx.fillText(
+    `(${match.p2Wins}★) ${match.p2.label} • ${p2Def.name}${match.p2.isBeast ? ` [${p2Def.beast.toUpperCase()}]` : ''}`,
+    ARENA_WIDTH - 36,
+    60
+  );
+
+  // Combo Callouts
+  if (match.p2.comboReceived >= 2) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = colors.warn;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(`${match.p2.comboReceived} HIT COMBO!`, 36, 86);
+  }
+  if (match.p1.comboReceived >= 2) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = colors.warn;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(`${match.p1.comboReceived} HIT COMBO!`, ARENA_WIDTH - 36, 86);
+  }
+
+  // Center Announcer Callout
+  if (match.callout && match.calloutTimer > 0) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(ARENA_WIDTH / 2 - 190, ARENA_HEIGHT / 2 - 34, 380, 52);
+    ctx.strokeStyle = colors.warn;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ARENA_WIDTH / 2 - 190, ARENA_HEIGHT / 2 - 34, 380, 52);
+    ctx.fillStyle = colors.fg;
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(match.callout, ARENA_WIDTH / 2, ARENA_HEIGHT / 2);
+  }
+}
+
+export function createKumiteAudio() {
+  let audioCtx = null;
+  let muted = false;
+
+  const ensureCtx = () => {
+    if (muted || typeof window === 'undefined') return null;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  };
+
+  const tone = (freq, dur, type = 'square', gainVal = 0.08, endFreq = freq * 0.6) => {
+    const c = ensureCtx();
+    if (!c) return;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, c.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), c.currentTime + dur);
+    g.gain.setValueAtTime(gainVal, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    osc.connect(g);
+    g.connect(c.destination);
+    osc.start();
+    osc.stop(c.currentTime + dur);
+  };
+
+  return {
+    setMuted: (val) => {
+      muted = Boolean(val);
+    },
+    playEvents: (events = []) => {
+      for (const ev of events) {
+        if (ev === 'hit') tone(220, 0.08, 'sawtooth', 0.07, 90);
+        else if (ev === 'heavy') tone(150, 0.16, 'sawtooth', 0.11, 55);
+        else if (ev === 'block') tone(440, 0.06, 'triangle', 0.06, 300);
+        else if (ev === 'beast') tone(180, 0.35, 'sawtooth', 0.12, 520);
+        else if (ev === 'wallBreak') tone(110, 0.28, 'square', 0.12, 45);
+        else if (ev === 'ko') tone(320, 0.45, 'sawtooth', 0.13, 60);
+        else if (ev === 'challenger') {
+          tone(580, 0.14, 'square', 0.11, 880);
+          setTimeout(() => tone(880, 0.22, 'square', 0.11, 580), 150);
+        }
+      }
+    },
+  };
+}

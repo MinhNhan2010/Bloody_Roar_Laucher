@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Disc, Monitor, Swords, Trophy, Wifi } from 'lucide-react';
+import { Disc, Flame, Monitor, Swords, Trophy, Wifi } from 'lucide-react';
 import { BLOODY_ROAR_GAMES, ZOANTHROPE_FIGHTERS } from '../shared/bloodyRoarCatalog.js';
 import {
   DesktopHealth,
@@ -16,20 +16,21 @@ import {
   saveLocalPrefs,
 } from './lib/wsClient';
 import { VerifiedDiscInfo } from './lib/discScanner';
+import { ZoanthropeKumiteView } from './components/ZoanthropeKumiteView';
 import { GameCatalogView } from './components/GameCatalogView';
 import { OnlineLobbyView } from './components/OnlineLobbyView';
 import { RoomArenaView } from './components/RoomArenaView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { DesktopBridgeView } from './components/DesktopBridgeView';
 
-type AppTab = 'catalog' | 'lobby' | 'leaderboard' | 'desktop';
+type AppTab = 'kumite' | 'catalog' | 'lobby' | 'leaderboard' | 'desktop';
 
 export const App: React.FC = () => {
   const games = BLOODY_ROAR_GAMES as GameCatalogEntry[];
   const initialPrefs = loadLocalPrefs();
   const [sessionId] = useState<string>(() => getOrCreateSessionId());
 
-  const [activeTab, setActiveTab] = useState<AppTab>('catalog');
+  const [activeTab, setActiveTab] = useState<AppTab>('kumite');
   const [selectedGameId, setSelectedGameId] = useState<string>(initialPrefs.favoriteGame || 'br2');
   const [selectedMods, setSelectedMods] = useState<Record<string, string[]>>(() => {
     const map: Record<string, string[]> = {};
@@ -42,6 +43,7 @@ export const App: React.FC = () => {
   const [wsConnected, setWsConnected] = useState(false);
   const [pingMs, setPingMs] = useState<number | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [challengerBanner, setChallengerBanner] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<PlayerProfile>({
     sessionId,
@@ -72,6 +74,12 @@ export const App: React.FC = () => {
     data: unknown;
   } | null>(null);
   const [remoteRelayButtons, setRemoteRelayButtons] = useState<string[]>([]);
+  const [incomingKumiteSync, setIncomingKumiteSync] = useState<{
+    roomId: string;
+    fromId: string;
+    kind: string;
+    payload: unknown;
+  } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const pingMsRef = useRef<number | null>(null);
@@ -113,7 +121,6 @@ export const App: React.FC = () => {
     }
   }, [sendWs]);
 
-  // Initial state & periodic Desktop probe
   useEffect(() => {
     fetch('/api/state')
       .then((r) => r.json())
@@ -127,7 +134,6 @@ export const App: React.FC = () => {
     probeDesktopBridge();
   }, [probeDesktopBridge]);
 
-  // WebSocket Lobby & NAT Relay Connection
   useEffect(() => {
     let closedByUnmount = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -151,6 +157,8 @@ export const App: React.FC = () => {
             region: prefs.region,
             verifiedDiscs: verifiedDiscsRef.current,
             desktopConnected: desktopConnectedRef.current,
+            acceptingChallenges: true,
+            activity: 'vs-cpu',
           })
         );
         ws.send(JSON.stringify({ type: 'ping-check', clientTs: Date.now() }));
@@ -184,11 +192,35 @@ export const App: React.FC = () => {
             setLeaderboard((msg.leaderboard as PlayerProfile[]) || []);
             setRecentMatches((msg.recentMatches as MatchRecord[]) || []);
             break;
+          case 'challenger-alert': {
+            const cRoom = msg.room as RoomState | undefined;
+            if (cRoom) {
+              setActiveRoom(cRoom);
+              setActiveTab('kumite');
+              setChallengerBanner(
+                `${String(msg.challengerName || 'Đối thủ')} thách đấu bạn trong trận Kumite 60 FPS trực tuyến!`
+              );
+            }
+            break;
+          }
+          case 'kumite-sync':
+            setIncomingKumiteSync({
+              roomId: String(msg.roomId || ''),
+              fromId: String(msg.fromId || ''),
+              kind: String(msg.kind || ''),
+              payload: msg.payload,
+            });
+            break;
           case 'room-joined':
           case 'room-update':
             if (msg.room) {
-              setActiveRoom(msg.room as RoomState);
-              setActiveTab('lobby');
+              const r = msg.room as RoomState;
+              setActiveRoom(r);
+              if (r.runtimeMode === 'kumite') {
+                setActiveTab('kumite');
+              } else {
+                setActiveTab('lobby');
+              }
             }
             break;
           case 'room-left':
@@ -290,6 +322,27 @@ export const App: React.FC = () => {
     sendWs({ type: 'update-profile', ...update });
   };
 
+  const handleSetChallengerStatus = useCallback(
+    (accepting: boolean, activity: string) => {
+      sendWs({ type: 'set-challenger-status', acceptingChallenges: accepting, activity });
+    },
+    [sendWs]
+  );
+
+  const handleSendKumiteSync = useCallback(
+    (roomId: string, kind: 'input' | 'state', payload: unknown) => {
+      sendWs({ type: 'kumite-sync', roomId, kind, payload });
+    },
+    [sendWs]
+  );
+
+  const handleReportMatch = useCallback(
+    (roomId: string, hostScore: number, guestScore: number, transport: string) => {
+      sendWs({ type: 'report-match', roomId, hostScore, guestScore, transport });
+    },
+    [sendWs]
+  );
+
   const fighterObj = ZOANTHROPE_FIGHTERS.find((f) => f.id === profile.favoriteFighter);
 
   return (
@@ -300,11 +353,20 @@ export const App: React.FC = () => {
             <div className="brand-mark">BR5</div>
             <div>
               <div className="brand-title">Bloody Roar Arena</div>
-              <div className="brand-sub">5-in-1 Netplay &amp; BYOD Launcher</div>
+              <div className="brand-sub">VS Máy • Challenger • 5-in-1 Netplay</div>
             </div>
           </div>
 
           <nav className="nav-tabs" aria-label="Điều hướng chính">
+            <button
+              type="button"
+              id="tab-kumite"
+              className={`nav-tab ${activeTab === 'kumite' ? 'active' : ''}`}
+              onClick={() => setActiveTab('kumite')}
+            >
+              <Flame size={15} />
+              Đấu Trường (VS Máy &amp; Challenger)
+            </button>
             <button
               type="button"
               id="tab-catalog"
@@ -321,7 +383,9 @@ export const App: React.FC = () => {
               onClick={() => setActiveTab('lobby')}
             >
               <Swords size={15} />
-              {activeRoom ? `Trong Phòng (${activeRoom.roomCode})` : `Sảnh Đấu (${rooms.length})`}
+              {activeRoom && activeRoom.runtimeMode !== 'kumite'
+                ? `Trong Phòng (${activeRoom.roomCode})`
+                : `Sảnh Đấu (${rooms.length})`}
             </button>
             <button
               type="button"
@@ -375,6 +439,31 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {activeTab === 'kumite' && (
+          <ZoanthropeKumiteView
+            profile={profile}
+            sessionId={sessionId}
+            pingMs={pingMs}
+            onlinePlayers={onlinePlayers}
+            activeRoom={activeRoom}
+            challengerBanner={challengerBanner}
+            onDismissChallengerBanner={() => setChallengerBanner(null)}
+            incomingKumiteSync={incomingKumiteSync}
+            onSendKumiteSync={handleSendKumiteSync}
+            onSetChallengerStatus={handleSetChallengerStatus}
+            onChallengePlayer={(targetSessionId, fighterId) =>
+              sendWs({ type: 'challenge-player', targetSessionId, fighterId, gameId: selectedGameId })
+            }
+            onReportMatch={handleReportMatch}
+            onLeaveOnlineMatch={() => {
+              if (activeRoom) {
+                sendWs({ type: 'leave-room', roomId: activeRoom.id });
+                setActiveRoom(null);
+              }
+            }}
+          />
+        )}
+
         {activeTab === 'catalog' && (
           <GameCatalogView
             selectedGameId={selectedGameId}
@@ -393,7 +482,7 @@ export const App: React.FC = () => {
         )}
 
         {activeTab === 'lobby' &&
-          (activeRoom ? (
+          (activeRoom && activeRoom.runtimeMode !== 'kumite' ? (
             <RoomArenaView
               room={activeRoom}
               sessionId={sessionId}
@@ -433,17 +522,12 @@ export const App: React.FC = () => {
               incomingRtcSignal={incomingRtcSignal}
               remoteRelayButtons={remoteRelayButtons}
               onReportMatch={(hostScore, guestScore, transport) =>
-                sendWs({
-                  type: 'report-match',
-                  roomId: activeRoom.id,
-                  hostScore,
-                  guestScore,
-                  transport,
-                })
+                handleReportMatch(activeRoom.id, hostScore, guestScore, transport)
               }
             />
           ) : (
             <OnlineLobbyView
+              sessionId={sessionId}
               rooms={rooms}
               onlinePlayers={onlinePlayers}
               verifiedDiscs={verifiedDiscs}
@@ -452,6 +536,14 @@ export const App: React.FC = () => {
               onCreateRoom={(payload) => sendWs({ type: 'create-room', ...payload })}
               onJoinRoom={(roomId, roomCode) =>
                 sendWs({ type: 'join-room', roomId, roomCode })
+              }
+              onChallengePlayer={(targetSessionId) =>
+                sendWs({
+                  type: 'challenge-player',
+                  targetSessionId,
+                  fighterId: profile.favoriteFighter,
+                  gameId: selectedGameId,
+                })
               }
             />
           ))}

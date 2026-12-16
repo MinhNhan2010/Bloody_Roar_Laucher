@@ -290,6 +290,8 @@ function broadcastLobbyState() {
       pingMs: s.pingMs,
       desktopConnected: Boolean(s.desktopConnected),
       verifiedDiscCount: Array.isArray(s.verifiedDiscs) ? s.verifiedDiscs.length : 0,
+      acceptingChallenges: s.acceptingChallenges !== false,
+      activity: s.activity || 'idle',
     };
   });
 
@@ -489,7 +491,7 @@ wss.on('connection', (ws) => {
       packetCount = 0;
     }
     packetCount += 1;
-    if (packetCount > 180) {
+    if (packetCount > 240) {
       return; // anti-flood rate cap
     }
 
@@ -561,6 +563,8 @@ wss.on('connection', (ws) => {
         verifiedDiscs: Array.isArray(msg.verifiedDiscs) ? msg.verifiedDiscs.slice(0, 20) : [],
         desktopConnected: Boolean(msg.desktopConnected),
         pingMs: typeof msg.pingMs === 'number' ? msg.pingMs : 24,
+        acceptingChallenges: msg.acceptingChallenges !== false,
+        activity: msg.activity || 'idle',
         lastChatAt: 0,
       });
 
@@ -629,7 +633,14 @@ wss.on('connection', (ws) => {
         discRegion: region,
         discSerial: serial,
         discFingerprint: fingerprint,
-        runtimeMode: msg.runtimeMode === 'desktop' ? 'desktop' : game.browserPlayable ? 'browser' : 'desktop',
+        runtimeMode:
+          msg.runtimeMode === 'kumite'
+            ? 'kumite'
+            : msg.runtimeMode === 'desktop'
+            ? 'desktop'
+            : game.browserPlayable
+            ? 'browser'
+            : 'desktop',
         modPlan,
         status: 'waiting',
         hostId: boundSessionId,
@@ -882,6 +893,115 @@ wss.on('connection', (ws) => {
         frame: msg.frame,
         buttons: msg.buttons,
         ts: Date.now(),
+      });
+      return;
+    }
+
+    if (msg.type === 'set-challenger-status') {
+      session.acceptingChallenges = msg.acceptingChallenges !== false;
+      if (typeof msg.activity === 'string') {
+        session.activity = msg.activity.slice(0, 24);
+      }
+      broadcastLobbyState();
+      return;
+    }
+
+    if (msg.type === 'challenge-player') {
+      const targetId = String(msg.targetSessionId || '').trim();
+      const targetSession = onlineSessions.get(targetId);
+      const targetProfile = profiles.get(targetId);
+      if (!targetSession || !targetProfile || targetId === boundSessionId) {
+        sendJson(ws, { type: 'error', message: 'Đối thủ không còn trực tuyến để thách đấu.' });
+        return;
+      }
+      if (targetSession.acceptingChallenges === false) {
+        sendJson(ws, { type: 'error', message: `${targetProfile.callsign} đang tắt chế độ nhận thách đấu.` });
+        return;
+      }
+
+      removePlayerFromRooms(boundSessionId);
+      removePlayerFromRooms(targetId);
+
+      const game = getGameById(msg.gameId || targetProfile.favoriteGame || 'br2');
+      const roomId = crypto.randomUUID().slice(0, 12);
+      const roomCode = createRoomCode();
+      const matchToken = crypto.randomBytes(16).toString('hex');
+
+      const room = {
+        id: roomId,
+        roomCode,
+        title: `CHALLENGER: ${targetProfile.callsign} vs ${profile.callsign}`,
+        isPublic: true,
+        gameId: game.id,
+        discRegion: game.defaultRegion || 'USA',
+        discSerial: game.defaultSerial,
+        discFingerprint: 'KUMITE-ARENA',
+        runtimeMode: 'kumite',
+        modPlan: [],
+        status: 'playing',
+        hostId: targetId,
+        hostName: targetProfile.callsign,
+        hostFighter: targetProfile.favoriteFighter || 'yugo',
+        hostReady: true,
+        guestId: boundSessionId,
+        guestName: profile.callsign,
+        guestFighter: msg.fighterId || profile.favoriteFighter || 'shenlong',
+        guestDiscSerial: game.defaultSerial,
+        guestDiscRegion: game.defaultRegion || 'USA',
+        guestDiscFingerprint: 'KUMITE-ARENA',
+        guestDiscMatched: true,
+        gateReason: 'Khớp Đấu Trường Zoanthrope Kumite 60 FPS',
+        guestReady: true,
+        matchToken,
+        messages: [
+          {
+            id: crypto.randomUUID(),
+            senderId: 'system',
+            senderName: 'CHALLENGER',
+            text: `HERE COMES A NEW CHALLENGER! ${profile.callsign} đã gửi lời thách đấu tới ${targetProfile.callsign}!`,
+            createdAt: Date.now(),
+          },
+        ],
+        createdAt: Date.now(),
+      };
+
+      rooms.set(roomId, room);
+      targetSession.activity = 'in-room';
+      session.activity = 'in-room';
+
+      const alertPayload = {
+        type: 'challenger-alert',
+        room: sanitizeRoomForLobby(room, targetId),
+        challengerName: profile.callsign,
+        challengerFighter: room.guestFighter,
+      };
+      sendJson(targetSession.ws, alertPayload);
+      sendJson(session.ws, {
+        type: 'challenger-alert',
+        room: sanitizeRoomForLobby(room, boundSessionId),
+        challengerName: profile.callsign,
+        challengerFighter: room.guestFighter,
+      });
+      broadcastLobbyState();
+      return;
+    }
+
+    if (msg.type === 'kumite-sync') {
+      const room = rooms.get(msg.roomId);
+      if (!room) return;
+      const peerId =
+        room.hostId === boundSessionId
+          ? room.guestId
+          : room.guestId === boundSessionId
+          ? room.hostId
+          : null;
+      if (!peerId) return;
+      sendJson(onlineSessions.get(peerId)?.ws, {
+        type: 'kumite-sync',
+        roomId: room.id,
+        fromId: boundSessionId,
+        kind: msg.kind,
+        payload: msg.payload,
       });
       return;
     }
