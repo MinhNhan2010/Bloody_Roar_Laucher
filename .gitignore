@@ -1,0 +1,34 @@
+# Dependencies & build output
+node_modules/
+dist/
+.cache/
+
+# Environment & local runtime data
+.env
+.env.*
+data/
+runtimes/
+games/
+roms/
+bios/
+
+# Copyrighted game images, ROMs & executables (BYOD policy - never commit)
+*.iso
+*.bin
+*.cue
+*.chd
+*.gcm
+*.rvz
+*.xiso
+*.xbe
+*.dol
+*.img
+*.mdf
+*.mds
+*.pbp
+*.cso
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

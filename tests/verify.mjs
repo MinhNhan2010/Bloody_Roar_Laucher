@@ -1,0 +1,339 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { WebSocket } from 'ws';
+import { parseDiscImage } from '../shared/discParserCore.js';
+import { resolveRuntimePlan } from '../desktop/runtimes.mjs';
+
+function makeSyntheticIso({ stride, dataOffset, cnfText, volumeId = 'BLOODY_ROAR' }) {
+  const totalSectors = 25;
+  const buf = Buffer.alloc(totalSectors * stride, 0);
+
+  // Sector 16: ISO9660 Primary Volume Descriptor
+  const pvdOff = 16 * stride + dataOffset;
+  buf[pvdOff] = 0x01;
+  buf.write('CD001', pvdOff + 1, 'ascii');
+  buf.write(volumeId.padEnd(32, ' '), pvdOff + 40, 'ascii');
+  // Root Directory Record at pvdOff + 156
+  buf.writeUInt32LE(18, pvdOff + 158); // root LBA = 18
+  buf.writeUInt32LE(2048, pvdOff + 166); // root size = 2048
+
+  // Sector 18: Root Directory containing SYSTEM.CNF;1 at LBA 19
+  const dirOff = 18 * stride + dataOffset;
+  const name = 'SYSTEM.CNF;1';
+  const recLen = 33 + name.length + (name.length % 2 === 0 ? 1 : 0);
+  buf[dirOff] = recLen;
+  buf.writeUInt32LE(19, dirOff + 2);
+  buf.writeUInt32LE(cnfText.length, dirOff + 10);
+  buf[dirOff + 32] = name.length;
+  buf.write(name, dirOff + 33, 'ascii');
+
+  // Sector 19: SYSTEM.CNF text
+  const cnfOff = 19 * stride + dataOffset;
+  buf.write(cnfText, cnfOff, 'ascii');
+  return buf;
+}
+
+function bufferReader(buf) {
+  return {
+    fileSize: buf.length,
+    readSlice: async (offset, length) => {
+      if (offset >= buf.length) return new Uint8Array(0);
+      const slice = buf.subarray(offset, Math.min(buf.length, offset + length));
+      return new Uint8Array(slice.buffer, slice.byteOffset, slice.byteLength);
+    },
+    sha1Hex: async (bytes) => crypto.createHash('sha1').update(bytes).digest('hex'),
+  };
+}
+
+console.log('1. Testing Binary BYOD Disc Parser across all 5 Bloody Roar games...');
+
+// BR1 PS1 ISO (2048-byte)
+{
+  const buf = makeSyntheticIso({
+    stride: 2048,
+    dataOffset: 0,
+    cnfText: 'BOOT = cdrom:\\SCUS_941.99;1\nTCB = 4\n',
+  });
+  const res = await parseDiscImage({ fileName: 'br1.iso', ...bufferReader(buf) });
+  assert.equal(res.verified, true);
+  assert.equal(res.gameId, 'br1');
+  assert.equal(res.serial, 'SCUS-94199');
+  assert.equal(res.region, 'USA');
+}
+
+// BR2 PS1 Raw BIN (2352-byte Mode 2 Form 1)
+{
+  const buf = makeSyntheticIso({
+    stride: 2352,
+    dataOffset: 24,
+    cnfText: 'BOOT = cdrom:\\SCUS_944.24;1\n',
+  });
+  const res = await parseDiscImage({ fileName: 'Bloody Roar II (USA).bin', ...bufferReader(buf) });
+  assert.equal(res.verified, true);
+  assert.equal(res.gameId, 'br2');
+  assert.equal(res.serial, 'SCUS-94424');
+  assert.equal(res.region, 'USA');
+  assert.equal(res.sectorFormat, 'BIN-2352-MODE2');
+}
+
+// BR3 PS2 ISO
+{
+  const buf = makeSyntheticIso({
+    stride: 2048,
+    dataOffset: 0,
+    cnfText: 'BOOT2 = cdrom0:\\SLUS_202.12;1\nVER = 1.00\nVMODE = NTSC\n',
+  });
+  const res = await parseDiscImage({ fileName: 'br3_usa.iso', ...bufferReader(buf) });
+  assert.equal(res.verified, true);
+  assert.equal(res.gameId, 'br3');
+  assert.equal(res.serial, 'SLUS-20212');
+  assert.equal(res.platform, 'PS2');
+}
+
+// Primal Fury GameCube (GBRJ18 + 0xC2339F3D)
+{
+  const gc = Buffer.alloc(4096, 0);
+  gc.write('GBRJ18', 0, 'ascii');
+  gc.writeUInt32BE(0xc2339f3d, 0x1c);
+  gc.write('BLOODY ROAR EXTREME', 0x20, 'ascii');
+  const res = await parseDiscImage({ fileName: 'primal_fury_jp.iso', ...bufferReader(gc) });
+  assert.equal(res.verified, true);
+  assert.equal(res.gameId, 'brextreme');
+  assert.equal(res.serial, 'GBRJ18');
+  assert.equal(res.region, 'JPN');
+  assert.equal(res.platform, 'GameCube');
+}
+
+// Extreme Xbox (XBEH + Hudson Title ID 0x48530001)
+{
+  const xbe = Buffer.alloc(1024, 0);
+  xbe.write('XBEH', 0, 'ascii');
+  xbe.writeUInt32LE(0x00010000, 0x104); // BaseAddr
+  xbe.writeUInt32LE(0x00010200, 0x118); // CertAddr -> offset 0x200
+  xbe.writeUInt32LE(0x48530001, 0x208); // TitleID
+  xbe.writeUInt32LE(0x00000001, 0x2a0); // Region NA/USA
+  const res = await parseDiscImage({ fileName: 'default.xbe', ...bufferReader(xbe) });
+  assert.equal(res.verified, true);
+  assert.equal(res.gameId, 'brextreme');
+  assert.equal(res.platform, 'Xbox');
+  assert.equal(res.region, 'USA');
+}
+
+// BR4 PS2 PAL
+{
+  const buf = makeSyntheticIso({
+    stride: 2048,
+    dataOffset: 0,
+    cnfText: 'BOOT2 = cdrom0:\\SLES_518.77;1\nVMODE = PAL\n',
+  });
+  const res = await parseDiscImage({ fileName: 'br4_pal.iso', ...bufferReader(buf) });
+  assert.equal(res.verified, true);
+  assert.equal(res.gameId, 'br4');
+  assert.equal(res.serial, 'SLES-51877');
+  assert.equal(res.region, 'EUR');
+}
+
+console.log('✓ Binary Disc Parser passed all 6 console/region checks.');
+
+console.log('2. Testing Dual Runtime Resolver & Netplay Mod Sanitization...');
+{
+  const br2Native = resolveRuntimePlan({
+    gameId: 'br2',
+    discPath: './games/br2_usa.bin',
+    discSerial: 'SCUS-94424',
+    mods: ['br2.enhancement.widescreen', 'br2.enhancement.unlock-all'],
+    netplay: { localUdpPort: 7777, matchToken: 'tok-123' },
+    overrideBinary: '/opt/recomp/BloodyRoar2_Recompiled',
+  });
+  assert.equal(br2Native.selectedEngine, 'native-recomp');
+  assert.ok(!br2Native.effectiveMods.includes('br2.enhancement.unlock-all'));
+  assert.ok(br2Native.strippedMods.includes('br2.enhancement.unlock-all'));
+  assert.equal(br2Native.netplayRelayEndpoint, '127.0.0.1:7777');
+
+  const br2Fallback = resolveRuntimePlan({
+    gameId: 'br2',
+    discPath: './games/br2_usa.bin',
+    preferEmulator: true,
+  });
+  assert.equal(br2Fallback.selectedEngine, 'emulator-fallback');
+  assert.equal(br2Fallback.fallbackEmulator, 'duckstation');
+
+  const br4Plan = resolveRuntimePlan({
+    gameId: 'br4',
+    discPath: './games/br4_pal.iso',
+    mods: ['analog_stick_mod', 'pal_60hz_vblank', 'widescreen_16_9'],
+    netplay: { localUdpPort: 7777, matchToken: 'tok-456' },
+  });
+  assert.equal(br4Plan.env.PS2X_PAD_ANALOG, '1');
+  assert.equal(br4Plan.env.PS2X_BR4_WIDESCREEN, '1');
+  assert.equal(br4Plan.env.PS2X_BR4_60HZ, '1');
+
+  const gcPlan = resolveRuntimePlan({
+    gameId: 'brextreme',
+    discSerial: 'GBRJ18',
+    platform: 'GameCube',
+    mods: ['wall_durability_2x'],
+  });
+  assert.equal(gcPlan.fallbackEmulator, 'dolphin');
+  assert.ok(gcPlan.generatedConfigs[0].content.includes('StaticRecompIdlePC = 2148521264'));
+}
+console.log('✓ Dual Runtime Resolver passed.');
+
+console.log('3. Testing Real-Time WebSocket Lobby, Netplay Gate, Input Relay & Elo...');
+const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-test-'));
+const testPort = 18080;
+const serverProc = spawn(process.execPath, ['server.js'], {
+  env: { ...process.env, PORT: String(testPort), BR_DATA_DIR: tmpDataDir },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+
+await new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error('Server failed to start')), 5000);
+  serverProc.stdout.on('data', (chunk) => {
+    if (chunk.toString().includes('listening')) {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+  serverProc.stderr.on('data', (chunk) => {
+    process.stderr.write(chunk);
+  });
+});
+
+function connectClient(sessionId, callsign) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${testPort}/ws`);
+    const queue = [];
+    const waiters = [];
+    ws.on('message', (data) => {
+      const parsed = JSON.parse(data.toString());
+      if (waiters.length > 0) {
+        const idx = waiters.findIndex((w) => w.pred(parsed));
+        if (idx !== -1) {
+          const w = waiters.splice(idx, 1)[0];
+          w.resolve(parsed);
+          return;
+        }
+      }
+      queue.push(parsed);
+    });
+    const waitFor = (pred, timeoutMs = 4000) => {
+      const queuedIdx = queue.findIndex(pred);
+      if (queuedIdx !== -1) {
+        return Promise.resolve(queue.splice(queuedIdx, 1)[0]);
+      }
+      return new Promise((res, rej) => {
+        const t = setTimeout(() => rej(new Error('Timeout waiting for WS message')), timeoutMs);
+        waiters.push({
+          pred,
+          resolve: (m) => {
+            clearTimeout(t);
+            res(m);
+          },
+        });
+      });
+    };
+    ws.on('open', async () => {
+      ws.send(JSON.stringify({ type: 'hello', sessionId, callsign, favoriteFighter: 'yugo' }));
+      await waitFor((m) => m.type === 'welcome');
+      resolve({ ws, waitFor });
+    });
+    ws.on('error', reject);
+  });
+}
+
+try {
+  const host = await connectClient('host-test-001', 'HostYugo');
+  const guest = await connectClient('guest-test-002', 'GuestShenlong');
+
+  // Host creates private room with unlock-all mod
+  host.ws.send(
+    JSON.stringify({
+      type: 'create-room',
+      title: 'Private Test Arena',
+      gameId: 'br2',
+      discRegion: 'USA',
+      discSerial: 'SCUS-94424',
+      discFingerprint: 'abc123',
+      isPublic: false,
+      modPlan: ['br2.enhancement.widescreen', 'br2.enhancement.unlock-all'],
+    })
+  );
+  const created = await host.waitFor((m) => m.type === 'room-joined');
+  const room = created.room;
+  assert.equal(room.isPublic, false);
+  assert.equal(room.roomCode.length, 6);
+
+  // Guest joins via roomCode with mismatched EUR disc -> Gate must block ready
+  guest.ws.send(
+    JSON.stringify({
+      type: 'join-room',
+      roomCode: room.roomCode,
+      guestDisc: { gameId: 'br2', serial: 'SLES-01722', region: 'EUR', fingerprint: 'eur999' },
+    })
+  );
+  const joined = await guest.waitFor((m) => m.type === 'room-joined');
+  assert.equal(joined.room.guestDiscMatched, false);
+
+  guest.ws.send(JSON.stringify({ type: 'toggle-ready', roomId: room.id }));
+  const gateBlock = await guest.waitFor((m) => m.type === 'error');
+  assert.ok(gateBlock.message.includes('Netplay Gate'));
+
+  // Guest switches to matching USA SCUS-94424 disc -> Gate passes
+  guest.ws.send(
+    JSON.stringify({
+      type: 'sync-guest-disc',
+      roomId: room.id,
+      guestDisc: { gameId: 'br2', serial: 'SCUS-94424', region: 'USA', fingerprint: 'usa111' },
+    })
+  );
+  const gatePass = await guest.waitFor((m) => m.type === 'room-update' && m.room.guestDiscMatched === true);
+  assert.equal(gatePass.room.guestDiscMatched, true);
+
+  host.ws.send(JSON.stringify({ type: 'toggle-ready', roomId: room.id }));
+  guest.ws.send(JSON.stringify({ type: 'toggle-ready', roomId: room.id }));
+  await host.waitFor((m) => m.type === 'room-update' && m.room.hostReady && m.room.guestReady);
+
+  host.ws.send(JSON.stringify({ type: 'start-match', roomId: room.id }));
+  const started = await guest.waitFor((m) => m.type === 'match-started');
+  assert.ok(started.matchToken);
+  assert.ok(started.effectiveModPlan.includes('br2.enhancement.widescreen'));
+  assert.ok(!started.effectiveModPlan.includes('br2.enhancement.unlock-all'));
+
+  // Relay input check
+  host.ws.send(
+    JSON.stringify({
+      type: 'relay-input',
+      roomId: room.id,
+      matchToken: started.matchToken,
+      buttons: ['RIGHT', 'PUNCH (□)'],
+    })
+  );
+  const relayed = await guest.waitFor((m) => m.type === 'relay-input');
+  assert.deepEqual(relayed.buttons, ['RIGHT', 'PUNCH (□)']);
+
+  // Match score -> Elo K=32 check (1200 vs 1200 => 1216 vs 1184)
+  host.ws.send(
+    JSON.stringify({
+      type: 'report-match',
+      roomId: room.id,
+      hostScore: 3,
+      guestScore: 1,
+      transport: 'NAT Relay Test',
+    })
+  );
+  const completed = await host.waitFor((m) => m.type === 'match-completed');
+  assert.equal(completed.hostProfile.elo, 1216);
+  assert.equal(completed.guestProfile.elo, 1184);
+
+  host.ws.close();
+  guest.ws.close();
+  console.log('✓ WebSocket Lobby, Netplay Gate, Mod Strip, Relay & Elo passed.');
+} finally {
+  serverProc.kill('SIGTERM');
+  fs.rmSync(tmpDataDir, { recursive: true, force: true });
+}

@@ -1,0 +1,478 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Disc, Monitor, Swords, Trophy, Wifi } from 'lucide-react';
+import { BLOODY_ROAR_GAMES, ZOANTHROPE_FIGHTERS } from '../shared/bloodyRoarCatalog.js';
+import {
+  DesktopHealth,
+  GameCatalogEntry,
+  MatchRecord,
+  OnlinePlayer,
+  PlayerProfile,
+  RoomState,
+} from './types';
+import {
+  getOrCreateSessionId,
+  getWebSocketUrl,
+  loadLocalPrefs,
+  saveLocalPrefs,
+} from './lib/wsClient';
+import { VerifiedDiscInfo } from './lib/discScanner';
+import { GameCatalogView } from './components/GameCatalogView';
+import { OnlineLobbyView } from './components/OnlineLobbyView';
+import { RoomArenaView } from './components/RoomArenaView';
+import { LeaderboardView } from './components/LeaderboardView';
+import { DesktopBridgeView } from './components/DesktopBridgeView';
+
+type AppTab = 'catalog' | 'lobby' | 'leaderboard' | 'desktop';
+
+export const App: React.FC = () => {
+  const games = BLOODY_ROAR_GAMES as GameCatalogEntry[];
+  const initialPrefs = loadLocalPrefs();
+  const [sessionId] = useState<string>(() => getOrCreateSessionId());
+
+  const [activeTab, setActiveTab] = useState<AppTab>('catalog');
+  const [selectedGameId, setSelectedGameId] = useState<string>(initialPrefs.favoriteGame || 'br2');
+  const [selectedMods, setSelectedMods] = useState<Record<string, string[]>>(() => {
+    const map: Record<string, string[]> = {};
+    for (const g of games) {
+      map[g.id] = g.mods.filter((m) => m.defaultOn).map((m) => m.id);
+    }
+    return map;
+  });
+
+  const [wsConnected, setWsConnected] = useState(false);
+  const [pingMs, setPingMs] = useState<number | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const [profile, setProfile] = useState<PlayerProfile>({
+    sessionId,
+    callsign: initialPrefs.callsign,
+    favoriteFighter: initialPrefs.favoriteFighter,
+    favoriteGame: initialPrefs.favoriteGame,
+    region: initialPrefs.region,
+    elo: 1200,
+    wins: 0,
+    losses: 0,
+  });
+
+  const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayer[]>([]);
+  const [rooms, setRooms] = useState<RoomState[]>([]);
+  const [leaderboard, setLeaderboard] = useState<PlayerProfile[]>([]);
+  const [recentMatches, setRecentMatches] = useState<MatchRecord[]>([]);
+  const [activeRoom, setActiveRoom] = useState<RoomState | null>(null);
+
+  const [verifiedDiscs, setVerifiedDiscs] = useState<VerifiedDiscInfo[]>([]);
+  const [localDiscFiles, setLocalDiscFiles] = useState<Record<string, File>>({});
+
+  const [desktopHealth, setDesktopHealth] = useState<DesktopHealth | null>(null);
+  const [probingDesktop, setProbingDesktop] = useState(false);
+
+  const [incomingRtcSignal, setIncomingRtcSignal] = useState<{
+    fromId: string;
+    signalType: string;
+    data: unknown;
+  } | null>(null);
+  const [remoteRelayButtons, setRemoteRelayButtons] = useState<string[]>([]);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const pingMsRef = useRef<number | null>(null);
+  const verifiedDiscsRef = useRef<VerifiedDiscInfo[]>([]);
+  const desktopConnectedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    verifiedDiscsRef.current = verifiedDiscs;
+  }, [verifiedDiscs]);
+
+  const sendWs = useCallback((payload: Record<string, unknown>) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+    }
+  }, []);
+
+  const probeDesktopBridge = useCallback(async () => {
+    setProbingDesktop(true);
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 900);
+      const resp = await fetch('http://127.0.0.1:19970/health', { signal: controller.signal });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const data = (await resp.json()) as DesktopHealth;
+        setDesktopHealth(data);
+        desktopConnectedRef.current = true;
+        sendWs({ type: 'update-profile', desktopConnected: true });
+      } else {
+        setDesktopHealth(null);
+        desktopConnectedRef.current = false;
+      }
+    } catch {
+      setDesktopHealth(null);
+      desktopConnectedRef.current = false;
+    } finally {
+      setProbingDesktop(false);
+    }
+  }, [sendWs]);
+
+  // Initial state & periodic Desktop probe
+  useEffect(() => {
+    fetch('/api/state')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.rooms)) setRooms(data.rooms);
+        if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
+        if (Array.isArray(data.recentMatches)) setRecentMatches(data.recentMatches);
+      })
+      .catch(() => {});
+
+    probeDesktopBridge();
+  }, [probeDesktopBridge]);
+
+  // WebSocket Lobby & NAT Relay Connection
+  useEffect(() => {
+    let closedByUnmount = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingInterval: ReturnType<typeof setInterval> | null = null;
+
+    const connect = () => {
+      const ws = new WebSocket(getWebSocketUrl());
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        setWsConnected(true);
+        setServerError(null);
+        const prefs = loadLocalPrefs();
+        ws.send(
+          JSON.stringify({
+            type: 'hello',
+            sessionId,
+            callsign: prefs.callsign,
+            favoriteFighter: prefs.favoriteFighter,
+            favoriteGame: prefs.favoriteGame,
+            region: prefs.region,
+            verifiedDiscs: verifiedDiscsRef.current,
+            desktopConnected: desktopConnectedRef.current,
+          })
+        );
+        ws.send(JSON.stringify({ type: 'ping-check', clientTs: Date.now() }));
+      };
+
+      ws.onmessage = (ev) => {
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(String(ev.data));
+        } catch {
+          return;
+        }
+
+        switch (msg.type) {
+          case 'welcome':
+          case 'profile-updated':
+            if (msg.profile) setProfile(msg.profile as PlayerProfile);
+            break;
+          case 'pong-check': {
+            const clientTs = Number(msg.clientTs || 0);
+            if (clientTs > 0) {
+              const rtt = Math.max(1, Date.now() - clientTs);
+              pingMsRef.current = rtt;
+              setPingMs(rtt);
+            }
+            break;
+          }
+          case 'lobby-state':
+            setOnlinePlayers((msg.onlinePlayers as OnlinePlayer[]) || []);
+            setRooms((msg.rooms as RoomState[]) || []);
+            setLeaderboard((msg.leaderboard as PlayerProfile[]) || []);
+            setRecentMatches((msg.recentMatches as MatchRecord[]) || []);
+            break;
+          case 'room-joined':
+          case 'room-update':
+            if (msg.room) {
+              setActiveRoom(msg.room as RoomState);
+              setActiveTab('lobby');
+            }
+            break;
+          case 'room-left':
+            setActiveRoom(null);
+            break;
+          case 'room-closed':
+            setActiveRoom(null);
+            setServerError(String(msg.reason || 'Phòng đấu đã đóng.'));
+            break;
+          case 'match-started':
+            setRemoteRelayButtons([]);
+            break;
+          case 'match-completed': {
+            const hp = msg.hostProfile as PlayerProfile | undefined;
+            const gp = msg.guestProfile as PlayerProfile | undefined;
+            if (hp?.sessionId === sessionId) setProfile(hp);
+            else if (gp?.sessionId === sessionId) setProfile(gp);
+            break;
+          }
+          case 'rtc-signal':
+            setIncomingRtcSignal({
+              fromId: String(msg.fromId || ''),
+              signalType: String(msg.signalType || ''),
+              data: msg.data,
+            });
+            break;
+          case 'relay-input':
+            if (Array.isArray(msg.buttons)) {
+              setRemoteRelayButtons(msg.buttons as string[]);
+            }
+            break;
+          case 'error':
+            setServerError(String(msg.message || 'Lỗi máy chủ'));
+            break;
+          default:
+            break;
+        }
+      };
+
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (!closedByUnmount) {
+          reconnectTimer = setTimeout(connect, 2000);
+        }
+      };
+
+      pingInterval = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(
+            JSON.stringify({
+              type: 'ping-check',
+              clientTs: Date.now(),
+              lastRttMs: pingMsRef.current,
+            })
+          );
+        }
+      }, 3500);
+    };
+
+    connect();
+    return () => {
+      closedByUnmount = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pingInterval) clearInterval(pingInterval);
+      wsRef.current?.close();
+    };
+  }, [sessionId]);
+
+  const handleDiscVerified = (info: VerifiedDiscInfo, file: File) => {
+    if (!info.verified || !info.serial) return;
+    setLocalDiscFiles((prev) => ({ ...prev, [info.serial!]: file }));
+    setVerifiedDiscs((prev) => {
+      const filtered = prev.filter(
+        (d) => !(d.serial === info.serial && d.fingerprint === info.fingerprint)
+      );
+      const next = [info, ...filtered];
+      sendWs({ type: 'update-profile', verifiedDiscs: next });
+      return next;
+    });
+  };
+
+  const handleToggleMod = (gameId: string, modId: string) => {
+    setSelectedMods((prev) => {
+      const current = prev[gameId] || [];
+      const exists = current.includes(modId);
+      const updated = exists ? current.filter((x) => x !== modId) : [...current, modId];
+      return { ...prev, [gameId]: updated };
+    });
+  };
+
+  const handleSaveProfile = (update: {
+    callsign: string;
+    favoriteFighter: string;
+    favoriteGame: string;
+    region: string;
+  }) => {
+    saveLocalPrefs(update);
+    setProfile((prev) => ({ ...prev, ...update }));
+    sendWs({ type: 'update-profile', ...update });
+  };
+
+  const fighterObj = ZOANTHROPE_FIGHTERS.find((f) => f.id === profile.favoriteFighter);
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand-group">
+            <div className="brand-mark">BR5</div>
+            <div>
+              <div className="brand-title">Bloody Roar Arena</div>
+              <div className="brand-sub">5-in-1 Netplay &amp; BYOD Launcher</div>
+            </div>
+          </div>
+
+          <nav className="nav-tabs" aria-label="Điều hướng chính">
+            <button
+              type="button"
+              id="tab-catalog"
+              className={`nav-tab ${activeTab === 'catalog' ? 'active' : ''}`}
+              onClick={() => setActiveTab('catalog')}
+            >
+              <Disc size={15} />
+              Kho Game 5 Phần
+            </button>
+            <button
+              type="button"
+              id="tab-lobby"
+              className={`nav-tab ${activeTab === 'lobby' ? 'active' : ''}`}
+              onClick={() => setActiveTab('lobby')}
+            >
+              <Swords size={15} />
+              {activeRoom ? `Trong Phòng (${activeRoom.roomCode})` : `Sảnh Đấu (${rooms.length})`}
+            </button>
+            <button
+              type="button"
+              id="tab-leaderboard"
+              className={`nav-tab ${activeTab === 'leaderboard' ? 'active' : ''}`}
+              onClick={() => setActiveTab('leaderboard')}
+            >
+              <Trophy size={15} />
+              Bảng Xếp Hạng
+            </button>
+            <button
+              type="button"
+              id="tab-desktop"
+              className={`nav-tab ${activeTab === 'desktop' ? 'active' : ''}`}
+              onClick={() => setActiveTab('desktop')}
+            >
+              <Monitor size={15} />
+              Desktop 60 FPS
+            </button>
+          </nav>
+
+          <div className="status-cluster">
+            <span className="status-chip">
+              <span className={`dot ${wsConnected ? 'online' : 'offline'}`} />
+              {wsConnected ? `Online (${onlinePlayers.length})` : 'Đang nối lại...'}
+              <Wifi size={12} style={{ marginLeft: 4 }} />
+              {pingMs ?? '--'}ms
+            </span>
+            <button
+              type="button"
+              className="profile-pill"
+              onClick={() => setActiveTab('leaderboard')}
+              title="Chỉnh sửa hồ sơ đấu sĩ"
+            >
+              <span>{profile.callsign}</span>
+              <span style={{ color: 'var(--accent-amber)' }}>
+                {fighterObj ? fighterObj.beast : ''} • {profile.elo}
+              </span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="main-content">
+        {serverError && (
+          <div className="alert-banner error" role="alert">
+            <span>{serverError}</span>
+            <button type="button" className="btn btn-sm" onClick={() => setServerError(null)}>
+              Đóng
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'catalog' && (
+          <GameCatalogView
+            selectedGameId={selectedGameId}
+            onSelectGame={setSelectedGameId}
+            verifiedDiscs={verifiedDiscs}
+            localDiscFiles={localDiscFiles}
+            onDiscVerified={handleDiscVerified}
+            selectedMods={selectedMods}
+            onToggleMod={handleToggleMod}
+            onGoToLobbyWithGame={(gameId) => {
+              setSelectedGameId(gameId);
+              setActiveTab('lobby');
+            }}
+            onOpenDesktopTab={() => setActiveTab('desktop')}
+          />
+        )}
+
+        {activeTab === 'lobby' &&
+          (activeRoom ? (
+            <RoomArenaView
+              room={activeRoom}
+              sessionId={sessionId}
+              pingMs={pingMs}
+              verifiedDiscs={verifiedDiscs}
+              localDiscFiles={localDiscFiles}
+              desktopHealth={desktopHealth}
+              onDiscVerified={handleDiscVerified}
+              onSyncGuestDisc={(disc) =>
+                sendWs({ type: 'sync-guest-disc', roomId: activeRoom.id, guestDisc: disc })
+              }
+              onToggleReady={() => sendWs({ type: 'toggle-ready', roomId: activeRoom.id })}
+              onStartMatch={() => sendWs({ type: 'start-match', roomId: activeRoom.id })}
+              onLeaveRoom={() => {
+                sendWs({ type: 'leave-room', roomId: activeRoom.id });
+                setActiveRoom(null);
+              }}
+              onSendChat={(text) =>
+                sendWs({ type: 'chat-message', roomId: activeRoom.id, text })
+              }
+              onSendRelayInput={(buttons) =>
+                sendWs({
+                  type: 'relay-input',
+                  roomId: activeRoom.id,
+                  matchToken: activeRoom.matchToken,
+                  buttons,
+                })
+              }
+              onSendRtcSignal={(signalType, data) =>
+                sendWs({
+                  type: 'rtc-signal',
+                  roomId: activeRoom.id,
+                  signalType,
+                  data,
+                })
+              }
+              incomingRtcSignal={incomingRtcSignal}
+              remoteRelayButtons={remoteRelayButtons}
+              onReportMatch={(hostScore, guestScore, transport) =>
+                sendWs({
+                  type: 'report-match',
+                  roomId: activeRoom.id,
+                  hostScore,
+                  guestScore,
+                  transport,
+                })
+              }
+            />
+          ) : (
+            <OnlineLobbyView
+              rooms={rooms}
+              onlinePlayers={onlinePlayers}
+              verifiedDiscs={verifiedDiscs}
+              selectedGameId={selectedGameId}
+              selectedMods={selectedMods}
+              onCreateRoom={(payload) => sendWs({ type: 'create-room', ...payload })}
+              onJoinRoom={(roomId, roomCode) =>
+                sendWs({ type: 'join-room', roomId, roomCode })
+              }
+            />
+          ))}
+
+        {activeTab === 'leaderboard' && (
+          <LeaderboardView
+            profile={profile}
+            leaderboard={leaderboard}
+            recentMatches={recentMatches}
+            onSaveProfile={handleSaveProfile}
+          />
+        )}
+
+        {activeTab === 'desktop' && (
+          <DesktopBridgeView
+            desktopHealth={desktopHealth}
+            probing={probingDesktop}
+            onRefreshBridge={probeDesktopBridge}
+          />
+        )}
+      </main>
+    </div>
+  );
+};
