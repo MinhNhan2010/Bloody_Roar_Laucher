@@ -5,11 +5,59 @@ import { pathToFileURL } from 'node:url';
 import { getGameById, sanitizeNetplayMods } from '../shared/bloodyRoarCatalog.js';
 
 const EMULATOR_CANDIDATES = {
-  duckstation: ['duckstation-qt', 'duckstation-nogui', 'duckstation-qt-x64-ReleaseLTCG.exe', 'duckstation'],
-  pcsx2: ['pcsx2-qt', 'pcsx2-qt.exe', 'pcsx2', 'PCSX2.exe'],
-  dolphin: ['dolphin-emu', 'Dolphin.exe', 'dolphin-emu-nogui'],
-  xemu: ['xemu', 'xemu.exe'],
+  duckstation: [
+    'duckstation-qt-x64-ReleaseLTCG.exe',
+    'duckstation-qt.exe',
+    'duckstation-qt',
+    'duckstation-nogui',
+    'duckstation',
+  ],
+  pcsx2: ['pcsx2-qt.exe', 'pcsx2-qt', 'PCSX2.exe', 'pcsx2'],
+  dolphin: ['Dolphin.exe', 'dolphin-emu', 'dolphin-emu-nogui'],
+  xemu: ['xemu.exe', 'xemu'],
 };
+
+function collectSubdirs(rootDir, maxDepth = 2) {
+  const dirs = [];
+  if (!rootDir || !fs.existsSync(rootDir)) return dirs;
+  const walk = (dir, depth) => {
+    dirs.push(dir);
+    if (depth >= maxDepth) return;
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules') {
+        walk(path.join(dir, entry.name), depth + 1);
+      }
+    }
+  };
+  walk(rootDir, 0);
+  return dirs;
+}
+
+function getWindowsStandardInstallDirs() {
+  if (process.platform !== 'win32') return [];
+  const bases = [
+    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs') : '',
+    process.env.LOCALAPPDATA || '',
+    process.env.ProgramFiles || '',
+    process.env['ProgramFiles(x86)'] || '',
+  ].filter(Boolean);
+
+  const appNames = ['DuckStation', 'PCSX2', 'Dolphin-x64', 'Dolphin', 'xemu', 'Xemu'];
+  const result = [];
+  for (const base of bases) {
+    for (const app of appNames) {
+      const candidate = path.join(base, app);
+      if (fs.existsSync(candidate)) result.push(candidate);
+    }
+  }
+  return result;
+}
 
 function findExecutableOnPath(candidates, searchDirs = []) {
   for (const dir of searchDirs) {
@@ -21,10 +69,11 @@ function findExecutableOnPath(candidates, searchDirs = []) {
     }
   }
 
-  const whichCmd = process.platform === 'win32' ? 'where' : 'command -v';
+  const isWin = process.platform === 'win32';
   for (const bin of candidates) {
     try {
-      const resolved = execSync(`${whichCmd} ${bin}`, {
+      const cmd = isWin ? `where "${bin}"` : `command -v "${bin}"`;
+      const resolved = execSync(cmd, {
         stdio: ['ignore', 'pipe', 'ignore'],
       })
         .toString()
@@ -56,12 +105,11 @@ export function resolveRuntimePlan({
     : { allowed: mods, stripped: [] };
 
   const searchDirs = [
-    path.resolve(runtimesRoot),
-    path.resolve(runtimesRoot, game.id),
-    path.resolve(runtimesRoot, 'emulators'),
+    ...collectSubdirs(path.resolve(runtimesRoot), 2),
+    ...getWindowsStandardInstallDirs(),
   ];
 
-  let nativeBin = overrideBinary || findExecutableOnPath(game.recompProject.binaryNames, searchDirs);
+  const nativeBin = overrideBinary || findExecutableOnPath(game.recompProject.binaryNames, searchDirs);
 
   // Pick emulator fallback family (Extreme uses Dolphin for GC or Xemu for Xbox)
   let emuKey = game.recompProject.emulatorFallback;
@@ -83,6 +131,7 @@ export function resolveRuntimePlan({
   const args = [];
   const generatedConfigs = [];
 
+  // Config file generation for Recomp / GameCube settings
   if (game.id === 'br2') {
     const widescreen = effectiveMods.includes('br2.enhancement.widescreen');
     const pgxp = effectiveMods.includes('psx.enhancement.pgxp');
@@ -98,8 +147,6 @@ export function resolveRuntimePlan({
         netplay ? `netplay_relay = "127.0.0.1:${netplay.localUdpPort || 7777}"` : '# offline mode',
       ].join('\n'),
     });
-    if (discPath) args.push('--disc', discPath);
-    if (netplay) args.push('--netplay-peer', `127.0.0.1:${netplay.localUdpPort || 7777}`);
   } else if (game.id === 'br4') {
     env.PS2X_PAD_ANALOG = effectiveMods.includes('analog_stick_mod') ? '1' : '0';
     env.PS2X_BR4_STICK = effectiveMods.includes('analog_stick_mod') ? '1' : '0';
@@ -109,7 +156,6 @@ export function resolveRuntimePlan({
       env.PS2X_ONLINE_RELAY = `127.0.0.1:${netplay.localUdpPort || 7777}`;
       env.PS2X_ONLINE_TOKEN = netplay.matchToken || '';
     }
-    if (discPath) args.push('--iso', discPath);
   } else if (game.id === 'brextreme') {
     const isGc = emuKey === 'dolphin';
     if (isGc) {
@@ -125,7 +171,6 @@ export function resolveRuntimePlan({
           '04047d90 38A00200',
         ].join('\n'),
       });
-      if (discPath) args.push('-e', discPath);
     } else {
       const lang = String(discRegion).toUpperCase() === 'EUR' ? 'english' : 'default';
       generatedConfigs.push({
@@ -137,10 +182,33 @@ export function resolveRuntimePlan({
           `hermite_agc = ${effectiveMods.includes('hermite_agc_audio')}`,
         ].join('\n'),
       });
+    }
+  }
+
+  // Separate CLI flags cleanly between Native Recomp ports and Emulator Fallbacks
+  if (useNative) {
+    if (game.id === 'br2') {
+      if (discPath) args.push('--disc', discPath);
+      if (netplay) args.push('--netplay-peer', `127.0.0.1:${netplay.localUdpPort || 7777}`);
+    } else if (game.id === 'br4') {
       if (discPath) args.push('--iso', discPath);
+    } else if (game.id === 'brextreme') {
+      if (emuKey === 'dolphin') {
+        if (discPath) args.push('-e', discPath);
+      } else {
+        if (discPath) args.push('--iso', discPath);
+      }
+    } else {
+      if (discPath) args.push(discPath);
     }
   } else {
-    if (discPath) args.push(discPath);
+    if (emuKey === 'duckstation' || emuKey === 'pcsx2') {
+      if (discPath) args.push('-fullscreen', '--', discPath);
+    } else if (emuKey === 'dolphin') {
+      if (discPath) args.push('-b', '-e', discPath);
+    } else if (emuKey === 'xemu') {
+      if (discPath) args.push('-dvd_path', discPath);
+    }
   }
 
   return {

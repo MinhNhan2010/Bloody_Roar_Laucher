@@ -1,24 +1,41 @@
 @echo off
+cd /d "%~dp0"
 title Bloody Roar 5-in-1 Hybrid Online Launcher
 echo ============================================================
-echo   BLOODY ROAR 5-IN-1 HYBRID ONLINE LAUNCHER (WINDOWS)
+echo   BLOODY ROAR 5-IN-1 HYBRID ONLINE LAUNCHER (WINDOWS 10/11)
 echo ============================================================
 where node >nul 2>nul
 if %errorlevel% neq 0 (
-  echo [LOI] Vui long cai Node.js 22+ tai https://nodejs.org roi chay lai.
+  echo [LOI] May ban chua cai Node.js 22+.
+  echo Vui long tai tai: https://nodejs.org/en/download
+  echo Hoac chay lenh sau trong PowerShell: winget install OpenJS.NodeJS.LTS
   pause
   exit /b 1
 )
 if not exist node_modules (
   echo [1/3] Dang cai dat thu vien npm...
   call npm install
+  if %errorlevel% neq 0 (
+    echo [LOI] Cai dat npm that bai. Vui long kiem tra mang va thu lai.
+    pause
+    exit /b 1
+  )
 )
 if not exist dist (
   echo [2/3] Dang dong goi giao dien Web...
   call npm run build
+  if %errorlevel% neq 0 (
+    echo [LOI] Build giao dien that bai.
+    pause
+    exit /b 1
+  )
 )
 if not exist games mkdir games
 if not exist runtimes mkdir runtimes
+echo.
+echo [Mang LAN / Radmin VPN] Dia chi IPv4 cua may ban (cho ban be cung mang truy cap):
+ipconfig | findstr /i "IPv4"
+echo.
 echo [3/3] Dang khoi dong Desktop Companion (:19970 + UDP :7777) va Web Server (:8080)...
 start "Bloody Roar Desktop Companion" /min cmd /c "node desktop\launcher.mjs --games .\games --runtimes .\runtimes --server http://localhost:8080"
 start "" cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:8080"

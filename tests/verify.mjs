@@ -174,12 +174,51 @@ console.log('2. Testing Dual Runtime Resolver & Netplay Mod Sanitization...');
 
   const gcPlan = resolveRuntimePlan({
     gameId: 'brextreme',
+    discPath: 'C:\\Games\\PrimalFury.iso',
     discSerial: 'GBRJ18',
     platform: 'GameCube',
     mods: ['wall_durability_2x'],
   });
   assert.equal(gcPlan.fallbackEmulator, 'dolphin');
   assert.ok(gcPlan.generatedConfigs[0].content.includes('StaticRecompIdlePC = 2148521264'));
+  assert.deepEqual(gcPlan.args, ['-b', '-e', 'C:\\Games\\PrimalFury.iso']);
+
+  const xemuPlan = resolveRuntimePlan({
+    gameId: 'brextreme',
+    discPath: 'C:\\Games\\Extreme.xiso',
+    discSerial: 'XBOX-BRE-USA',
+    platform: 'Xbox',
+    preferEmulator: true,
+  });
+  assert.equal(xemuPlan.fallbackEmulator, 'xemu');
+  assert.deepEqual(xemuPlan.args, ['-dvd_path', 'C:\\Games\\Extreme.xiso']);
+
+  const duckPlan = resolveRuntimePlan({
+    gameId: 'br2',
+    discPath: 'C:\\Games\\br2.bin',
+    preferEmulator: true,
+  });
+  assert.deepEqual(duckPlan.args, ['-fullscreen', '--', 'C:\\Games\\br2.bin']);
+
+  // Subfolder .exe discovery (e.g., extracted BloodyRoar2-v0.7.1.zip inside runtimes/)
+  const tmpRunDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-rt-'));
+  try {
+    const subDir = path.join(tmpRunDir, 'BloodyRoar2-v0.7.1');
+    fs.mkdirSync(subDir, { recursive: true });
+    const fakeExe = path.join(subDir, 'BloodyRoar2_Recompiled.exe');
+    fs.writeFileSync(fakeExe, 'MZ');
+    const discovered = resolveRuntimePlan({
+      gameId: 'br2',
+      discPath: 'C:\\Games\\br2.bin',
+      runtimesRoot: tmpRunDir,
+    });
+    assert.equal(discovered.installed, true);
+    assert.equal(discovered.selectedEngine, 'native-recomp');
+    assert.equal(discovered.executable, fakeExe);
+    assert.deepEqual(discovered.args, ['--disc', 'C:\\Games\\br2.bin']);
+  } finally {
+    fs.rmSync(tmpRunDir, { recursive: true, force: true });
+  }
 }
 console.log('✓ Dual Runtime Resolver passed.');
 

@@ -220,10 +220,10 @@ const bridgeServer = http.createServer(async (req, res) => {
           preferEmulator: Boolean(payload.preferEmulator),
         });
 
-        const writtenFiles = writeRuntimeConfigs(
-          plan.generatedConfigs,
-          path.resolve(config.runtimesDir, plan.gameId)
-        );
+        const targetConfigDir = plan.installed
+          ? path.dirname(plan.executable)
+          : path.resolve(config.runtimesDir, plan.gameId);
+        const writtenFiles = writeRuntimeConfigs(plan.generatedConfigs, targetConfigDir);
 
         if (payload.matchToken && payload.roomId) {
           startUdpTunnel({
@@ -245,8 +245,10 @@ const bridgeServer = http.createServer(async (req, res) => {
             }
           }
           activeChild = spawn(plan.executable, plan.args, {
+            cwd: path.dirname(plan.executable),
             env: { ...process.env, ...plan.env },
             detached: true,
+            windowsHide: false,
             stdio: 'ignore',
           });
           activeChild.unref();

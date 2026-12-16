@@ -1,7 +1,8 @@
 @echo off
+cd /d "%~dp0"
 title Bloody Roar 5-in-1 Desktop Companion
 echo ======================================================
-echo   BLOODY ROAR 5-IN-1 DESKTOP COMPANION LAUNCHER
+echo   BLOODY ROAR 5-IN-1 DESKTOP COMPANION (WINDOWS)
 echo ======================================================
 where node >nul 2>nul
 if %errorlevel% neq 0 (
