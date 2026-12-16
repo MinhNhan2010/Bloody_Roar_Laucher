@@ -20,7 +20,7 @@ const DATA_DIR = process.env.BR_DATA_DIR ? path.resolve(process.env.BR_DATA_DIR)
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
 
 const PORT = Number(process.env.PORT || 8080);
-const HOST = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
+const HOST = process.env.HOST || '::';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -986,6 +986,16 @@ wss.on('connection', (ws) => {
       }
     }
   });
+});
+
+server.on('error', (err) => {
+  if (HOST === '::' && (err.code === 'EADDRNOTAVAIL' || err.code === 'EAFNOSUPPORT')) {
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`Bloody Roar Arena server listening at http://localhost:${PORT}`);
+    });
+    return;
+  }
+  throw err;
 });
 
 server.listen(PORT, HOST, () => {

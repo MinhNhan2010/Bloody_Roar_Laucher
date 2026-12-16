@@ -17,21 +17,28 @@ Hệ thống **Web Lobby trực tuyến + Desktop Companion Launcher** cho toàn
    - **Trên trình duyệt**: Nạp trực tiếp file `.bin/.iso` của bạn vào lõi PS1 WebAssembly.
    - **Desktop Companion (`desktop/launcher.mjs`)**: Cầu nối cục bộ `http://127.0.0.1:19970` + đường hầm UDP `127.0.0.1:7777`, ưu tiên các bản **Native PC Recomp** (`PSXRecomp`, `BloodyRoar2Recomp`, `BloodyRoar3`, `BloodyRoarExtremeRecomp`, `ModernGekko`, `bloody-roar4-recomp`) và tự động fallback sang giả lập (`DuckStation`, `PCSX2`, `Dolphin`, `Xemu`).
 
-## Khởi chạy cục bộ
+## Khởi chạy 1-Click trên máy tính cá nhân (Windows / Linux / macOS)
 
 ```bash
-# 1. Cài đặt thư viện
-npm install   # hoặc bun install
+git clone https://github.com/MinhNhan2010/Bloody_Roar_Laucher.git
+cd Bloody_Roar_Laucher
+```
 
-# 2. Build giao diện Web
+- **Trên Windows**: Nhấp đúp **`Start-All-Windows.bat`** (tự cài thư viện, build giao diện, bật Desktop Companion `:19970` + đường hầm UDP `:7777` và mở trình duyệt tại `http://localhost:8080`).
+- **Trên Linux / macOS**: Chạy **`./start-all-linux.sh`**.
+
+Hoặc chạy thủ công từng bước:
+
+```bash
+npm install
 npm run build
-
-# 3. Chạy máy chủ Web Lobby & NAT Relay (cổng 8080)
 npm start
-
-# 4. (Tùy chọn) Chạy Desktop Companion để chơi đủ 5 phần 60 FPS
+# Terminal thứ 2 (tùy chọn để chơi cả 5 phần 60 FPS qua Recomp/Giả lập):
 node desktop/launcher.mjs --games ./games --runtimes ./runtimes
 ```
+
+### Chơi Online qua LAN hoặc Internet
+`server.js` mặc định mở dual-stack (`::` / `0.0.0.0`) tại cổng `8080`. Người chơi thứ 2 chỉ cần mở `http://<IP-LAN-hoặc-Domain>:8080` trên trình duyệt, hoặc nối Desktop Companion của họ tới `--server "http://<IP-hoặc-Domain>:8080"`.
 
 Kiểm thử tự động (Parser 5 phần, Dual Runtime Resolver, WebSocket Netplay Gate & Elo):
 ```bash
