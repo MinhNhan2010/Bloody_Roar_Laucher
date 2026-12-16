@@ -7,7 +7,13 @@ import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { parseDiscImage } from '../shared/discParserCore.js';
 import { resolveRuntimePlan } from '../desktop/runtimes.mjs';
-import { createMatchState, stepMatch, computeCpuInput } from '../shared/kumiteEngine.js';
+import {
+  createMatchState,
+  stepMatch,
+  computeCpuInput,
+  KUMITE_FIGHTERS,
+  getFightersForGame,
+} from '../shared/kumiteEngine.js';
 
 function makeSyntheticIso({ stride, dataOffset, cnfText, volumeId = 'BLOODY_ROAR' }) {
   const totalSectors = 25;
@@ -387,16 +393,101 @@ try {
   const syncedInput = await host.waitFor((m) => m.type === 'kumite-sync' && m.kind === 'input');
   assert.equal(syncedInput.payload.punch, true);
 
+  // In-Room CPU AI & Challenger Bot + Human Replacement checks (Bloody Roar Extreme)
+  host.ws.send(
+    JSON.stringify({
+      type: 'create-room',
+      title: 'BR Extreme Bot Room',
+      gameId: 'brextreme',
+      discRegion: 'USA',
+      discSerial: 'XBOX-BRE-USA',
+      discFingerprint: 'breusa1',
+      isPublic: true,
+    })
+  );
+  const botRoomMsg = await host.waitFor((m) => m.type === 'room-joined');
+  const botRoom = botRoomMsg.room;
+
+  host.ws.send(
+    JSON.stringify({
+      type: 'add-room-bot',
+      roomId: botRoom.id,
+      botType: 'cpu',
+      fighterId: 'cronos',
+      difficulty: 'normal',
+    })
+  );
+  const cpuAdded = await host.waitFor(
+    (m) => m.type === 'room-update' && m.room.id === botRoom.id && m.room.guestId === 'bot-cpu'
+  );
+  assert.equal(cpuAdded.room.guestDiscMatched, true);
+  assert.equal(cpuAdded.room.status, 'playing');
+
+  host.ws.send(
+    JSON.stringify({
+      type: 'add-room-bot',
+      roomId: botRoom.id,
+      botType: 'challenger',
+      fighterId: 'uranus',
+    })
+  );
+  const chalAdded = await host.waitFor(
+    (m) => m.type === 'room-update' && m.room.id === botRoom.id && m.room.guestId === 'bot-challenger'
+  );
+  assert.equal(chalAdded.room.botType, 'challenger');
+  assert.equal(chalAdded.room.status, 'playing');
+
+  host.ws.send(
+    JSON.stringify({
+      type: 'report-match',
+      roomId: botRoom.id,
+      hostScore: 2,
+      guestScore: 0,
+      transport: 'Challenger AI Ranked',
+    })
+  );
+  const chalDone = await host.waitFor((m) => m.type === 'match-completed');
+  assert.ok(chalDone.hostProfile.elo > 1216, `Expected Host Elo > 1216, got ${chalDone.hostProfile.elo}`);
+
+  // Seat CPU again, then verify real human Guest replaces bot cleanly via roomCode
+  host.ws.send(
+    JSON.stringify({
+      type: 'add-room-bot',
+      roomId: botRoom.id,
+      botType: 'cpu',
+      fighterId: 'shenlong',
+      difficulty: 'normal',
+    })
+  );
+  await host.waitFor(
+    (m) => m.type === 'room-update' && m.room.id === botRoom.id && m.room.guestId === 'bot-cpu'
+  );
+
+  guest.ws.send(
+    JSON.stringify({
+      type: 'join-room',
+      roomCode: botRoom.roomCode,
+      guestDisc: { gameId: 'brextreme', serial: 'XBOX-BRE-USA', region: 'USA', fingerprint: 'breusa1' },
+    })
+  );
+  const humanReplaced = await guest.waitFor((m) => m.type === 'room-joined' && m.room.id === botRoom.id);
+  assert.equal(humanReplaced.room.guestId, 'guest-test-002');
+  assert.equal(humanReplaced.room.botType, null);
+
   host.ws.close();
   guest.ws.close();
-  console.log('✓ WebSocket Lobby, Netplay Gate, Challenger Interrupt, Relay & Elo passed.');
+  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace & Elo passed.');
 } finally {
   serverProc.kill('SIGTERM');
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
 }
 
-console.log('4. Testing 60Hz Kumite Engine (CPU AI, Beastorize, Wall Break & K.O.)...');
+console.log('4. Testing 60Hz Kumite Engine (17 Fighters, CPU AI, Beastorize, Wall Break & K.O.)...');
 {
+  assert.ok(KUMITE_FIGHTERS.length >= 17, `Expected >= 17 fighters, got ${KUMITE_FIGHTERS.length}`);
+  assert.ok(getFightersForGame('brextreme').some((f) => f.id === 'cronos'));
+  assert.ok(getFightersForGame('br4').some((f) => f.id === 'nagi'));
+
   const m = createMatchState({ mode: 'cpu', p1FighterId: 'yugo', p2FighterId: 'shenlong', difficulty: 'hard' });
   // Advance past 55-frame intro
   for (let i = 0; i < 60; i += 1) stepMatch(m, {}, {});

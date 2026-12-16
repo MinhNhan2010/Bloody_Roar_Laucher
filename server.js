@@ -256,6 +256,8 @@ function sanitizeRoomForLobby(room, viewerSessionId) {
     guestDiscMatched: room.guestDiscMatched,
     gateReason: room.gateReason,
     guestReady: room.guestReady,
+    botType: room.botType || null,
+    botDifficulty: room.botDifficulty || 'normal',
     matchToken: isMember ? room.matchToken : null,
     messages: isMember ? room.messages : [],
     createdAt: room.createdAt,
@@ -701,16 +703,20 @@ wss.on('connection', (ws) => {
         sendJson(ws, { type: 'room-joined', room: sanitizeRoomForLobby(room, boundSessionId) });
         return;
       }
-      if (room.guestId) {
+      if (room.guestId && !room.guestId.startsWith('bot-')) {
         sendJson(ws, { type: 'error', message: 'Phòng đã đủ 2 đấu sĩ.' });
         return;
       }
 
+      const replacedBot = Boolean(room.guestId && room.guestId.startsWith('bot-'));
       removePlayerFromRooms(boundSessionId);
       room.guestId = boundSessionId;
       room.guestName = profile.callsign;
       room.guestFighter = profile.favoriteFighter;
       room.guestReady = false;
+      room.botType = null;
+      room.status = 'waiting';
+      room.matchToken = null;
 
       // Auto-select matching disc from Guest verified discs if present
       const matchedFromProfile = (session.verifiedDiscs || []).find(
@@ -732,8 +738,10 @@ wss.on('connection', (ws) => {
       room.messages.push({
         id: crypto.randomUUID(),
         senderId: 'system',
-        senderName: 'Hệ Thống',
-        text: `${profile.callsign} đã vào phòng. Netplay Gate: ${gate.reason}`,
+        senderName: replacedBot ? 'CHALLENGER' : 'Hệ Thống',
+        text: replacedBot
+          ? `HERE COMES A NEW CHALLENGER! ${profile.callsign} đã vào thay thế Máy ở ghế P2 (${gate.reason}).`
+          : `${profile.callsign} đã vào phòng. Netplay Gate: ${gate.reason}`,
         createdAt: Date.now(),
       });
 
@@ -1006,6 +1014,93 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    if (msg.type === 'add-room-bot') {
+      const room = rooms.get(msg.roomId);
+      if (!room || room.hostId !== boundSessionId) return;
+      if (room.guestId && !room.guestId.startsWith('bot-')) {
+        sendJson(ws, { type: 'error', message: 'Ghế P2 đã có người chơi thật.' });
+        return;
+      }
+
+      const botType = msg.botType === 'challenger' ? 'challenger' : 'cpu';
+      const difficulty = ['easy', 'normal', 'hard'].includes(msg.difficulty)
+        ? msg.difficulty
+        : botType === 'challenger'
+        ? 'hard'
+        : 'normal';
+      const fighterId = String(msg.fighterId || (botType === 'challenger' ? 'cronos' : 'shenlong'));
+      const fighterMeta = ZOANTHROPE_FIGHTERS.find((f) => f.id === fighterId);
+      const fighterDisplay = fighterMeta ? fighterMeta.name.split(' ')[0] : fighterId;
+
+      room.guestId = botType === 'challenger' ? 'bot-challenger' : 'bot-cpu';
+      room.guestName =
+        botType === 'challenger'
+          ? `CHALLENGER ${fighterDisplay}`
+          : `CPU ${fighterDisplay} (${difficulty.toUpperCase()})`;
+      room.guestFighter = fighterId;
+      room.guestDiscSerial = room.discSerial;
+      room.guestDiscRegion = room.discRegion;
+      room.guestDiscFingerprint = 'AI-BOT-SYNC';
+      room.guestDiscMatched = true;
+      room.hostReady = true;
+      room.guestReady = true;
+      room.botType = botType;
+      room.botDifficulty = difficulty;
+      room.gateReason =
+        botType === 'challenger'
+          ? 'HERE COMES A NEW CHALLENGER! Đã sẵn sàng giao đấu ngay!'
+          : 'Máy (CPU AI) đã vào ghế P2 — Đã mở khóa đấu ngay!';
+
+      if (msg.autoStart !== false) {
+        room.status = 'playing';
+        room.matchToken = crypto.randomBytes(16).toString('hex');
+      }
+
+      room.messages.push({
+        id: crypto.randomUUID(),
+        senderId: 'system',
+        senderName: botType === 'challenger' ? 'CHALLENGER' : 'Hệ Thống',
+        text:
+          botType === 'challenger'
+            ? `HERE COMES A NEW CHALLENGER! ${room.guestName} đã vào phòng (Bạn bè dùng mã ${room.roomCode} vẫn vào thế chỗ P2 được).`
+            : `${room.guestName} đã vào ghế P2 để đấu tập trong lúc chờ bạn bè.`,
+        createdAt: Date.now(),
+      });
+
+      broadcastRoomUpdate(room);
+      if (room.status === 'playing') {
+        sendJson(ws, {
+          type: 'match-started',
+          roomId: room.id,
+          matchToken: room.matchToken,
+          effectiveModPlan: sanitizeNetplayMods(room.gameId, room.modPlan).allowed,
+          strippedMods: sanitizeNetplayMods(room.gameId, room.modPlan).stripped,
+        });
+      }
+      return;
+    }
+
+    if (msg.type === 'remove-room-bot') {
+      const room = rooms.get(msg.roomId);
+      if (!room || room.hostId !== boundSessionId) return;
+      if (!room.guestId || !room.guestId.startsWith('bot-')) return;
+
+      room.guestId = '';
+      room.guestName = '';
+      room.guestFighter = '';
+      room.guestDiscSerial = '';
+      room.guestDiscRegion = '';
+      room.guestDiscFingerprint = '';
+      room.guestDiscMatched = false;
+      room.guestReady = false;
+      room.botType = null;
+      room.status = 'waiting';
+      room.matchToken = null;
+      room.gateReason = 'Đang chờ đối thủ vào ghế P2';
+      broadcastRoomUpdate(room);
+      return;
+    }
+
     if (msg.type === 'report-match') {
       const room = rooms.get(msg.roomId);
       if (!room || (room.hostId !== boundSessionId && room.guestId !== boundSessionId)) return;
@@ -1022,21 +1117,42 @@ wss.on('connection', (ws) => {
       }
 
       const hostProf = getOrCreateProfile(room.hostId);
-      const guestProf = getOrCreateProfile(room.guestId);
+      const isBotMatch = room.guestId.startsWith('bot-');
+      const isChallengerBot = room.guestId === 'bot-challenger';
+      const guestProf = isBotMatch
+        ? {
+            sessionId: room.guestId,
+            callsign: room.guestName,
+            favoriteFighter: room.guestFighter || 'shenlong',
+            elo: isChallengerBot ? 1250 : 1200,
+            wins: 0,
+            losses: 0,
+          }
+        : getOrCreateProfile(room.guestId);
       const hostWon = hostScore > guestScore;
-      const eloResult = computeElo(hostProf.elo, guestProf.elo, hostWon);
+      const eloResult = isBotMatch
+        ? isChallengerBot
+          ? (() => {
+              const exp = 1 / (1 + 10 ** ((1250 - hostProf.elo) / 400));
+              const d = Math.round(16 * ((hostWon ? 1 : 0) - exp));
+              return { hostDelta: d, guestDelta: -d, newHostElo: Math.max(800, hostProf.elo + d), newGuestElo: 1250 };
+            })()
+          : { hostDelta: 0, guestDelta: 0, newHostElo: hostProf.elo, newGuestElo: 1200 }
+        : computeElo(hostProf.elo, guestProf.elo, hostWon);
 
       hostProf.elo = eloResult.newHostElo;
-      guestProf.elo = eloResult.newGuestElo;
       if (hostWon) {
         hostProf.wins += 1;
-        guestProf.losses += 1;
+        if (!isBotMatch) guestProf.losses += 1;
       } else {
-        guestProf.wins += 1;
         hostProf.losses += 1;
+        if (!isBotMatch) guestProf.wins += 1;
+      }
+      if (!isBotMatch) {
+        guestProf.elo = eloResult.newGuestElo;
+        guestProf.updatedAt = Date.now();
       }
       hostProf.updatedAt = Date.now();
-      guestProf.updatedAt = Date.now();
 
       const game = getGameById(room.gameId);
       const hostPing = onlineSessions.get(room.hostId)?.pingMs ?? 25;

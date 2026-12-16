@@ -1,36 +1,98 @@
-$ErrorActionPreference = 'Stop'
-Write-Host "=== CAI DAT NHANH BLOODY ROAR 5-IN-1 ONLINE LAUNCHER (WINDOWS) ===" -ForegroundColor Cyan
+$ErrorActionPreference = "Stop"
+
+Write-Host "============================================================" -ForegroundColor Red
+Write-Host "  BLOODY ROAR 5-IN-1 - CAI DAT & CAP NHAT TU DONG (WINDOWS) " -ForegroundColor Yellow
+Write-Host "============================================================" -ForegroundColor Red
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    Write-Host "[1/4] Dang cai Node.js LTS qua winget..." -ForegroundColor Yellow
-    winget install --id OpenJS.NodeJS.LTS -e --accept-package-agreements --accept-source-agreements
-    $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+  Write-Host "[LOI] May ban chua cai Node.js 22+." -ForegroundColor Red
+  Write-Host "Vui long chay lenh sau roi chay lai script:" -ForegroundColor Yellow
+  Write-Host "  winget install OpenJS.NodeJS.LTS" -ForegroundColor Cyan
+  exit 1
 }
 
-$targetDir = if (Test-Path ".\package.json") { (Get-Location).Path } else { Join-Path (Get-Location).Path "Bloody_Roar_Laucher" }
+$InstallDir = Join-Path $HOME "Desktop\BloodyRoar5in1"
+$Ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$ZipUrl = "https://github.com/MinhNhan2010/Bloody_Roar_Laucher/archive/refs/heads/feat/hybrid-online-launcher.zip?ts=$Ts"
+$ZipPath = Join-Path $env:TEMP "br-update-$Ts.zip"
+$ExtractDir = Join-Path $env:TEMP "br-extract-$Ts"
 
-if (-not (Test-Path (Join-Path $targetDir "package.json"))) {
-    Write-Host "[2/4] Dang tai ma nguon tu GitHub (khong can cai Git)..." -ForegroundColor Yellow
-    $zipPath = Join-Path $env:TEMP "Bloody_Roar_Laucher.zip"
-    $extractTemp = Join-Path $env:TEMP "br_extract_$(Get-Random)"
-    Invoke-WebRequest -Uri "https://github.com/MinhNhan2010/Bloody_Roar_Laucher/archive/refs/heads/feat/hybrid-online-launcher.zip" -OutFile $zipPath
-    Expand-Archive -Path $zipPath -DestinationPath $extractTemp -Force
-    $innerFolder = Get-ChildItem -Path $extractTemp -Directory | Select-Object -First 1
-    if (Test-Path $targetDir) { Remove-Item -Recurse -Force $targetDir }
-    Move-Item -Path $innerFolder.FullName -Destination $targetDir
-    Remove-Item -Force $zipPath
-    Remove-Item -Recurse -Force $extractTemp
+Write-Host "[1/5] Dang dung tien trinh cu tren cong 8080 va 19970 (neu co)..." -ForegroundColor Cyan
+Get-NetTCPConnection -LocalPort 8080,19970 -State Listen -ErrorAction SilentlyContinue |
+  Select-Object -ExpandProperty OwningProcess -Unique |
+  Where-Object { $_ -gt 4 } |
+  ForEach-Object {
+    Write-Host "  - Dung PID $_..." -ForegroundColor DarkGray
+    Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue
+  }
+
+New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+foreach ($KeepDir in @("games", "runtimes", "data")) {
+  New-Item -ItemType Directory -Path (Join-Path $InstallDir $KeepDir) -Force | Out-Null
 }
 
-Set-Location $targetDir
-if (-not (Test-Path "node_modules")) {
-    Write-Host "[3/4] Dang cai dat thu vien npm..." -ForegroundColor Yellow
-    npm install
-}
-if (-not (Test-Path "dist")) {
-    Write-Host "[4/4] Dang dong goi giao dien Web..." -ForegroundColor Yellow
-    npm run build
+Write-Host "[2/5] Dang tai ma nguon moi nhat (Khong dung cache)..." -ForegroundColor Cyan
+Invoke-WebRequest `
+  -Uri $ZipUrl `
+  -OutFile $ZipPath `
+  -UseBasicParsing `
+  -Headers @{ "Cache-Control" = "no-cache"; "Pragma" = "no-cache" }
+
+Write-Host "[3/5] Dang cap nhat ma nguon (Giu nguyen games, runtimes, data)..." -ForegroundColor Cyan
+New-Item -ItemType Directory -Path $ExtractDir -Force | Out-Null
+Expand-Archive -Path $ZipPath -DestinationPath $ExtractDir -Force
+$RepoRoot = Get-ChildItem -Directory -Path $ExtractDir | Select-Object -First 1
+if (-not $RepoRoot) {
+  throw "Khong tim thay thu muc ma nguon sau khi giai nen."
 }
 
-Write-Host "Hoan tat! Dang mo Bloody Roar Arena..." -ForegroundColor Green
-Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$targetDir\Start-All-Windows.bat`"" -WorkingDirectory $targetDir
+foreach ($CodeDir in @("src", "shared", "desktop", "public", "tests")) {
+  $SrcPath = Join-Path $RepoRoot.FullName $CodeDir
+  $DstPath = Join-Path $InstallDir $CodeDir
+  if (Test-Path $SrcPath) {
+    Copy-Item -Path $SrcPath -Destination $InstallDir -Recurse -Force
+  }
+}
+
+foreach ($RootFile in @(
+  "server.js",
+  "package.json",
+  "package-lock.json",
+  "tsconfig.json",
+  "vite.config.ts",
+  "index.html",
+  "README.md",
+  "Start-All-Windows.bat",
+  "Update-Windows.bat",
+  "Quick-Install-Windows.ps1"
+)) {
+  $SrcFile = Join-Path $RepoRoot.FullName $RootFile
+  if (Test-Path $SrcFile) {
+    Copy-Item -Path $SrcFile -Destination (Join-Path $InstallDir $RootFile) -Force
+  }
+}
+
+Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue
+Remove-Item -Path $ExtractDir -Recurse -Force -ErrorAction SilentlyContinue
+
+Set-Location $InstallDir
+Write-Host "[4/5] Dang kiem tra thu vien npm va dong goi giao dien moi..." -ForegroundColor Cyan
+if (-not (Test-Path (Join-Path $InstallDir "node_modules"))) {
+  cmd /c "npm install --no-audit --no-fund"
+  if ($LASTEXITCODE -ne 0) {
+    throw "npm install that bai."
+  }
+}
+
+$DistDir = Join-Path $InstallDir "dist"
+if (Test-Path $DistDir) {
+  Remove-Item -Path $DistDir -Recurse -Force
+}
+cmd /c "npm run build"
+if ($LASTEXITCODE -ne 0) {
+  throw "npm run build that bai."
+}
+
+Write-Host "[5/5] Khoi dong Bloody Roar 5-in-1 tai $InstallDir..." -ForegroundColor Green
+$StartBat = Join-Path $InstallDir "Start-All-Windows.bat"
+Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$StartBat`"" -WorkingDirectory $InstallDir

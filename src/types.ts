@@ -112,6 +112,8 @@ export interface RoomState {
   guestDiscMatched: boolean;
   gateReason: string;
   guestReady: boolean;
+  botType?: 'cpu' | 'challenger' | null;
+  botDifficulty?: 'easy' | 'normal' | 'hard';
   matchToken: string | null;
   messages: RoomMessage[];
   createdAt: number;

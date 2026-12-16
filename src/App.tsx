@@ -521,6 +521,23 @@ export const App: React.FC = () => {
               }
               incomingRtcSignal={incomingRtcSignal}
               remoteRelayButtons={remoteRelayButtons}
+              incomingKumiteSync={incomingKumiteSync}
+              onSendKumiteSync={(kind, payload) =>
+                handleSendKumiteSync(activeRoom.id, kind, payload)
+              }
+              onAddRoomBot={(botType, fighterId, difficulty) =>
+                sendWs({
+                  type: 'add-room-bot',
+                  roomId: activeRoom.id,
+                  botType,
+                  fighterId,
+                  difficulty,
+                  autoStart: true,
+                })
+              }
+              onRemoveRoomBot={() =>
+                sendWs({ type: 'remove-room-bot', roomId: activeRoom.id })
+              }
               onReportMatch={(hostScore, guestScore, transport) =>
                 handleReportMatch(activeRoom.id, hostScore, guestScore, transport)
               }

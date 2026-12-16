@@ -120,7 +120,111 @@ export const KUMITE_FIGHTERS = [
     power: 1.12,
     driveName: 'Yatagarasu Dive',
   },
+  {
+    id: 'gado',
+    name: 'Alan Gado',
+    beast: 'Lion',
+    era: 'BR1',
+    color: '#b45309',
+    beastColor: '#f59e0b',
+    speed: 4.5,
+    reach: 78,
+    power: 1.14,
+    driveName: 'G-Cannon',
+  },
+  {
+    id: 'alice',
+    name: 'Alice Tsukagami',
+    beast: 'Rabbit',
+    era: 'BR1',
+    color: '#db2777',
+    beastColor: '#fbcfe8',
+    speed: 5.5,
+    reach: 66,
+    power: 0.95,
+    driveName: 'Jumping Rabbit',
+  },
+  {
+    id: 'shina',
+    name: 'Shina (Marvel)',
+    beast: 'Leopard',
+    era: 'BR2',
+    color: '#166534',
+    beastColor: '#4ade80',
+    speed: 5.3,
+    reach: 72,
+    power: 1.05,
+    driveName: 'Cross Blade',
+  },
+  {
+    id: 'busuzima',
+    name: 'Busuzima',
+    beast: 'Chameleon',
+    era: 'BR2',
+    color: '#0f766e',
+    beastColor: '#2dd4bf',
+    speed: 5.1,
+    reach: 76,
+    power: 0.96,
+    driveName: 'Chameleon Mirage',
+  },
+  {
+    id: 'ganesha',
+    name: 'Ganesha',
+    beast: 'Elephant',
+    era: 'Extreme',
+    color: '#78350f',
+    beastColor: '#fbbf24',
+    speed: 3.9,
+    reach: 84,
+    power: 1.24,
+    driveName: 'Big Trunk Slam',
+  },
+  {
+    id: 'fang',
+    name: 'Fang',
+    beast: 'Wolf',
+    era: 'Extreme',
+    color: '#dc2626',
+    beastColor: '#fef08a',
+    speed: 5.1,
+    reach: 72,
+    power: 1.08,
+    driveName: 'Crimson Fang',
+  },
+  {
+    id: 'uranus',
+    name: 'Uranus',
+    beast: 'Chimera',
+    era: 'BR3',
+    color: '#7f1d1d',
+    beastColor: '#f43f5e',
+    speed: 5.3,
+    reach: 82,
+    power: 1.18,
+    driveName: 'Chimera Genocide',
+  },
+  {
+    id: 'nagi',
+    name: 'Nagi Kirishima',
+    beast: 'Spurious',
+    era: 'BR4',
+    color: '#be123c',
+    beastColor: '#fda4af',
+    speed: 5.3,
+    reach: 74,
+    power: 1.04,
+    driveName: 'Spurious Blade',
+  },
 ];
+
+const GAME_FIGHTER_IDS = {
+  br1: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko'],
+  br2: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'busuzima', 'shenlong'],
+  br3: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'busuzima', 'shenlong', 'xion', 'uranus'],
+  brextreme: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'busuzima', 'shenlong', 'xion', 'uranus', 'cronos', 'ganesha', 'fang'],
+  br4: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'busuzima', 'shenlong', 'xion', 'uranus', 'nagi', 'reiji'],
+};
 
 export const ARCADE_LADDER_STAGES = [
   { stage: 1, gameLabel: 'Bloody Roar 1 (PS1)', fighterId: 'yugo', cpuName: 'CPU Yugo (BR1)', difficulty: 'easy' },
@@ -132,6 +236,12 @@ export const ARCADE_LADDER_STAGES = [
 
 export function getKumiteFighter(id) {
   return KUMITE_FIGHTERS.find((f) => f.id === id) || KUMITE_FIGHTERS[0];
+}
+
+export function getFightersForGame(gameId) {
+  const ids = GAME_FIGHTER_IDS[gameId];
+  if (!ids) return KUMITE_FIGHTERS;
+  return ids.map((id) => getKumiteFighter(id));
 }
 
 function createFighterState(slot, fighterId, label, x, facing) {
@@ -190,6 +300,7 @@ export function createMatchState({
     calloutTimer: 55,
     superFreeze: 0,
     hitStop: 0,
+    shakeFrames: 0,
     leftWallHp: WALL_MAX_HP,
     rightWallHp: WALL_MAX_HP,
     leftWallBroken: false,
@@ -227,6 +338,7 @@ export function resetRoundState(match) {
   match.calloutTimer = 55;
   match.superFreeze = 0;
   match.hitStop = 0;
+  match.shakeFrames = 0;
   match.sparks = [];
   match.endReason = '';
 }
@@ -515,6 +627,7 @@ function advanceFighterPhysics(match, f) {
           match.leftWallBroken = true;
           match.callout = 'WALL BREAK!';
           match.calloutTimer = 42;
+          match.shakeFrames = 14;
           match.events.push('wallBreak');
         }
       }
@@ -539,6 +652,7 @@ function advanceFighterPhysics(match, f) {
           match.rightWallBroken = true;
           match.callout = 'WALL BREAK!';
           match.calloutTimer = 42;
+          match.shakeFrames = 14;
           match.events.push('wallBreak');
         }
       }
@@ -635,6 +749,7 @@ function resolveHitCheck(match, attacker, defender) {
   }
 
   match.hitStop = attacker.moveKnockdown ? 6 : 3;
+  match.shakeFrames = attacker.moveKnockdown ? 8 : 3;
   match.events.push(attacker.moveKnockdown ? 'heavy' : 'hit');
   addSpark(
     match,
@@ -738,6 +853,7 @@ export function stepMatch(match, p1Input = {}, p2Input = {}) {
   match.frameCount += 1;
 
   if (match.calloutTimer > 0) match.calloutTimer -= 1;
+  if (match.shakeFrames > 0) match.shakeFrames -= 1;
 
   // Update sparks even during freeze
   match.sparks = match.sparks.filter((s) => {
@@ -927,6 +1043,12 @@ function drawFighterBody(ctx, f, palette) {
     f.stateFrame >= f.moveStartup &&
     f.stateFrame <= f.moveStartup + f.moveActive + 4
   ) {
+    if (f.state === 'drive') {
+      ctx.fillStyle = `${def.beastColor}44`;
+      ctx.beginPath();
+      ctx.arc(f.facing * 32, topY + 34, 46, 0, Math.PI * 2);
+      ctx.fill();
+    }
     const ext = Math.min(68, f.moveReach - 18);
     ctx.strokeStyle = f.isBeast ? def.beastColor : palette.warn;
     ctx.lineWidth = f.isBeast ? 10 : 7;
@@ -953,6 +1075,10 @@ export function renderMatchCanvas(ctx, match, palette = {}) {
   };
 
   ctx.clearRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+  ctx.save();
+  if (match.shakeFrames > 0) {
+    ctx.translate((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 6);
+  }
 
   // Background (Darkens during Beast Drive Super Freeze)
   ctx.fillStyle = match.superFreeze > 0 ? '#050204' : colors.bg;
@@ -1070,6 +1196,7 @@ export function renderMatchCanvas(ctx, match, palette = {}) {
     ctx.font = 'bold 24px sans-serif';
     ctx.fillText(match.callout, ARENA_WIDTH / 2, ARENA_HEIGHT / 2);
   }
+  ctx.restore();
 }
 
 export function createKumiteAudio() {
