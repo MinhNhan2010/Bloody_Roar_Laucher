@@ -567,14 +567,38 @@ export async function syncServerModelsFolder(): Promise<void> {
   }
 }
 
-export async function importModelFileForFighter(
+export class SketchfabImportError extends Error {
+  isDownloadable?: boolean;
+  requiresToken?: boolean;
+  embedUrl?: string;
+  viewerUrl?: string;
+
+  constructor(
+    message: string,
+    extra: {
+      isDownloadable?: boolean;
+      requiresToken?: boolean;
+      embedUrl?: string;
+      viewerUrl?: string;
+    } = {}
+  ) {
+    super(message);
+    this.isDownloadable = extra.isDownloadable;
+    this.requiresToken = extra.requiresToken;
+    this.embedUrl = extra.embedUrl;
+    this.viewerUrl = extra.viewerUrl;
+  }
+}
+
+export async function importModelFromArrayBuffer(
   fighterId: string,
   form: ModelForm,
-  file: File
+  buffer: ArrayBuffer,
+  fileName: string,
+  source: 'user' | 'server' = 'user'
 ): Promise<{ importedForms: ModelForm[]; detectedMeshName: string }> {
   const cleanId = fighterId === 'bakuryu2' ? 'bakuryu' : fighterId;
-  const buffer = await file.arrayBuffer();
-  const primary = await parse3DAssetBytes(buffer, file.name, form);
+  const primary = await parse3DAssetBytes(buffer, fileName, form);
   const importedForms: ModelForm[] = [form];
 
   const storeForm = async (targetForm: ModelForm, parsed: Parsed3DAsset) => {
@@ -590,8 +614,8 @@ export async function importModelFileForFighter(
       key,
       fighterId: cleanId,
       form: targetForm,
-      fileName: file.name,
-      source: 'user',
+      fileName,
+      source,
       buffer,
       calibration: cal,
       updatedAt: Date.now(),
@@ -606,13 +630,87 @@ export async function importModelFileForFighter(
   // If the ZIP contained a dual Human+Beast PS2 BR4 pack, auto-populate the sibling slot too
   if (primary.hasBothForms) {
     const otherForm: ModelForm = form === 'human' ? 'beast' : 'human';
-    const sibling = await parse3DAssetBytes(buffer, file.name, otherForm);
+    const sibling = await parse3DAssetBytes(buffer, fileName, otherForm);
     await storeForm(otherForm, sibling);
     importedForms.push(otherForm);
   }
 
   notifyListeners();
   return { importedForms, detectedMeshName: primary.detectedMeshName };
+}
+
+export async function importModelFileForFighter(
+  fighterId: string,
+  form: ModelForm,
+  file: File
+): Promise<{ importedForms: ModelForm[]; detectedMeshName: string }> {
+  const buffer = await file.arrayBuffer();
+  return importModelFromArrayBuffer(fighterId, form, buffer, file.name, 'user');
+}
+
+export async function importFromSketchfabApi(params: {
+  uidOrUrl: string;
+  fighterId: string;
+  form: ModelForm;
+  apiToken?: string;
+}): Promise<{
+  importedForms: ModelForm[];
+  detectedMeshName: string;
+  fileName: string;
+  modelName: string;
+  author: string;
+}> {
+  const cleanId = params.fighterId === 'bakuryu2' ? 'bakuryu' : params.fighterId;
+  const resp = await fetch('/api/models/sketchfab-import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      uidOrUrl: params.uidOrUrl,
+      fighterId: cleanId,
+      form: params.form,
+      apiToken: params.apiToken || '',
+    }),
+  });
+  const payload = (await resp.json().catch(() => ({}))) as {
+    error?: string;
+    isDownloadable?: boolean;
+    requiresToken?: boolean;
+    embedUrl?: string;
+    viewerUrl?: string;
+    fileName?: string;
+    modelName?: string;
+    author?: string;
+  };
+  if (!resp.ok || !payload.fileName) {
+    throw new SketchfabImportError(
+      payload.error || 'Không thể tải model từ Sketchfab.',
+      {
+        isDownloadable: payload.isDownloadable,
+        requiresToken: payload.requiresToken,
+        embedUrl: payload.embedUrl,
+        viewerUrl: payload.viewerUrl,
+      }
+    );
+  }
+
+  const dlResp = await fetch(`/api/models/file/${encodeURIComponent(payload.fileName)}`);
+  if (!dlResp.ok) {
+    throw new Error('Đã tải từ Sketchfab nhưng không đọc được file trong thư mục models.');
+  }
+  const buffer = await dlResp.arrayBuffer();
+  const imported = await importModelFromArrayBuffer(
+    cleanId,
+    params.form,
+    buffer,
+    payload.fileName,
+    'server'
+  );
+  return {
+    ...imported,
+    fileName: payload.fileName,
+    modelName: payload.modelName || payload.fileName,
+    author: payload.author || '',
+  };
 }
 
 export async function updateCustomModelCalibration(

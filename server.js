@@ -12,7 +12,10 @@ import {
   getGameById,
   sanitizeNetplayMods,
 } from './shared/bloodyRoarCatalog.js';
-import { inferFighterAndFormFromFilename } from './shared/fighterVisualProfiles.js';
+import {
+  extractSketchfabUid,
+  inferFighterAndFormFromFilename,
+} from './shared/fighterVisualProfiles.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -500,6 +503,122 @@ app.get('/api/models/file/:name', (req, res) => {
     return;
   }
   res.sendFile(target);
+});
+
+const MAX_SKETCHFAB_BYTES = 80 * 1024 * 1024;
+
+app.post('/api/models/sketchfab-import', async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const uid = extractSketchfabUid(body.uidOrUrl);
+    if (!uid) {
+      res.status(400).json({ error: 'Link hoặc UID Sketchfab không hợp lệ (cần mã UID 32 ký tự).' });
+      return;
+    }
+
+    const rawFighterId = String(body.fighterId || 'yugo').trim().toLowerCase();
+    const cleanFighterId = rawFighterId === 'bakuryu2' ? 'bakuryu' : rawFighterId;
+    if (!/^[a-z0-9_-]{1,32}$/.test(cleanFighterId)) {
+      res.status(400).json({ error: 'Mã đấu sĩ không hợp lệ.' });
+      return;
+    }
+
+    const cleanForm = body.form === 'beast' ? 'beast' : body.form === 'human' ? 'human' : '';
+    if (!cleanForm) {
+      res.status(400).json({ error: 'Dạng đấu sĩ phải là human hoặc beast.' });
+      return;
+    }
+
+    const headers = { 'User-Agent': 'BloodyRoar5in1Launcher/1.0' };
+    const metaResp = await fetch(`https://api.sketchfab.com/v3/models/${uid}`, { headers });
+    if (!metaResp.ok) {
+      res.status(metaResp.status === 404 ? 404 : 502).json({
+        error: `Không tìm thấy model Sketchfab (${metaResp.status}).`,
+      });
+      return;
+    }
+    const meta = await metaResp.json();
+    if (!meta?.isDownloadable) {
+      res.status(422).json({
+        error:
+          'Tác giả trên Sketchfab đã khóa tải file cho model này (View-Only). Bạn có thể bấm "Xem 3D Gốc Sketchfab" để xoay xem trực tiếp hoặc tải pack từ The Models Resource.',
+        isDownloadable: false,
+        embedUrl: meta?.embedUrl || `https://sketchfab.com/models/${uid}/embed`,
+        name: meta?.name || '',
+      });
+      return;
+    }
+
+    const token = String(body.apiToken || process.env.SKETCHFAB_API_TOKEN || '').trim();
+    if (!token) {
+      res.status(401).json({
+        error:
+          'Sketchfab yêu cầu API Token cá nhân miễn phí (Settings → Password & API trên Sketchfab) để tải tự động qua API, hoặc bạn có thể bấm mở trang Sketchfab tải file .glb/.zip rồi kéo thả vào đây.',
+        requiresToken: true,
+        viewerUrl: meta?.viewerUrl || `https://sketchfab.com/3d-models/${uid}`,
+      });
+      return;
+    }
+
+    const dlMetaResp = await fetch(`https://api.sketchfab.com/v3/models/${uid}/download`, {
+      headers: { ...headers, Authorization: `Token ${token}` },
+    });
+    if (!dlMetaResp.ok) {
+      res.status(dlMetaResp.status === 401 || dlMetaResp.status === 403 ? 401 : 502).json({
+        error:
+          dlMetaResp.status === 401 || dlMetaResp.status === 403
+            ? 'API Token Sketchfab chưa đúng hoặc đã hết hạn.'
+            : `Sketchfab từ chối yêu cầu tải (${dlMetaResp.status}).`,
+        requiresToken: dlMetaResp.status === 401 || dlMetaResp.status === 403,
+      });
+      return;
+    }
+
+    const dlData = await dlMetaResp.json();
+    const downloadUrl = dlData?.glb?.url || dlData?.gltf?.url || dlData?.source?.url;
+    if (!downloadUrl) {
+      res.status(502).json({ error: 'Sketchfab không trả về liên kết tải glTF/GLB hợp lệ.' });
+      return;
+    }
+
+    const binResp = await fetch(downloadUrl, { headers });
+    if (!binResp.ok) {
+      res.status(502).json({ error: `Tải file 3D từ CDN Sketchfab thất bại (${binResp.status}).` });
+      return;
+    }
+    const contentLen = Number(binResp.headers.get('content-length') || 0);
+    if (contentLen > MAX_SKETCHFAB_BYTES) {
+      res.status(413).json({ error: 'File Sketchfab vượt quá giới hạn an toàn 80 MB.' });
+      return;
+    }
+
+    const buf = Buffer.from(await binResp.arrayBuffer());
+    if (buf.byteLength === 0 || buf.byteLength > MAX_SKETCHFAB_BYTES) {
+      res.status(413).json({ error: 'Kích thước file Sketchfab không hợp lệ (rỗng hoặc > 80 MB).' });
+      return;
+    }
+
+    const isGlbMagic =
+      buf.byteLength >= 4 &&
+      buf[0] === 0x67 &&
+      buf[1] === 0x6c &&
+      buf[2] === 0x54 &&
+      buf[3] === 0x46;
+    const ext = dlData?.glb?.url || isGlbMagic ? '.glb' : '.zip';
+    const fileName = `${cleanFighterId}_${cleanForm}_sketchfab_${uid.slice(0, 8)}${ext}`;
+    fs.mkdirSync(MODELS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(MODELS_DIR, fileName), buf);
+
+    res.json({
+      ok: true,
+      fileName,
+      sizeBytes: buf.byteLength,
+      modelName: meta?.name || fileName,
+      author: meta?.user?.username || '',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'Lỗi máy chủ khi tải model Sketchfab.' });
+  }
 });
 
 if (fs.existsSync(DIST_DIR)) {

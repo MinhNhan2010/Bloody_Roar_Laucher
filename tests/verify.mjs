@@ -9,7 +9,10 @@ import { zipSync, strToU8 } from 'fflate';
 import { parseDiscImage } from '../shared/discParserCore.js';
 import { resolveRuntimePlan } from '../desktop/runtimes.mjs';
 import {
+  EXTERNAL_MODEL_CATALOG,
   FIGHTER_VISUAL_PROFILES,
+  WIKI_ROSTER_BREAKDOWN,
+  extractSketchfabUid,
   inferFighterAndFormFromFilename,
 } from '../shared/fighterVisualProfiles.js';
 import {
@@ -503,6 +506,14 @@ try {
   const dlBuf = await dlResp.arrayBuffer();
   assert.equal(dlBuf.byteLength, syntheticZipBytes.byteLength);
 
+  // Verify POST /api/models/sketchfab-import rejects invalid UID cleanly with 400
+  const badSfResp = await fetch(`http://127.0.0.1:${testPort}/api/models/sketchfab-import`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uidOrUrl: 'not-a-valid-uid', fighterId: 'yugo', form: 'human' }),
+  });
+  assert.equal(badSfResp.status, 400);
+
   host.ws.close();
   guest.ws.close();
   console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace, /api/models & Elo passed.');
@@ -515,6 +526,8 @@ try {
 console.log('4. Testing 3D Profiles, 25 Fighters Roster, Filename Inference & 60Hz Kumite Engine...');
 {
   assert.equal(KUMITE_FIGHTERS.length, 25, `Expected 25 mainline fighters, got ${KUMITE_FIGHTERS.length}`);
+  assert.equal(WIKI_ROSTER_BREAKDOWN.mainlinePlayableCount, 25);
+  assert.equal(WIKI_ROSTER_BREAKDOWN.totalCategoryEntries, 46);
   for (const f of KUMITE_FIGHTERS) {
     assert.ok(FIGHTER_VISUAL_PROFILES[f.id], `Missing visual profile for ${f.id}`);
   }
@@ -526,6 +539,28 @@ console.log('4. Testing 3D Profiles, 25 Fighters Roster, Filename Inference & 60
   assert.ok(getFightersForGame('brextreme').some((f) => f.id === 'cronos'));
   assert.ok(getFightersForGame('br4').some((f) => f.id === 'mana'));
   assert.ok(getFightersForGame('br4').some((f) => f.id === 'ryoho'));
+
+  assert.equal(
+    extractSketchfabUid('https://sketchfab.com/3d-models/alice-bloody-roar-fanart-07fb336923b8488db15e212461ce2e76'),
+    '07fb336923b8488db15e212461ce2e76'
+  );
+  assert.equal(extractSketchfabUid('invalid-url'), null);
+  for (const dlUid of [
+    'fe8bbb1b32b748e7a532914c2978ef8d',
+    'c9ac337b5367449b9ef6115bb17c5cd5',
+    '1d82ebaf88d340afb51e0073e8f5df4e',
+  ]) {
+    assert.ok(
+      EXTERNAL_MODEL_CATALOG.some((item) => item.sketchfabUid === dlUid && item.downloadable === true),
+      `Expected downloadable Sketchfab UID ${dlUid} in EXTERNAL_MODEL_CATALOG`
+    );
+  }
+  assert.ok(
+    EXTERNAL_MODEL_CATALOG.some(
+      (item) => item.sketchfabUid === '07fb336923b8488db15e212461ce2e76' && item.downloadable === false
+    ),
+    'Expected view-only Sketchfab Alice fanart in EXTERNAL_MODEL_CATALOG'
+  );
 
   assert.deepEqual(inferFighterAndFormFromFilename('Uriko (Beast Form).zip'), { fighterId: 'uriko', form: 'beast' });
   assert.deepEqual(inferFighterAndFormFromFilename('Alice.zip'), { fighterId: 'alice', form: 'human' });

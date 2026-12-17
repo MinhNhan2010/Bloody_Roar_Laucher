@@ -637,8 +637,270 @@ export function getFighterVisualProfile(fighterId) {
   return FIGHTER_VISUAL_PROFILES[cleanId] || FIGHTER_VISUAL_PROFILES.yugo;
 }
 
+export const WIKI_ROSTER_BREAKDOWN = {
+  totalCategoryEntries: 46,
+  mainlinePlayableCount: 25,
+  subcategoriesCount: 13,
+  storyAndMangaNpcs: [
+    'Akino',
+    'Beast Prince Saburo',
+    'King Orion',
+    'Lanfa',
+    'Lin Li',
+    'Mashiro',
+    'Master',
+    'Yuji Ogami',
+  ],
+  wikiCategoryUrl: 'https://bloodyroar.fandom.com/wiki/Category:Characters',
+  tvTropesUrl: 'https://tvtropes.org/pmwiki/pmwiki.php/Characters/BloodyRoar',
+};
+
+export const FIGHTER_WIKI_REFS = {
+  yugo: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Yugo',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/8/81/YugoHumanBRX.jpg/revision/latest?cb=20080524063320',
+  },
+  alice: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Alice',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/2/22/Bloody_Roar_-_Alice%27s_Ending/revision/latest?cb=20130529202019',
+  },
+  long: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Long',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/6/66/LongHumanBRX.jpg/revision/latest?cb=20080524182046',
+  },
+  gado: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Gado',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/b/b0/GadoHumanBRX.jpg/revision/latest?cb=20080524073831',
+  },
+  bakuryu1: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Bakuryu_(I)',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/d/d7/BakuryuHumanBR.jpg/revision/latest?cb=20080524185433',
+  },
+  fox: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Hans',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/b/b7/FoxHumanBR.jpg/revision/latest?cb=20181029165206',
+  },
+  mitsuko: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Mitsuko',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/c/c1/MitsukoHumanBR.jpg/revision/latest?cb=20080524190117',
+  },
+  greg: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Greg',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/6/67/GregHumain.jpg/revision/latest?cb=20081224201319',
+  },
+  uriko: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Uriko',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/a/a1/UrikoHumanBRX.jpg/revision/latest?cb=20080524195932',
+  },
+  bakuryu: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Bakuryu_(II)',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/f/f6/Bakuryu-ex2.jpg/revision/latest?cb=20210205173007',
+  },
+  stun: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Stun',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/e/e3/StunBR4.jpg/revision/latest?cb=20130628201056',
+  },
+  shina: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Shina',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/9/92/Shina_Render.png/revision/latest?cb=20220704163620',
+  },
+  jenny: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Jenny',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/3/33/Jenny_Render.png/revision/latest?cb=20220704163117',
+  },
+  busuzima: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Busuzima',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/e/ec/Busu-ex.jpg/revision/latest?cb=20210616223159',
+  },
+  shenlong: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Shenlong',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/3/3a/Shenlong-ex3.jpg/revision/latest?cb=20191020170704',
+  },
+  kohryu: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Kohryu',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/a/af/BR4khoICON.png/revision/latest?cb=20181028214509',
+  },
+  xion: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Xion',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/9/9c/Xion-ex3.jpg/revision/latest?cb=20210730230516',
+  },
+  uranus: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Uranus',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/b/b9/BR4uraICON.png/revision/latest?cb=20181028213008',
+  },
+  cronos: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Cronos',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/b/b7/CronosHumanBRX.jpg/revision/latest?cb=20181027213809',
+  },
+  ganesha: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Ganesha',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/2/22/Ganesha_Render.png/revision/latest?cb=20220704162852',
+  },
+  fang: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Fang',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/4/41/FangHumanBRF.png/revision/latest?cb=20130531141714',
+  },
+  nagi: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Nagi',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/3/3b/BR4HumanNagib.png/revision/latest?cb=20220704160713',
+  },
+  reiji: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Reiji',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/8/86/BR4Reiji0.png/revision/latest?cb=20131215195002',
+  },
+  mana: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Mana',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/e/e1/ManaSD.png/revision/latest?cb=20130529190304',
+  },
+  ryoho: {
+    wikiUrl: 'https://bloodyroar.fandom.com/wiki/Ryoho',
+    wikiImage: 'https://static.wikia.nocookie.net/bloodyroar/images/8/80/Ryoho1image_large.jpg/revision/latest?cb=20090511054749',
+  },
+};
+
+export function getFighterWikiRef(fighterId) {
+  const cleanId = fighterId === 'bakuryu2' ? 'bakuryu' : fighterId;
+  return FIGHTER_WIKI_REFS[cleanId] || FIGHTER_WIKI_REFS.yugo;
+}
+
 export const EXTERNAL_MODEL_CATALOG = [
-  // Models Resource — PS1 Bloody Roar (glTF / DAE / OBJ ZIPs)
+  // === 3 Sketchfab CC-Attribution Downloadable Bloody Roar 3D Models ===
+  {
+    fighterId: 'yugo',
+    source: 'Sketchfab (ModelManTheman • CC Attribution)',
+    label: 'Yugo Ogami Human 3D (1,439 faces)',
+    forms: ['human'],
+    url: 'https://sketchfab.com/3d-models/yugo-ogami-fe8bbb1b32b748e7a532914c2978ef8d',
+    sketchfabUid: 'fe8bbb1b32b748e7a532914c2978ef8d',
+    embedUrl: 'https://sketchfab.com/models/fe8bbb1b32b748e7a532914c2978ef8d/embed?autostart=1&ui_theme=dark',
+    license: 'CC Attribution (Tải trực tiếp)',
+    format: '.glb / .gltf .zip',
+    downloadable: true,
+  },
+  {
+    fighterId: 'yugo',
+    source: 'Sketchfab (hilalarican23 • CC Attribution)',
+    label: 'Yugo Ogami (Wolf Form) 3D (1,334 faces)',
+    forms: ['beast'],
+    url: 'https://sketchfab.com/3d-models/yugo-ogami-wolf-c9ac337b5367449b9ef6115bb17c5cd5',
+    sketchfabUid: 'c9ac337b5367449b9ef6115bb17c5cd5',
+    embedUrl: 'https://sketchfab.com/models/c9ac337b5367449b9ef6115bb17c5cd5/embed?autostart=1&ui_theme=dark',
+    license: 'CC Attribution (Tải trực tiếp)',
+    format: '.glb / .gltf .zip',
+    downloadable: true,
+  },
+  {
+    fighterId: 'shina',
+    source: 'Sketchfab (Yugothic2 • CC Attribution)',
+    label: 'SHINA BR2 Low-Poly 3D (831 faces)',
+    forms: ['human'],
+    url: 'https://sketchfab.com/3d-models/shina-1d82ebaf88d340afb51e0073e8f5df4e',
+    sketchfabUid: '1d82ebaf88d340afb51e0073e8f5df4e',
+    embedUrl: 'https://sketchfab.com/models/1d82ebaf88d340afb51e0073e8f5df4e/embed?autostart=1&ui_theme=dark',
+    license: 'CC Attribution (Tải trực tiếp)',
+    format: '.glb / .gltf .zip',
+    downloadable: true,
+  },
+
+  // === 8 Sketchfab View-Only 3D Showcase Models (Embed Interactive 3D Viewer) ===
+  {
+    fighterId: 'alice',
+    source: 'Sketchfab (mr_hoggy Fanart • 4 anims)',
+    label: 'Alice - Bloody Roar Fanart (44.6k faces • Xem 3D Live)',
+    forms: ['human'],
+    url: 'https://sketchfab.com/3d-models/alice-bloody-roar-fanart-07fb336923b8488db15e212461ce2e76',
+    sketchfabUid: '07fb336923b8488db15e212461ce2e76',
+    embedUrl: 'https://sketchfab.com/models/07fb336923b8488db15e212461ce2e76/embed?autostart=1&ui_theme=dark',
+    license: 'View-Only (Tác giả khóa tải file)',
+    format: 'Sketchfab 3D Embed',
+    downloadable: false,
+  },
+  {
+    fighterId: 'alice',
+    source: 'Sketchfab (Mickthomson82 Sculpt)',
+    label: 'Alice Garnier Bloody Roar 2 Sculpt (Xem 3D Live)',
+    forms: ['human'],
+    url: 'https://sketchfab.com/3d-models/alice-garnier-bloody-roar-2-9a3db76f9da943f992925183f2a6049c',
+    sketchfabUid: '9a3db76f9da943f992925183f2a6049c',
+    embedUrl: 'https://sketchfab.com/models/9a3db76f9da943f992925183f2a6049c/embed?autostart=1&ui_theme=dark',
+    license: 'View-Only',
+    format: 'Sketchfab 3D Embed',
+    downloadable: false,
+  },
+  {
+    fighterId: 'alice',
+    source: 'Sketchfab (Mickthomson82 Sculpt)',
+    label: 'Alice Rabbit Bloody Roar 2 Sculpt (Xem 3D Live)',
+    forms: ['beast'],
+    url: 'https://sketchfab.com/3d-models/alice-rabite-bloody-roar-2-e03575f2bb6c4c26b12b7a1ae1d08c1f',
+    sketchfabUid: 'e03575f2bb6c4c26b12b7a1ae1d08c1f',
+    embedUrl: 'https://sketchfab.com/models/e03575f2bb6c4c26b12b7a1ae1d08c1f/embed?autostart=1&ui_theme=dark',
+    license: 'View-Only',
+    format: 'Sketchfab 3D Embed',
+    downloadable: false,
+  },
+  {
+    fighterId: 'bakuryu',
+    source: 'Sketchfab (sjarmillo48 • 241 animations)',
+    label: 'Bakuryu the Mole PS1 Low-Poly (241 anims • Xem 3D Live)',
+    forms: ['beast'],
+    url: 'https://sketchfab.com/3d-models/bakuryu-the-mole-low-poly-79c49c572da5425296d7ec512e71308c',
+    sketchfabUid: '79c49c572da5425296d7ec512e71308c',
+    embedUrl: 'https://sketchfab.com/models/79c49c572da5425296d7ec512e71308c/embed?autostart=1&ui_theme=dark',
+    license: 'View-Only',
+    format: 'Sketchfab 3D Embed',
+    downloadable: false,
+  },
+  {
+    fighterId: 'kohryu',
+    source: 'Sketchfab (frederyco Redesign)',
+    label: 'Kohryu The Iron Mole 3D (155k faces • Xem 3D Live)',
+    forms: ['beast'],
+    url: 'https://sketchfab.com/3d-models/kohryu-the-iron-mole-a8d7716fca7d4905a2da2286cf032d32',
+    sketchfabUid: 'a8d7716fca7d4905a2da2286cf032d32',
+    embedUrl: 'https://sketchfab.com/models/a8d7716fca7d4905a2da2286cf032d32/embed?autostart=1&ui_theme=dark',
+    license: 'View-Only',
+    format: 'Sketchfab 3D Embed',
+    downloadable: false,
+  },
+  {
+    fighterId: 'uranus',
+    source: 'Sketchfab (eldersteve Game Rig)',
+    label: 'Uranus_fixed Low-Poly Game Rig (Xem 3D Live)',
+    forms: ['human'],
+    url: 'https://sketchfab.com/3d-models/uranus-fixed-f199b64d631c40dba733a32f7a23e865',
+    sketchfabUid: 'f199b64d631c40dba733a32f7a23e865',
+    embedUrl: 'https://sketchfab.com/models/f199b64d631c40dba733a32f7a23e865/embed?autostart=1&ui_theme=dark',
+    license: 'View-Only',
+    format: 'Sketchfab 3D Embed',
+    downloadable: false,
+  },
+  {
+    fighterId: 'yugo',
+    source: 'Sketchfab (Mickthomson82 Sculpt)',
+    label: 'Yugo Bloody Roar 2 Sculpt (Xem 3D Live)',
+    forms: ['human'],
+    url: 'https://sketchfab.com/3d-models/yugo-bloody-roar-2-2b744109796e4006a42141f144f3b12a',
+    sketchfabUid: '2b744109796e4006a42141f144f3b12a',
+    embedUrl: 'https://sketchfab.com/models/2b744109796e4006a42141f144f3b12a/embed?autostart=1&ui_theme=dark',
+    license: 'View-Only',
+    format: 'Sketchfab 3D Embed',
+    downloadable: false,
+  },
+  {
+    fighterId: 'long',
+    source: 'Sketchfab (Mickthomson82 Sculpt)',
+    label: 'Long et Loup de Bloody Roar 2 Sculpt (Xem 3D Live)',
+    forms: ['human', 'beast'],
+    url: 'https://sketchfab.com/3d-models/long-et-loup-de-bloody-roar-2-bca32854bbb446739d5e0279ce481100',
+    sketchfabUid: 'bca32854bbb446739d5e0279ce481100',
+    embedUrl: 'https://sketchfab.com/models/bca32854bbb446739d5e0279ce481100/embed?autostart=1&ui_theme=dark',
+    license: 'View-Only',
+    format: 'Sketchfab 3D Embed',
+    downloadable: false,
+  },
+
+  // === The Models Resource (PS1 / GameCube Primal Fury / PS2 BR4) ===
   {
     fighterId: 'yugo',
     source: 'The Models Resource (PS1)',
@@ -647,6 +909,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/playstation/bloodyroar/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.gltf/.dae/.obj)',
+    downloadable: true,
   },
   {
     fighterId: 'alice',
@@ -656,6 +919,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.dae / .obj + .png)',
+    downloadable: true,
   },
   {
     fighterId: 'alice',
@@ -665,15 +929,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/playstation_2/bloodyroar4/asset/288478/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.obj + .mtl)',
-  },
-  {
-    fighterId: 'alice',
-    source: 'Sketchfab (MrHoggy Fanart)',
-    label: 'Alice - Bloody Roar Fanart (Tham chiếu)',
-    forms: ['human'],
-    url: 'https://sketchfab.com/3d-models/alice-bloody-roar-fanart-07fb336923b8488db15e212461ce2e76',
-    license: 'View Only on Sketchfab',
-    format: 'Viewer',
+    downloadable: true,
   },
   {
     fighterId: 'long',
@@ -683,6 +939,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/asset/647355/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.dae/.gltf)',
+    downloadable: true,
   },
   {
     fighterId: 'uriko',
@@ -692,6 +949,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/asset/356541/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.dae + .png)',
+    downloadable: true,
   },
   {
     fighterId: 'jenny',
@@ -701,6 +959,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.dae + .png)',
+    downloadable: true,
   },
   {
     fighterId: 'busuzima',
@@ -710,6 +969,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.dae + .png)',
+    downloadable: true,
   },
   {
     fighterId: 'uranus',
@@ -719,6 +979,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.dae + .png)',
+    downloadable: true,
   },
   {
     fighterId: 'bakuryu',
@@ -728,24 +989,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/playstation_2/bloodyroar4/asset/288892/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.obj + .mtl)',
-  },
-  {
-    fighterId: 'shina',
-    source: 'Sketchfab (Yugothic2 • Tải GLB/GLTF trực tiếp)',
-    label: 'SHINA Low-Poly 3D (CC-Attribution)',
-    forms: ['human'],
-    url: 'https://sketchfab.com/3d-models/shina-1d82ebaf88d340afb51e0073e8f5df4e',
-    license: 'CC Attribution (Downloadable)',
-    format: '.glb / .gltf .zip',
-  },
-  {
-    fighterId: 'kohryu',
-    source: 'Sketchfab (Frederyco Redesign)',
-    label: 'Kohryu The Iron Mole 3D (Tham chiếu)',
-    forms: ['beast'],
-    url: 'https://sketchfab.com/3d-models/kohryu-the-iron-mole-a8d7716fca7d4905a2da2286cf032d32',
-    license: 'View Only on Sketchfab',
-    format: 'Viewer',
+    downloadable: true,
   },
   {
     fighterId: 'gado',
@@ -755,6 +999,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/playstation/bloodyroar/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.gltf/.dae/.obj)',
+    downloadable: true,
   },
   {
     fighterId: 'bakuryu1',
@@ -764,6 +1009,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/playstation/bloodyroar/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.gltf/.dae/.obj)',
+    downloadable: true,
   },
   {
     fighterId: 'fox',
@@ -773,6 +1019,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/playstation/bloodyroar/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.gltf/.dae/.obj)',
+    downloadable: true,
   },
   {
     fighterId: 'mitsuko',
@@ -782,6 +1029,7 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/playstation/bloodyroar/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.gltf/.dae/.obj)',
+    downloadable: true,
   },
   {
     fighterId: 'greg',
@@ -791,6 +1039,69 @@ export const EXTERNAL_MODEL_CATALOG = [
     url: 'https://models.spriters-resource.com/playstation/bloodyroar/',
     license: 'Fan Rip (BYOD)',
     format: '.zip (.gltf/.dae/.obj)',
+    downloadable: true,
+  },
+
+  // === OpenKumite BYOD Rust Converters (Export real .glTF directly from own disc) ===
+  {
+    fighterId: 'stun',
+    source: 'OpenKumite BYOD (ok_br2_converter • PS1 Disc → glTF)',
+    label: 'Xuất Stun & Toàn Dàn BR2 Ra glTF Từ Đĩa Gốc',
+    forms: ['human', 'beast'],
+    url: 'https://github.com/openkumite/ok_br2_converter',
+    license: 'BYOD Converter (MIT/Open Source)',
+    format: '.gltf / .glb',
+    downloadable: true,
+  },
+  {
+    fighterId: 'shenlong',
+    source: 'OpenKumite BYOD (ok_br2_converter • PS1 Disc → glTF)',
+    label: 'Xuất Shenlong Human & Blood Tiger Ra glTF Từ Đĩa Gốc',
+    forms: ['human', 'beast'],
+    url: 'https://github.com/openkumite/ok_br2_converter',
+    license: 'BYOD Converter (Open Source)',
+    format: '.gltf / .glb',
+    downloadable: true,
+  },
+  {
+    fighterId: 'xion',
+    source: 'OpenKumite BYOD (ok_br3_converter • PS2 Disc → glTF)',
+    label: 'Xuất Xion & Toàn Dàn BR3 PS2 Từ Đĩa Gốc',
+    forms: ['human', 'beast'],
+    url: 'https://github.com/openkumite',
+    license: 'BYOD Converter (Open Source)',
+    format: '.gltf / .glb',
+    downloadable: true,
+  },
+  {
+    fighterId: 'cronos',
+    source: 'The Models Resource (GameCube Primal Fury • 21 packs)',
+    label: 'Cronos / Extreme Pack (.dae + Texture_CMP.png)',
+    forms: ['human', 'beast'],
+    url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/',
+    license: 'Fan Rip (BYOD)',
+    format: '.zip (.dae + .png)',
+    downloadable: true,
+  },
+  {
+    fighterId: 'ganesha',
+    source: 'The Models Resource (GameCube Primal Fury • 21 packs)',
+    label: 'Ganesha / Extreme Pack (.dae + Texture_CMP.png)',
+    forms: ['human', 'beast'],
+    url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/',
+    license: 'Fan Rip (BYOD)',
+    format: '.zip (.dae + .png)',
+    downloadable: true,
+  },
+  {
+    fighterId: 'fang',
+    source: 'The Models Resource (GameCube Primal Fury / PS2)',
+    label: 'Fang Wolf Pack (.dae + .png)',
+    forms: ['human', 'beast'],
+    url: 'https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/',
+    license: 'Fan Rip (BYOD)',
+    format: '.zip (.dae + .png)',
+    downloadable: true,
   },
 ];
 
@@ -865,4 +1176,17 @@ export function inferFighterAndFormFromFilename(filename = '') {
   }
 
   return { fighterId, form };
+}
+
+/**
+ * Extracts a 32-char lowercase hex Sketchfab UID from a UID string or Sketchfab URL.
+ * @param {string} [uidOrUrl]
+ * @returns {string | null}
+ */
+export function extractSketchfabUid(uidOrUrl = '') {
+  const raw = String(uidOrUrl || '').trim();
+  if (!raw) return null;
+  if (/^[0-9a-f]{32}$/i.test(raw)) return raw.toLowerCase();
+  const match = raw.match(/([0-9a-f]{32})(?:[/?#]|$)/i) || raw.match(/\b([0-9a-f]{32})\b/i);
+  return match ? match[1].toLowerCase() : null;
 }

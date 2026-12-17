@@ -91,8 +91,8 @@ function getOrMakeCanvasTexture(key: string, draw: (ctx: CanvasRenderingContext2
   const existing = textureCache.get(key);
   if (existing) return existing;
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) draw(ctx);
   const tex = new THREE.CanvasTexture(canvas);
@@ -103,164 +103,283 @@ function getOrMakeCanvasTexture(key: string, draw: (ctx: CanvasRenderingContext2
 }
 
 function makeSurfaceTexture(p: VisualProfileShape, isBeast: boolean): THREE.CanvasTexture {
-  const key = `surf:${p.id}:${isBeast ? 'b' : 'h'}`;
+  const key = `surf256:${p.id}:${isBeast ? 'b' : 'h'}`;
   return getOrMakeCanvasTexture(key, (ctx) => {
     const base = isBeast ? p.furPrimary : p.topColor;
     const sec = isBeast ? p.furSecondary : p.innerColor;
     ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle muscle / lighting depth gradient across cylinder/lathe wrap
+    const shadeGrad = ctx.createLinearGradient(0, 0, 256, 256);
+    shadeGrad.addColorStop(0, 'rgba(255,255,255,0.14)');
+    shadeGrad.addColorStop(0.5, 'rgba(0,0,0,0.0)');
+    shadeGrad.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctx.fillStyle = shadeGrad;
+    ctx.fillRect(0, 0, 256, 256);
 
     if (isBeast) {
+      // Fine fur strand brush strokes
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 48; i += 1) {
+        const fx = ((i * 53) % 244) + 6;
+        const fy = ((i * 71) % 230) + 8;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(fx + ((i % 3) - 1) * 4, fy + 16);
+        ctx.stroke();
+      }
+
+      // Lighter belly/chest fur patch
+      ctx.fillStyle = `${sec}55`;
+      ctx.beginPath();
+      ctx.ellipse(128, 122, 44, 78, 0, 0, Math.PI * 2);
+      ctx.fill();
+
       if (p.pattern === 'tigerStripes') {
         ctx.fillStyle = '#18181b';
-        for (let y = 6; y < 128; y += 16) {
+        for (let y = 14; y < 250; y += 28) {
           ctx.beginPath();
           ctx.moveTo(0, y);
-          ctx.lineTo(54, y + 6);
-          ctx.lineTo(0, y + 12);
+          ctx.lineTo(96, y + 10);
+          ctx.lineTo(0, y + 20);
           ctx.fill();
           ctx.beginPath();
-          ctx.moveTo(128, y + 4);
-          ctx.lineTo(74, y + 10);
-          ctx.lineTo(128, y + 16);
+          ctx.moveTo(256, y + 6);
+          ctx.lineTo(160, y + 16);
+          ctx.lineTo(256, y + 26);
           ctx.fill();
         }
       } else if (p.pattern === 'leopardRosettes') {
         ctx.strokeStyle = '#1c1917';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 5;
         for (let row = 0; row < 5; row += 1) {
           for (let col = 0; col < 5; col += 1) {
-            const cx = 14 + col * 24 + (row % 2) * 10;
-            const cy = 14 + row * 24;
+            const cx = 24 + col * 50 + (row % 2) * 20;
+            const cy = 26 + row * 48;
             ctx.beginPath();
-            ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 12, 0, Math.PI * 2);
             ctx.stroke();
+            ctx.fillStyle = `${sec}88`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+            ctx.fill();
           }
         }
       } else if (p.pattern === 'calico') {
         ctx.fillStyle = sec;
         ctx.beginPath();
-        ctx.arc(36, 40, 26, 0, Math.PI * 2);
-        ctx.arc(98, 92, 22, 0, Math.PI * 2);
+        ctx.arc(70, 82, 48, 0, Math.PI * 2);
+        ctx.arc(196, 184, 44, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#1f2937';
         ctx.beginPath();
-        ctx.arc(92, 34, 16, 0, Math.PI * 2);
+        ctx.arc(184, 68, 32, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.pattern === 'scales' || p.pattern === 'carapace') {
         ctx.strokeStyle = sec;
-        ctx.lineWidth = 2;
-        for (let y = 8; y < 128; y += 14) {
-          for (let x = 8; x < 128; x += 16) {
+        ctx.lineWidth = 3;
+        for (let y = 16; y < 256; y += 26) {
+          for (let x = 16; x < 256; x += 30) {
             ctx.beginPath();
-            ctx.arc(x + ((y / 14) % 2) * 8, y, 7, 0, Math.PI);
+            ctx.arc(x + ((y / 26) % 2) * 15, y, 13, 0, Math.PI);
             ctx.stroke();
           }
         }
       } else if (p.pattern === 'biolum') {
         ctx.strokeStyle = p.eyeGlowColor;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 5;
         for (let i = 0; i < 6; i += 1) {
           ctx.beginPath();
-          ctx.moveTo(16 + i * 18, 0);
-          ctx.lineTo(28 + i * 18, 64);
-          ctx.lineTo(14 + i * 18, 128);
+          ctx.moveTo(30 + i * 38, 0);
+          ctx.lineTo(54 + i * 38, 128);
+          ctx.lineTo(26 + i * 38, 256);
           ctx.stroke();
         }
-      } else {
-        // Subtle fur highlight band
-        const grad = ctx.createLinearGradient(0, 0, 128, 128);
-        grad.addColorStop(0, `${sec}44`);
-        grad.addColorStop(0.5, 'transparent');
-        grad.addColorStop(1, '#00000044');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 128, 128);
       }
+
+      // Pectoral & 6-pack ab contour lines in beast form
+      ctx.strokeStyle = 'rgba(0,0,0,0.34)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(102, 74, 24, 0.15, Math.PI - 0.15);
+      ctx.arc(154, 74, 24, 0.15, Math.PI - 0.15);
+      ctx.stroke();
     } else {
-      // Human torso outfit details (V-neck / lapels / belt accent)
+      // Human torso outfit details (vest lapels / martial gi / glowing inner abs / obi belt)
       ctx.fillStyle = sec;
-      ctx.fillRect(46, 0, 36, 90);
+      ctx.beginPath();
+      ctx.moveTo(92, 0);
+      ctx.lineTo(164, 0);
+      ctx.lineTo(146, 185);
+      ctx.lineTo(110, 185);
+      ctx.closePath();
+      ctx.fill();
+
+      // Collar lapels & metallic zipper/trim
       ctx.fillStyle = p.accentColor;
-      ctx.fillRect(0, 102, 128, 14);
-      ctx.fillRect(44, 0, 4, 92);
-      ctx.fillRect(80, 0, 4, 92);
+      ctx.fillRect(86, 0, 8, 186);
+      ctx.fillRect(162, 0, 8, 186);
+
+      // Pectoral shadow & abs shading on inner core
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(98, 66);
+      ctx.lineTo(126, 74);
+      ctx.lineTo(158, 66);
+      ctx.stroke();
+
+      // Waist obi/belt band + buckle highlight
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 198, 256, 30);
+      ctx.fillStyle = p.accentColor;
+      ctx.fillRect(0, 200, 256, 6);
+      ctx.fillRect(108, 196, 40, 32);
+      ctx.fillStyle = '#ffffff44';
+      ctx.fillRect(114, 202, 28, 6);
     }
   });
 }
 
 function makeFaceTexture(p: VisualProfileShape, isBeast: boolean): THREE.CanvasTexture {
-  const key = `face:${p.id}:${isBeast ? 'b' : 'h'}`;
+  const key = `face256:${p.id}:${isBeast ? 'b' : 'h'}`;
   return getOrMakeCanvasTexture(key, (ctx) => {
     ctx.fillStyle = isBeast ? p.furPrimary : p.skinColor;
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(0, 0, 256, 256);
 
-    // Eyes (positioned along front hemisphere UV ~x=42..86, y=54)
+    // Subtle cheek / brow studio shading
+    const fGrad = ctx.createRadialGradient(128, 118, 22, 128, 134, 120);
+    fGrad.addColorStop(0, 'rgba(255,255,255,0.12)');
+    fGrad.addColorStop(1, 'rgba(0,0,0,0.24)');
+    ctx.fillStyle = fGrad;
+    ctx.fillRect(0, 0, 256, 256);
+
     if (isBeast) {
+      // Intense glowing predator eye sockets
       ctx.fillStyle = '#09090b';
       ctx.beginPath();
-      ctx.ellipse(46, 56, 10, 5, -0.25, 0, Math.PI * 2);
-      ctx.ellipse(82, 56, 10, 5, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(90, 108, 20, 10, -0.26, 0, Math.PI * 2);
+      ctx.ellipse(166, 108, 20, 10, 0.26, 0, Math.PI * 2);
       ctx.fill();
+
       ctx.fillStyle = p.eyeGlowColor;
       ctx.beginPath();
-      ctx.ellipse(47, 56, 5, 3, -0.2, 0, Math.PI * 2);
-      ctx.ellipse(81, 56, 5, 3, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(92, 108, 10, 6, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(164, 108, 10, 6, 0.2, 0, Math.PI * 2);
       ctx.fill();
-      // Bared fangs line
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(95, 106, 2.5, 0, Math.PI * 2);
+      ctx.arc(161, 106, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fur brow ridges & bared fangs
+      ctx.fillStyle = p.furSecondary;
+      ctx.fillRect(68, 86, 42, 7);
+      ctx.fillRect(146, 86, 42, 7);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(88, 166, 80, 14);
       ctx.fillStyle = '#ffffff';
       for (let i = 0; i < 4; i += 1) {
         ctx.beginPath();
-        ctx.moveTo(46 + i * 11, 86);
-        ctx.lineTo(50 + i * 11, 96);
-        ctx.lineTo(54 + i * 11, 86);
+        ctx.moveTo(92 + i * 22, 166);
+        ctx.lineTo(100 + i * 22, 188);
+        ctx.lineTo(108 + i * 22, 166);
         ctx.fill();
       }
     } else {
-      // Whites + Irises
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(38, 52, 18, 9);
-      ctx.fillRect(72, 52, 18, 9);
-      ctx.fillStyle = p.id === 'cronos' ? '#14b8a6' : '#3b2416';
-      ctx.fillRect(44, 52, 8, 9);
-      ctx.fillRect(76, 52, 8, 9);
-      // Brows
+      // Crisp Anime / Arcade Eyes (sclera, colored iris, pupil, specular catchlight)
+      const irisColor = p.id === 'cronos' ? '#14b8a6' : p.gender === 'female' ? '#2563eb' : '#9a3412';
+      for (const ex of [92, 164]) {
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath();
+        ctx.ellipse(ex, 110, 20, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(ex, 111, 17, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = irisColor;
+        ctx.beginPath();
+        ctx.arc(ex, 111, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.arc(ex, 111, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex - 3, 108, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Expressive fierce eyebrows
       ctx.fillStyle = p.hairColor;
-      ctx.fillRect(36, 44, 21, 4);
-      ctx.fillRect(71, 44, 21, 4);
-      // Nose & firm mouth
-      ctx.fillStyle = '#00000033';
-      ctx.fillRect(62, 62, 4, 10);
-      ctx.fillRect(54, 82, 20, 3);
+      ctx.save();
+      ctx.translate(92, 92);
+      ctx.rotate(0.14);
+      ctx.fillRect(-20, -4, 40, 6);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(164, 92);
+      ctx.rotate(-0.14);
+      ctx.fillRect(-20, -4, 40, 6);
+      ctx.restore();
+
+      // Nose shadow & determined mouth
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath();
+      ctx.moveTo(128, 120);
+      ctx.lineTo(133, 142);
+      ctx.lineTo(123, 144);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(110, 166);
+      ctx.quadraticCurveTo(128, 162, 146, 167);
+      ctx.stroke();
 
       // Canon facial markers
       if (p.faceDetail === 'xScar') {
         ctx.strokeStyle = '#dc2626';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.moveTo(74, 62);
-        ctx.lineTo(94, 80);
-        ctx.moveTo(94, 62);
-        ctx.lineTo(74, 80);
+        ctx.moveTo(150, 126);
+        ctx.lineTo(188, 162);
+        ctx.moveTo(188, 126);
+        ctx.lineTo(150, 162);
         ctx.stroke();
       } else if (p.faceDetail === 'eyepatch') {
         ctx.fillStyle = '#18181b';
-        ctx.fillRect(35, 48, 24, 16);
+        ctx.fillRect(70, 96, 46, 30);
         ctx.strokeStyle = '#18181b';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.moveTo(20, 44);
-        ctx.lineTo(108, 60);
+        ctx.moveTo(40, 88);
+        ctx.lineTo(216, 120);
         ctx.stroke();
       } else if (p.faceDetail === 'cyberVisor') {
-        ctx.fillStyle = p.id === 'busuzima' ? '#2dd4bfcc' : '#ef4444ee';
-        ctx.fillRect(32, 48, 64, 14);
+        ctx.fillStyle = p.id === 'busuzima' ? '#2dd4bfdd' : '#ef4444ee';
+        ctx.fillRect(64, 96, 128, 28);
+        ctx.fillStyle = '#ffffff66';
+        ctx.fillRect(68, 100, 120, 5);
       } else if (p.faceDetail === 'mask') {
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(28, 68, 72, 44);
+        ctx.fillRect(56, 138, 144, 88);
       } else if (p.faceDetail === 'tattoos') {
         ctx.fillStyle = '#dc2626';
         ctx.beginPath();
-        ctx.arc(64, 28, 9, 0, Math.PI * 2);
+        ctx.arc(128, 56, 16, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -296,84 +415,120 @@ function makeStandardMat(
   return mat;
 }
 
+function makeSculptedLimbGeom(profile: Array<[number, number]>, seg: number): THREE.LatheGeometry {
+  const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
+  return new THREE.LatheGeometry(pts, seg);
+}
+
 function buildHumanHeadFeatures(
   head: THREE.Group,
   p: VisualProfileShape,
+  skinMat: THREE.Material,
   hairMat: THREE.Material,
   accentMat: THREE.Material,
   flatShading: boolean
 ): void {
+  const seg = flatShading ? 7 : 11;
+  // Sculpted angular jaw + subtle nose bridge for authentic anime fighter silhouette
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.108, seg, 8), skinMat);
+  jaw.scale.set(0.84, 0.92, 0.96);
+  jaw.position.set(0, -0.042, 0.024);
+  head.add(jaw);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.044, 5), skinMat);
+  nose.position.set(0, -0.008, 0.136);
+  nose.rotation.x = Math.PI * 0.36;
+  head.add(nose);
+
   if (p.hairStyle === 'spiky') {
-    for (let i = -2; i <= 2; i += 1) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.18, 7), hairMat);
-      spike.position.set(i * 0.045, 0.15, -0.02 - Math.abs(i) * 0.02);
-      spike.rotation.x = -0.55;
-      spike.rotation.z = -i * 0.22;
+    for (let i = -3; i <= 3; i += 1) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.21, 7), hairMat);
+      spike.position.set(i * 0.038, 0.145, -0.025 - Math.abs(i) * 0.018);
+      spike.rotation.x = -0.58;
+      spike.rotation.z = -i * 0.2;
       head.add(spike);
     }
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.142, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
+    for (const s of [-1, 1]) {
+      const bang = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.12, 6), hairMat);
+      bang.position.set(s * 0.085, 0.085, 0.095);
+      bang.rotation.x = Math.PI * 0.72;
+      bang.rotation.z = s * 0.25;
+      head.add(bang);
+    }
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.144, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
     crown.position.y = 0.025;
     head.add(crown);
   } else if (p.hairStyle === 'ponytails') {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.142, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.144, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
     cap.position.y = 0.02;
     head.add(cap);
     for (const s of [-1, 1]) {
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.28, 8), hairMat);
-      tail.position.set(s * 0.14, 0.02, -0.08);
-      tail.rotation.z = s * 0.55;
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.34, 8), hairMat);
+      tail.position.set(s * 0.15, 0.0, -0.09);
+      tail.rotation.z = s * 0.58;
       tail.rotation.x = -0.45;
-      head.add(tail);
+      const sideLock = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.15, 6), hairMat);
+      sideLock.position.set(s * 0.115, 0.01, 0.05);
+      sideLock.rotation.x = Math.PI * 0.92;
+      head.add(tail, sideLock);
     }
   } else if (p.hairStyle === 'braid') {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.142, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
     cap.position.y = 0.02;
     head.add(cap);
-    const braid = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.022, 0.38, 8), hairMat);
-    braid.position.set(0, -0.1, -0.15);
-    braid.rotation.x = 0.32;
+    const braid = new THREE.Mesh(
+      makeSculptedLimbGeom([[0.038, 0], [0.044, -0.14], [0.032, -0.28], [0.016, -0.42]], 8),
+      hairMat
+    );
+    braid.position.set(0, 0.04, -0.13);
+    braid.rotation.x = 0.28;
     head.add(braid);
   } else if (p.hairStyle === 'tophat') {
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.02, 16), accentMat);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.022, 18), accentMat);
     brim.position.y = 0.13;
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.2, 16), hairMat);
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.145, 0.21, 18), hairMat);
     cyl.position.y = 0.23;
-    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.14, 10), hairMat);
-    beard.position.set(0, -0.1, 0.08);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.147, 0.147, 0.035, 18), accentMat);
+    band.position.y = 0.155;
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.15, 10), hairMat);
+    beard.position.set(0, -0.11, 0.085);
     beard.rotation.x = Math.PI;
-    head.add(brim, cyl, beard);
+    head.add(brim, cyl, band, beard);
   } else if (p.hairStyle === 'tuskBeard') {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.142, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.144, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
     cap.position.y = 0.02;
     head.add(cap);
     for (const s of [-1, 1]) {
-      const tBeard = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.19, 8), hairMat);
+      const tBeard = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.2, 8), hairMat);
       tBeard.position.set(s * 0.08, -0.09, 0.11);
       tBeard.rotation.x = Math.PI * 0.85;
       tBeard.rotation.z = s * 0.25;
       head.add(tBeard);
     }
   } else if (p.hairStyle === 'mohawk') {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.24), hairMat);
-    fin.position.set(0, 0.15, -0.01);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.26), hairMat);
+    fin.position.set(0, 0.155, -0.01);
     head.add(fin);
   } else if (p.hairStyle === 'tufts') {
     for (const s of [-1, 1]) {
-      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), hairMat);
-      tuft.position.set(s * 0.12, 0.06, -0.02);
+      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), hairMat);
+      tuft.position.set(s * 0.125, 0.06, -0.02);
       head.add(tuft);
     }
   } else if (p.hairStyle === 'miko') {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.142, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.144, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
     cap.position.y = 0.02;
-    const hime = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.24, 12, 1, false, Math.PI * 0.7, Math.PI * 0.6), hairMat);
-    hime.position.set(0, -0.08, -0.04);
-    const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.018, 6, 12), accentMat);
+    const hime = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.142, 0.165, 0.28, 12, 1, false, Math.PI * 0.7, Math.PI * 0.6),
+      hairMat
+    );
+    hime.position.set(0, -0.1, -0.04);
+    const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.018, 6, 12), accentMat);
     ribbon.position.set(0, 0.14, -0.07);
     head.add(cap, hime, ribbon);
   } else {
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.144, flatShading ? 8 : 14, flatShading ? 6 : 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.SphereGeometry(0.146, flatShading ? 8 : 14, flatShading ? 6 : 10, 0, Math.PI * 2, 0, Math.PI * 0.64),
       hairMat
     );
     dome.position.y = 0.025;
@@ -393,114 +548,138 @@ function buildBeastHeadAndAnatomy(
 ): void {
   const seg = flatShading ? 7 : 12;
 
-  // Snout / Muzzle / Beak
+  // Predator glowing eye accents & brow ridges on head
+  for (const s of [-1, 1]) {
+    const eyeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), glowMat);
+    eyeOrb.scale.set(1.2, 0.75, 0.9);
+    eyeOrb.position.set(s * 0.056, 0.036, 0.118);
+    head.add(eyeOrb);
+  }
+
+  // Dorsal fur ruff / neck mane around beast shoulders
+  const furRuff = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.052, 8, seg), secMat);
+  furRuff.rotation.x = Math.PI / 2 - 0.18;
+  furRuff.position.set(0, 0.45, -0.01);
+  joints.torso.add(furRuff);
+
+  // Snout / Two-part Jaw / Beak / Trunk
   if (p.beastArchetype === 'avian') {
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, seg), secMat);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.21, seg), secMat);
     beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, -0.01, 0.16);
+    beak.position.set(0, -0.01, 0.17);
     head.add(beak);
     for (let i = -1; i <= 1; i += 1) {
-      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 6), glowMat);
-      crest.position.set(i * 0.05, 0.17, -0.04);
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.22, 6), glowMat);
+      crest.position.set(i * 0.052, 0.175, -0.04);
       crest.rotation.x = -0.5;
       head.add(crest);
     }
   } else if (p.beastArchetype === 'elephant') {
-    // Ganesha's Huge Fanned Ears, S-curved Trunk, Whole Right Tusk & Broken Left Tusk!
     for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.18, seg, 8), furMat);
-      ear.scale.set(0.25, 1.15, 0.85);
-      ear.position.set(s * 0.18, 0.03, -0.02);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.2, seg, 8), furMat);
+      ear.scale.set(0.24, 1.18, 0.88);
+      ear.position.set(s * 0.19, 0.03, -0.02);
       ear.rotation.y = -s * 0.35;
       head.add(ear);
     }
-    const trunk1 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.042, 0.22, seg), furMat);
-    trunk1.position.set(0, -0.05, 0.18);
-    trunk1.rotation.x = 0.85;
-    const trunk2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.025, 0.2, seg), furMat);
-    trunk2.position.set(0, -0.17, 0.27);
-    trunk2.rotation.x = 0.2;
+    const trunk1 = new THREE.Mesh(
+      makeSculptedLimbGeom([[0.06, 0], [0.05, -0.12], [0.042, -0.24]], seg),
+      furMat
+    );
+    trunk1.position.set(0, 0.02, 0.13);
+    trunk1.rotation.x = 0.72;
+    const trunk2 = new THREE.Mesh(
+      makeSculptedLimbGeom([[0.042, 0], [0.034, -0.11], [0.024, -0.21]], seg),
+      furMat
+    );
+    trunk2.position.set(0, -0.13, 0.27);
+    trunk2.rotation.x = 0.15;
     head.add(trunk1, trunk2);
-    // Right tusk intact, left tusk canonically broken
-    const rightTusk = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.24, 8), secMat);
-    rightTusk.position.set(-0.075, -0.06, 0.2);
+    const rightTusk = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.26, 8), secMat);
+    rightTusk.position.set(-0.075, -0.06, 0.21);
     rightTusk.rotation.x = Math.PI * 0.42;
-    const leftTuskBroken = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.11, 8), secMat);
-    leftTuskBroken.position.set(0.075, -0.05, 0.15);
+    const leftTuskBroken = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.03, 0.11, 8), secMat);
+    leftTuskBroken.position.set(0.075, -0.05, 0.16);
     leftTuskBroken.rotation.x = Math.PI * 0.42;
     head.add(rightTusk, leftTuskBroken);
   } else {
-    const snoutLen = p.beastArchetype === 'dragon' || p.beastArchetype === 'lupine' ? 0.19 : 0.13;
-    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, snoutLen), furMat);
-    muzzle.position.set(0, -0.02, 0.12);
+    const snoutLen = p.beastArchetype === 'dragon' || p.beastArchetype === 'lupine' ? 0.21 : 0.15;
+    const upperMuzzle = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.068, snoutLen), furMat);
+    upperMuzzle.position.set(0, -0.005, 0.13);
+    const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.042, snoutLen * 0.88), secMat);
+    lowerJaw.position.set(0, -0.06, 0.12);
+    lowerJaw.rotation.x = 0.18;
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.026, 7, 6), glowMat);
-    nose.position.set(0, 0.015, 0.12 + snoutLen * 0.46);
-    head.add(muzzle, nose);
+    nose.position.set(0, 0.024, 0.13 + snoutLen * 0.46);
+    head.add(upperMuzzle, lowerJaw, nose);
   }
 
   // Ears / Horns / Lion Mane / Beetle Y-Horn
   if (p.beastArchetype === 'lagomorph') {
     for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.28, 4, 8), furMat);
-      ear.position.set(s * 0.075, 0.27, -0.02);
+      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.3, 4, 8), furMat);
+      ear.position.set(s * 0.078, 0.28, -0.02);
       ear.rotation.z = s * 0.14;
       ear.rotation.x = -0.15;
       head.add(ear);
     }
   } else if (p.beastArchetype === 'beetle') {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.04, 0.26, 8), secMat);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.042, 0.27, 8), secMat);
     stem.position.set(0, 0.19, 0.11);
     stem.rotation.x = 0.55;
     head.add(stem);
     for (const s of [-1, 1]) {
-      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.14, 7), glowMat);
-      prong.position.set(s * 0.04, 0.31, 0.18);
+      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.15, 7), glowMat);
+      prong.position.set(s * 0.042, 0.31, 0.18);
       prong.rotation.z = -s * 0.45;
       prong.rotation.x = 0.4;
       head.add(prong);
     }
   } else if (p.id === 'gado') {
-    const mane = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.068, 8, 16), secMat);
+    const mane = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.076, 8, 16), secMat);
     mane.position.set(0, 0.01, -0.02);
     head.add(mane);
   } else if (p.beastArchetype === 'boar') {
     for (const s of [-1, 1]) {
-      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.16, 8), secMat);
-      tusk.position.set(s * 0.07, -0.02, 0.17);
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.17, 8), secMat);
+      tusk.position.set(s * 0.07, -0.02, 0.18);
       tusk.rotation.z = s * 0.4;
       head.add(tusk);
     }
   } else if (p.beastArchetype === 'dragon' || p.beastArchetype === 'chimera' || p.beastArchetype === 'unborn') {
     for (const s of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.24, 7), secMat);
-      horn.position.set(s * 0.09, 0.18, -0.06);
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.26, 7), secMat);
+      horn.position.set(s * 0.092, 0.18, -0.06);
       horn.rotation.x = -0.55;
       horn.rotation.z = -s * 0.28;
       head.add(horn);
     }
   } else if (p.beastArchetype === 'chameleon') {
-    const casque = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 7), secMat);
+    const casque = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.25, 7), secMat);
     casque.position.set(0, 0.18, -0.06);
     casque.rotation.x = -0.45;
     head.add(casque);
   } else if (p.beastArchetype !== 'elephant' && p.beastArchetype !== 'avian') {
-    const earH = p.beastArchetype === 'chiroptera' ? 0.22 : 0.15;
+    const earH = p.beastArchetype === 'chiroptera' ? 0.23 : 0.16;
     for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, earH, 6), furMat);
-      ear.position.set(s * 0.095, 0.16, -0.01);
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.048, earH, 6), furMat);
+      ear.position.set(s * 0.098, 0.165, -0.01);
       ear.rotation.z = -s * 0.24;
       head.add(ear);
     }
   }
 
-  // Claws / Mole Drills / Arm Scythes on hands/forearms
+  // Claws / Mole Drills / Arm Scythes on sculpted beast gauntlets
   if (p.clawStyle === 'moleBlades' || p.clawStyle === 'armScythes') {
     const count = p.clawStyle === 'moleBlades' ? 3 : 1;
-    const len = p.clawStyle === 'armScythes' ? 0.42 : 0.22;
+    const len = p.clawStyle === 'armScythes' ? 0.44 : 0.24;
     for (const elbow of [joints.elbowL, joints.elbowR]) {
       for (let i = 0; i < count; i += 1) {
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.025, len, 6), p.clawStyle === 'moleBlades' ? metalMat : glowMat);
-        blade.position.set((i - (count - 1) / 2) * 0.032, -0.34, 0.04);
+        const blade = new THREE.Mesh(
+          new THREE.ConeGeometry(0.026, len, 6),
+          p.clawStyle === 'moleBlades' ? metalMat : glowMat
+        );
+        blade.position.set((i - (count - 1) / 2) * 0.034, -0.37, 0.04);
         blade.rotation.x = Math.PI;
         elbow.add(blade);
       }
@@ -508,8 +687,8 @@ function buildBeastHeadAndAnatomy(
   } else {
     for (const elbow of [joints.elbowL, joints.elbowR]) {
       for (let i = -1; i <= 1; i += 1) {
-        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.11, 5), secMat);
-        claw.position.set(i * 0.025, -0.3, 0.02);
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.125, 5), secMat);
+        claw.position.set(i * 0.026, -0.33, 0.03);
         claw.rotation.x = Math.PI;
         elbow.add(claw);
       }
@@ -521,12 +700,12 @@ function buildBeastHeadAndAnatomy(
     const wingMat = p.id === 'cronos' ? glowMat : furMat;
     const createWing = (dir: number) => {
       const wg = new THREE.Group();
-      wg.position.set(dir * 0.12, 0.34, -0.14);
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.34, 0.03), wingMat);
-      blade.position.set(dir * 0.36, 0.1, -0.05);
+      wg.position.set(dir * 0.12, 0.36, -0.14);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.36, 0.03), wingMat);
+      blade.position.set(dir * 0.38, 0.1, -0.05);
       blade.rotation.z = dir * 0.25;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 6), secMat);
-      tip.position.set(dir * 0.72, 0.22, -0.05);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.44, 6), secMat);
+      tip.position.set(dir * 0.74, 0.22, -0.05);
       tip.rotation.z = -dir * Math.PI * 0.42;
       wg.add(blade, tip);
       joints.torso.add(wg);
@@ -539,24 +718,24 @@ function buildBeastHeadAndAnatomy(
   // Tail(s) (1 standard / dragon serpent / chameleon curl, or 9 for Mana!)
   if (p.tailCount > 0) {
     const tailRoot = new THREE.Group();
-    tailRoot.position.set(0, -0.02, -0.12);
+    tailRoot.position.set(0, -0.02, -0.13);
     if (p.tailCount === 9) {
       for (let i = -4; i <= 4; i += 1) {
-        const t = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.62, 7), i % 2 === 0 ? glowMat : furMat);
-        t.position.set(i * 0.09, 0.18 + Math.cos(i * 0.4) * 0.12, -0.28);
+        const t = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.66, 7), i % 2 === 0 ? glowMat : furMat);
+        t.position.set(i * 0.095, 0.19 + Math.cos(i * 0.4) * 0.12, -0.29);
         t.rotation.x = -Math.PI * 0.38;
         t.rotation.z = -i * 0.22;
         tailRoot.add(t);
       }
     } else {
-      const tLen = p.beastArchetype === 'dragon' ? 0.95 : 0.62;
-      const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.055, tLen, 8), furMat);
+      const tLen = p.beastArchetype === 'dragon' ? 0.98 : 0.66;
+      const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.058, tLen, 8), furMat);
       tailMesh.position.set(0, 0.1, -tLen * 0.42);
       tailMesh.rotation.x = -Math.PI * 0.35;
       tailRoot.add(tailMesh);
       if (p.beastArchetype === 'chameleon') {
-        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 7, 14), secMat);
-        coil.position.set(0, 0.22, -0.42);
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.034, 7, 14), secMat);
+        coil.position.set(0, 0.22, -0.44);
         coil.rotation.y = Math.PI / 2;
         tailRoot.add(coil);
       }
@@ -573,98 +752,140 @@ export function buildProceduralFighterRig(
 ): { visualGroup: THREE.Group; joints: RigJoints; hitFlashMeshes: THREE.MeshStandardMaterial[] } {
   const p = getFighterVisualProfile(fighterId) as VisualProfileShape;
   const hitFlashMeshes: THREE.MeshStandardMaterial[] = [];
-  const seg = flatShading ? 7 : 12;
+  const seg = flatShading ? 8 : 14;
 
   const surfTex = makeSurfaceTexture(p, isBeast);
   const faceTex = makeFaceTexture(p, isBeast);
 
-  const skinMat = makeStandardMat(isBeast ? p.furPrimary : p.skinColor, { flatShading, trackFlash: hitFlashMeshes });
+  const skinMat = makeStandardMat(isBeast ? p.furPrimary : p.skinColor, {
+    roughness: isBeast ? 0.62 : 0.48,
+    flatShading,
+    trackFlash: hitFlashMeshes,
+  });
   const torsoMat = makeStandardMat(isBeast ? p.furPrimary : p.topColor, {
     tex: surfTex,
-    roughness: isBeast && p.pattern === 'metallic' ? 0.25 : 0.55,
-    metalness: isBeast && p.pattern === 'metallic' ? 0.72 : 0.1,
+    roughness: isBeast && p.pattern === 'metallic' ? 0.25 : 0.52,
+    metalness: isBeast && p.pattern === 'metallic' ? 0.72 : 0.14,
     flatShading,
     trackFlash: hitFlashMeshes,
   });
   const pantsMat = makeStandardMat(isBeast ? p.furPrimary : p.pantsColor, { flatShading, trackFlash: hitFlashMeshes });
-  const gloveMat = makeStandardMat(isBeast ? p.furSecondary : p.gloveColor, { flatShading, trackFlash: hitFlashMeshes });
-  const bootMat = makeStandardMat(isBeast ? p.furPrimary : p.bootColor, { flatShading, trackFlash: hitFlashMeshes });
-  const hairMat = makeStandardMat(p.hairColor, { roughness: 0.65, flatShading, trackFlash: hitFlashMeshes });
-  const accentMat = makeStandardMat(p.accentColor, { roughness: 0.4, metalness: 0.25, flatShading, trackFlash: hitFlashMeshes });
-  const furMat = makeStandardMat(p.furPrimary, { tex: surfTex, roughness: 0.55, flatShading, trackFlash: hitFlashMeshes });
-  const secMat = makeStandardMat(p.furSecondary, { roughness: 0.45, flatShading, trackFlash: hitFlashMeshes });
-  const metalMat = makeStandardMat('#cbd5e1', { roughness: 0.22, metalness: 0.85, flatShading, trackFlash: hitFlashMeshes });
+  const gloveMat = makeStandardMat(isBeast ? p.furSecondary : p.gloveColor, {
+    roughness: 0.4,
+    metalness: 0.18,
+    flatShading,
+    trackFlash: hitFlashMeshes,
+  });
+  const bootMat = makeStandardMat(isBeast ? p.furPrimary : p.bootColor, {
+    roughness: 0.42,
+    metalness: 0.2,
+    flatShading,
+    trackFlash: hitFlashMeshes,
+  });
+  const hairMat = makeStandardMat(p.hairColor, { roughness: 0.6, flatShading, trackFlash: hitFlashMeshes });
+  const accentMat = makeStandardMat(p.accentColor, {
+    roughness: 0.35,
+    metalness: 0.38,
+    flatShading,
+    trackFlash: hitFlashMeshes,
+  });
+  const furMat = makeStandardMat(p.furPrimary, { tex: surfTex, roughness: 0.56, flatShading, trackFlash: hitFlashMeshes });
+  const secMat = makeStandardMat(p.furSecondary, { roughness: 0.46, flatShading, trackFlash: hitFlashMeshes });
+  const metalMat = makeStandardMat('#cbd5e1', { roughness: 0.2, metalness: 0.88, flatShading, trackFlash: hitFlashMeshes });
   const glowMat = makeStandardMat(p.eyeGlowColor, {
     emissive: p.eyeGlowColor,
     emissiveIntensity: 0.9,
-    roughness: 0.3,
+    roughness: 0.28,
     trackFlash: hitFlashMeshes,
   });
   const headMat = makeStandardMat('#ffffff', { tex: faceTex, flatShading, trackFlash: hitFlashMeshes });
 
   const visualGroup = new THREE.Group();
-  const hScale = p.heightScale * (isBeast ? 1.08 : 1.0);
-  const mScale = p.muscleScale * (isBeast ? 1.12 : 1.0);
+  const hScale = p.heightScale * (isBeast ? 1.09 : 1.0);
+  const mScale = p.muscleScale * (isBeast ? 1.14 : 1.0);
   visualGroup.scale.set(hScale * Math.sqrt(mScale), hScale, hScale * Math.sqrt(mScale));
 
   const hips = new THREE.Group();
   hips.position.set(0, 0.88, 0);
   visualGroup.add(hips);
 
-  // Pelvis / Belt
+  // Sculpted Pelvis + Belt Buckle
   const pelvisMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.145 * mScale, 0.125 * mScale, 0.16, seg),
+    makeSculptedLimbGeom(
+      [
+        [0.132 * mScale, -0.075],
+        [0.155 * mScale, 0.0],
+        [0.14 * mScale, 0.08],
+      ],
+      seg
+    ),
     pantsMat
   );
+  pelvisMesh.scale.set(1.05, 1.0, 0.72);
   pelvisMesh.castShadow = true;
   hips.add(pelvisMesh);
 
-  // Sculpted Anatomical Torso via LatheGeometry
+  const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.055, 0.045), accentMat);
+  beltBuckle.position.set(0, 0.06, 0.115 * mScale);
+  hips.add(beltBuckle);
+
+  // Sculpted Heroic V-Taper Torso via LatheGeometry
   const torso = new THREE.Group();
   torso.position.set(0, 0.08, 0);
   hips.add(torso);
 
-  const shoulderW = p.gender === 'female' ? 0.18 : 0.23;
-  const waistW = p.gender === 'female' ? 0.11 : 0.135;
+  const shoulderW = p.gender === 'female' ? 0.19 : 0.255;
+  const waistW = p.gender === 'female' ? 0.105 : 0.135;
   const chestPoints = [
     new THREE.Vector2(waistW * mScale, 0.0),
-    new THREE.Vector2((waistW + 0.025) * mScale, 0.14),
-    new THREE.Vector2(shoulderW * mScale, 0.34),
-    new THREE.Vector2((shoulderW * 0.72) * mScale, 0.44),
-    new THREE.Vector2(0.06, 0.48),
+    new THREE.Vector2((waistW + 0.032) * mScale, 0.14),
+    new THREE.Vector2((shoulderW * 0.96) * mScale, 0.31),
+    new THREE.Vector2(shoulderW * mScale, 0.4),
+    new THREE.Vector2((shoulderW * 0.68) * mScale, 0.47),
+    new THREE.Vector2(0.062, 0.5),
   ];
   const torsoGeom = new THREE.LatheGeometry(chestPoints, seg);
-  torsoGeom.scale(1.06, 1.0, 0.68);
+  torsoGeom.scale(1.08, 1.0, 0.68);
   const torsoMesh = new THREE.Mesh(torsoGeom, torsoMat);
   torsoMesh.castShadow = true;
   torso.add(torsoMesh);
 
+  // Pectoral / Vest Collar sculpt plates
+  for (const s of [-1, 1]) {
+    const pec = new THREE.Mesh(new THREE.SphereGeometry(0.092 * mScale, 10, 8), isBeast ? furMat : torsoMat);
+    pec.scale.set(1.15, 0.85, 0.62);
+    pec.position.set(s * 0.082 * mScale, 0.34, 0.095 * mScale);
+    torso.add(pec);
+  }
+
   // Optional Outfit / Beast Shell adornments on torso
   if (!isBeast && p.outfitStyle === 'longCoat') {
     const coatSkirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15 * mScale, 0.24 * mScale, 0.48, seg, 1, true, Math.PI * 0.45, Math.PI * 1.1),
+      new THREE.CylinderGeometry(0.155 * mScale, 0.255 * mScale, 0.5, seg, 1, true, Math.PI * 0.45, Math.PI * 1.1),
       torsoMat
     );
     coatSkirt.position.set(0, -0.16, -0.02);
     torso.add(coatSkirt);
   } else if (isBeast && p.beastArchetype === 'beetle') {
-    const carapace = new THREE.Mesh(new THREE.SphereGeometry(0.24 * mScale, seg, 10), secMat);
-    carapace.scale.set(0.9, 1.1, 0.55);
+    const carapace = new THREE.Mesh(new THREE.SphereGeometry(0.25 * mScale, seg, 10), secMat);
+    carapace.scale.set(0.92, 1.12, 0.56);
     carapace.position.set(0, 0.24, -0.11);
     torso.add(carapace);
   }
 
   // Neck & Head
   const neck = new THREE.Group();
-  neck.position.set(0, 0.48, 0);
+  neck.position.set(0, 0.49, 0);
   torso.add(neck);
 
-  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.09, 8), skinMat);
-  neckMesh.position.y = 0.04;
+  const neckMesh = new THREE.Mesh(
+    makeSculptedLimbGeom([[0.068, 0], [0.056, 0.05], [0.054, 0.095]], 10),
+    skinMat
+  );
   neck.add(neckMesh);
 
   const head = new THREE.Group();
-  head.position.set(0, 0.17, 0.01);
+  head.position.set(0, 0.175, 0.01);
   neck.add(head);
 
   const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.135, seg, seg), headMat);
@@ -674,41 +895,82 @@ export function buildProceduralFighterRig(
   head.add(cranium);
 
   if (!isBeast) {
-    buildHumanHeadFeatures(head, p, hairMat, accentMat, flatShading);
+    buildHumanHeadFeatures(head, p, skinMat, hairMat, accentMat, flatShading);
   }
 
-  // Arms
+  // Sculpted Muscular Arms + Articulated Gauntlets
   const makeArm = (side: -1 | 1) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * (shoulderW * mScale + 0.045), 0.38, 0);
+    shoulder.position.set(side * (shoulderW * mScale + 0.052), 0.39, 0);
     torso.add(shoulder);
 
-    const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.072 * Math.min(1.25, mScale), 9, 8), isBeast ? furMat : torsoMat);
+    const deltoid = new THREE.Mesh(
+      new THREE.SphereGeometry(0.082 * Math.min(1.28, mScale), 10, 8),
+      isBeast ? furMat : torsoMat
+    );
+    deltoid.scale.set(1.0, 1.1, 0.95);
     shoulder.add(deltoid);
 
+    const bS = Math.min(1.28, mScale);
     const upperArm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.056 * Math.min(1.25, mScale), 0.048 * Math.min(1.25, mScale), 0.26, seg),
+      makeSculptedLimbGeom(
+        [
+          [0.066 * bS, 0.0],
+          [0.072 * bS, -0.09],
+          [0.068 * bS, -0.17],
+          [0.048 * bS, -0.27],
+        ],
+        seg
+      ),
       isBeast ? furMat : p.outfitStyle === 'longCoat' || p.outfitStyle === 'gi' ? torsoMat : skinMat
     );
-    upperArm.position.y = -0.14;
     upperArm.castShadow = true;
     shoulder.add(upperArm);
+
+    const elbowCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.048 * bS, 9, 8),
+      isBeast ? furMat : p.outfitStyle === 'longCoat' || p.outfitStyle === 'gi' ? torsoMat : skinMat
+    );
+    elbowCap.position.y = -0.27;
+    shoulder.add(elbowCap);
 
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.27, 0);
     shoulder.add(elbow);
 
     const forearm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.046 * Math.min(1.25, mScale), 0.038 * Math.min(1.25, mScale), 0.24, seg),
+      makeSculptedLimbGeom(
+        [
+          [0.049 * bS, 0.0],
+          [0.057 * bS, -0.08],
+          [0.048 * bS, -0.17],
+          [0.036 * bS, -0.24],
+        ],
+        seg
+      ),
       isBeast ? furMat : skinMat
     );
-    forearm.position.y = -0.12;
     forearm.castShadow = true;
     elbow.add(forearm);
 
-    const fist = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.09, 0.09), gloveMat);
-    fist.position.y = -0.26;
-    elbow.add(fist);
+    const bracer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.046 * bS, 0.042 * bS, 0.07, seg),
+      gloveMat
+    );
+    bracer.position.y = -0.2;
+    elbow.add(bracer);
+
+    // Sculpted gauntlet / fist (palm + finger curl + thumb)
+    const fistGroup = new THREE.Group();
+    fistGroup.position.y = -0.27;
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.078, 0.082), gloveMat);
+    const knuckles = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.076, 8), gloveMat);
+    knuckles.rotation.z = Math.PI / 2;
+    knuckles.position.set(0, -0.036, 0.012);
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.048, 0.035), gloveMat);
+    thumb.position.set(-side * 0.036, -0.01, 0.038);
+    fistGroup.add(palm, knuckles, thumb);
+    elbow.add(fistGroup);
 
     return { shoulder, elbow };
   };
@@ -716,35 +978,66 @@ export function buildProceduralFighterRig(
   const armL = makeArm(1);
   const armR = makeArm(-1);
 
-  // Legs
+  // Sculpted Muscular Legs + Kneecaps + Combat Boots / Paws
   const makeLeg = (side: -1 | 1) => {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.105 * Math.min(1.2, mScale), -0.05, 0);
+    hip.position.set(side * 0.11 * Math.min(1.22, mScale), -0.05, 0);
     hips.add(hip);
 
+    const lS = Math.min(1.26, mScale);
     const thigh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.082 * Math.min(1.25, mScale), 0.062 * Math.min(1.25, mScale), 0.42, seg),
+      makeSculptedLimbGeom(
+        [
+          [0.092 * lS, 0.0],
+          [0.104 * lS, -0.14],
+          [0.088 * lS, -0.28],
+          [0.062 * lS, -0.42],
+        ],
+        seg
+      ),
       pantsMat
     );
-    thigh.position.y = -0.21;
     thigh.castShadow = true;
     hip.add(thigh);
+
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.064 * lS, 10, 8), pantsMat);
+    kneeCap.position.y = -0.42;
+    hip.add(kneeCap);
 
     const knee = new THREE.Group();
     knee.position.set(0, -0.42, 0);
     hip.add(knee);
 
     const shin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.058 * Math.min(1.2, mScale), 0.042, 0.4, seg),
+      makeSculptedLimbGeom(
+        [
+          [0.062 * lS, 0.0],
+          [0.072 * lS, -0.13],
+          [0.056 * lS, -0.27],
+          [0.044 * lS, -0.39],
+        ],
+        seg
+      ),
       isBeast ? furMat : bootMat
     );
-    shin.position.y = -0.2;
     shin.castShadow = true;
     knee.add(shin);
 
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.075, 0.21), bootMat);
-    foot.position.set(0, -0.39, 0.05);
-    knee.add(foot);
+    const bootCuff = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.062 * lS, 0.056 * lS, 0.08, seg),
+      isBeast ? secMat : accentMat
+    );
+    bootCuff.position.y = -0.33;
+    knee.add(bootCuff);
+
+    const footGroup = new THREE.Group();
+    footGroup.position.set(0, -0.4, 0.03);
+    const heel = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.076, 0.14), bootMat);
+    const toeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.09, 10), bootMat);
+    toeCap.rotation.x = Math.PI / 2;
+    toeCap.position.set(0, -0.006, 0.09);
+    footGroup.add(heel, toeCap);
+    knee.add(footGroup);
 
     return { hip, knee };
   };
@@ -864,18 +1157,19 @@ export function createFighterSlot3D(
   guardShieldMesh.visible = false;
   root.add(guardShieldMesh);
 
-  // Attack / Beast Drive Crescent Slash Arc
+  // Attack / Beast Drive Crescent Slash Energy Wave (flat RingGeometry crescent, AdditiveBlending)
   const slashArcMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(0.78, 0.08, 6, 18, Math.PI * 1.15),
+    new THREE.RingGeometry(0.48, 0.78, 22, 1, -0.85, 1.7),
     new THREE.MeshBasicMaterial({
       color: p.eyeGlowColor || '#f59e0b',
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
   );
-  slashArcMesh.position.set(0.45, 1.0, 0);
+  slashArcMesh.position.set(0.28, 1.05, 0.08);
   slashArcMesh.visible = false;
   root.add(slashArcMesh);
 
@@ -929,24 +1223,31 @@ export function poseFighterSlot3D(
 
   const isHitFlash = f.state === 'hitstun' && Math.floor(f.stateFrame / 2) % 2 === 0;
   for (const m of slot.hitFlashMeshes) {
-    m.emissive.set(isHitFlash ? '#ffffff' : slot.isBeast ? '#2a0808' : '#000000');
-    m.emissiveIntensity = isHitFlash ? 0.85 : slot.isBeast ? 0.14 : 0;
+    m.emissive.set(isHitFlash ? '#fb923c' : slot.isBeast ? '#2a0808' : '#000000');
+    m.emissiveIntensity = isHitFlash ? 0.28 : slot.isBeast ? 0.14 : 0;
   }
 
   const inAttackWindow =
     (f.state === 'attack' || f.state === 'drive' || f.state === 'transform') &&
     f.stateFrame >= (f.moveStartup || 0) &&
-    f.stateFrame <= (f.moveStartup || 0) + (f.moveActive || 8) + 4;
+    f.stateFrame <= (f.moveStartup || 0) + (f.moveActive || 8);
   slot.slashArcMesh.visible = inAttackWindow;
   if (inAttackWindow) {
     const move = f.moveName || '';
-    slot.slashArcMesh.position.set(dir * 0.65, move.includes('LOW') ? 0.38 : move.includes('KICK') ? 0.85 : 1.08, 0);
-    slot.slashArcMesh.rotation.set(
-      move.includes('LOW') ? Math.PI / 2 : 0.35,
-      dir === 1 ? 0 : Math.PI,
-      f.stateFrame * 0.35
+    const isLow = move.includes('LOW');
+    const isKick = move.includes('KICK');
+    slot.slashArcMesh.position.set(
+      dir * 0.3,
+      isLow ? 0.3 : isKick ? 0.96 : 1.15,
+      0.1
     );
-    const s = f.state === 'drive' ? 1.45 : 0.95;
+    const sweepPhase = ((f.stateFrame - (f.moveStartup || 0)) % 12) * 0.06;
+    if (isLow) {
+      slot.slashArcMesh.rotation.set(Math.PI / 2, 0, dir === 1 ? sweepPhase : Math.PI - sweepPhase);
+    } else {
+      slot.slashArcMesh.rotation.set(0.16, dir === 1 ? 0 : Math.PI, -0.22 + sweepPhase);
+    }
+    const s = f.state === 'drive' ? 1.32 : 0.92;
     slot.slashArcMesh.scale.setScalar(s);
   }
 

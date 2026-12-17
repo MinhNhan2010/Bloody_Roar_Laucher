@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Box, Camera, Sparkles } from 'lucide-react';
+import { Box, Camera, Layers, Sparkles } from 'lucide-react';
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
@@ -10,6 +10,7 @@ import { ensureCustomModelsInitialized } from '../lib/customModelStore';
 import {
   ArenaCameraPreset,
   ArenaRenderMode,
+  ArenaStageId,
   Kumite3DController,
   createKumite3DArena,
 } from '../lib/kumite3dArena';
@@ -41,6 +42,7 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
 
     const [renderMode, setRenderMode] = useState<ArenaRenderMode>('3d-hd');
     const [cameraPreset, setCameraPreset] = useState<ArenaCameraPreset>('arcade');
+    const [stageId, setStageId] = useState<ArenaStageId>('cage');
     const [webglFailed, setWebglFailed] = useState(false);
 
     useEffect(() => {
@@ -57,6 +59,7 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
         ctrl = createKumite3DArena(glCanvas);
         ctrl.setMode(renderMode);
         ctrl.setCameraPreset(cameraPreset);
+        ctrl.setStage(stageId);
         const rect = container.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
           ctrl.resize(rect.width, rect.height);
@@ -93,6 +96,10 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
       controllerRef.current?.setCameraPreset(cameraPreset);
     }, [cameraPreset]);
 
+    useEffect(() => {
+      controllerRef.current?.setStage(stageId);
+    }, [stageId]);
+
     useImperativeHandle(
       ref,
       () => ({
@@ -120,12 +127,25 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
       );
     };
 
+    const cycleStage = () => {
+      setStageId((prev) =>
+        prev === 'cage' ? 'shrine' : prev === 'shrine' ? 'tylon' : 'cage'
+      );
+    };
+
     const cameraLabel =
       cameraPreset === 'close'
         ? 'Cận Cảnh'
         : cameraPreset === 'wide'
         ? 'Toàn Sân'
         : 'Arcade 2.5D';
+
+    const stageLabel =
+      stageId === 'shrine'
+        ? 'Võ Đường BR2'
+        : stageId === 'tylon'
+        ? 'Phòng Lab Tylon'
+        : 'Lồng Thép BR3';
 
     return (
       <div>
@@ -159,10 +179,21 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
               2D Cổ Điển
             </button>
             {renderMode !== '2d' && !webglFailed && (
-              <button type="button" className="btn btn-sm" onClick={cycleCamera}>
-                <Camera size={13} />
-                Góc Máy: {cameraLabel}
-              </button>
+              <>
+                <button type="button" className="btn btn-sm" onClick={cycleCamera}>
+                  <Camera size={13} />
+                  Góc Máy: {cameraLabel}
+                </button>
+                <button
+                  type="button"
+                  id={`${canvasId}-btn-stage`}
+                  className="btn btn-sm"
+                  onClick={cycleStage}
+                >
+                  <Layers size={13} />
+                  Sân: {stageLabel}
+                </button>
+              </>
             )}
           </div>
 

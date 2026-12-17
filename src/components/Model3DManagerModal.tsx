@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   Box,
   CheckCircle2,
+  Download,
   ExternalLink,
+  Eye,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -11,12 +14,19 @@ import {
   Upload,
 } from 'lucide-react';
 import { KUMITE_FIGHTERS } from '../../shared/kumiteEngine.js';
-import { EXTERNAL_MODEL_CATALOG } from '../../shared/fighterVisualProfiles.js';
+import {
+  EXTERNAL_MODEL_CATALOG,
+  WIKI_ROSTER_BREAKDOWN,
+  extractSketchfabUid,
+  getFighterWikiRef,
+} from '../../shared/fighterVisualProfiles.js';
 import {
   DEFAULT_MODEL_CALIBRATION,
   ModelForm,
+  SketchfabImportError,
   ensureCustomModelsInitialized,
   getCustomModelEntry,
+  importFromSketchfabApi,
   importModelFileForFighter,
   listCustomModelRecords,
   removeCustomModel,
@@ -46,7 +56,12 @@ interface ExternalCatalogItem {
   url: string;
   license: string;
   format: string;
+  downloadable?: boolean;
+  sketchfabUid?: string;
+  embedUrl?: string;
 }
+
+const SKETCHFAB_TOKEN_KEY = 'br_sketchfab_api_token';
 
 export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   isOpen,
@@ -61,6 +76,17 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   const [recordsTick, setRecordsTick] = useState(0);
   const [uploadStatus, setUploadStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [busyImport, setBusyImport] = useState(false);
+
+  const [previewTab, setPreviewTab] = useState<'local' | 'sketchfab'>('local');
+  const [activeEmbedUrl, setActiveEmbedUrl] = useState<string>('');
+  const [sketchfabUrlInput, setSketchfabUrlInput] = useState<string>('');
+  const [sketchfabTokenInput, setSketchfabTokenInput] = useState<string>(() => {
+    try {
+      return localStorage.getItem(SKETCHFAB_TOKEN_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
 
   const previewBoxRef = useRef<HTMLDivElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -90,9 +116,30 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   const customEntry = getCustomModelEntry(cleanFighterId, selectedForm);
   const activeCal = customEntry?.record.calibration || DEFAULT_MODEL_CALIBRATION;
 
+  const catalogEntries = (EXTERNAL_MODEL_CATALOG as ExternalCatalogItem[]).filter(
+    (item) => item.fighterId === cleanFighterId
+  );
+  const defaultSketchfabEntry =
+    catalogEntries.find((item) => item.sketchfabUid && item.forms.includes(selectedForm)) ||
+    catalogEntries.find((item) => item.sketchfabUid) ||
+    null;
+  const pastedUid = extractSketchfabUid(sketchfabUrlInput);
+  const resolvedEmbedUrl =
+    activeEmbedUrl ||
+    defaultSketchfabEntry?.embedUrl ||
+    (pastedUid ? `https://sketchfab.com/models/${pastedUid}/embed?autostart=1&ui_theme=dark` : '');
+
+  // Keep Sketchfab embed URL synced when switching fighters
+  useEffect(() => {
+    setActiveEmbedUrl('');
+    if (!defaultSketchfabEntry && !pastedUid) {
+      setPreviewTab('local');
+    }
+  }, [cleanFighterId, selectedForm]);
+
   // Interactive 360 Three.js Turntable Preview
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || previewTab !== 'local') return;
     const canvas = previewCanvasRef.current;
     const box = previewBoxRef.current;
     if (!canvas || !box) return;
@@ -100,6 +147,8 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
     } catch {
       return;
     }
@@ -112,23 +161,36 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     updateSize();
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, 16 / 10, 0.1, 40);
+    const camera = new THREE.PerspectiveCamera(34, 16 / 10, 0.1, 40);
 
-    const hemi = new THREE.HemisphereLight('#ffffff', '#1e1617', 1.25);
-    const key = new THREE.DirectionalLight('#fff7ed', 2.0);
+    let pmremGen: THREE.PMREMGenerator | null = null;
+    let envTarget: THREE.WebGLRenderTarget | null = null;
+    try {
+      pmremGen = new THREE.PMREMGenerator(renderer);
+      const envScene = new RoomEnvironment();
+      envTarget = pmremGen.fromScene(envScene, 0.04);
+      envScene.dispose();
+      scene.environment = envTarget.texture;
+      scene.environmentIntensity = 0.65;
+    } catch {
+      // Optional PMREM
+    }
+
+    const hemi = new THREE.HemisphereLight('#ffffff', '#1e1617', 1.3);
+    const key = new THREE.DirectionalLight('#fff7ed', 2.15);
     key.position.set(2.5, 5, 4);
-    const rim = new THREE.DirectionalLight('#ef4444', 1.1);
+    const rim = new THREE.DirectionalLight('#ef4444', 1.2);
     rim.position.set(-3, 3, -3);
     scene.add(hemi, key, rim);
 
     // Pedestal ring
     const baseDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.15, 1.3, 0.12, 32),
-      new THREE.MeshStandardMaterial({ color: '#1c1917', roughness: 0.45, metalness: 0.4 })
+      new THREE.CylinderGeometry(1.1, 1.25, 0.12, 32),
+      new THREE.MeshStandardMaterial({ color: '#1c1917', roughness: 0.35, metalness: 0.5 })
     );
     baseDisc.position.y = -0.06;
     const neonRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.16, 0.02, 8, 40),
+      new THREE.TorusGeometry(1.11, 0.02, 8, 40),
       new THREE.MeshBasicMaterial({ color: selectedForm === 'beast' ? '#f59e0b' : '#da221b' })
     );
     neonRing.rotation.x = Math.PI / 2;
@@ -166,13 +228,13 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
 
       const yaw = dragStateRef.current.yaw;
       const pitch = dragStateRef.current.pitch;
-      const radius = 3.25;
+      const radius = 2.55;
       camera.position.set(
         Math.sin(yaw) * radius,
-        0.95 + pitch * 1.15,
+        0.98 + pitch * 0.95,
         Math.cos(yaw) * radius
       );
-      camera.lookAt(0, 0.92, 0);
+      camera.lookAt(0, 0.96, 0);
 
       const poseState =
         poseMode === 'punch'
@@ -194,17 +256,17 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
       ro?.disconnect();
+      envTarget?.dispose();
+      pmremGen?.dispose();
       disposeObject3D(scene);
       renderer.dispose();
     };
-  }, [isOpen, cleanFighterId, selectedForm, poseMode, autoRotate, recordsTick]);
+  }, [isOpen, previewTab, cleanFighterId, selectedForm, poseMode, autoRotate, recordsTick]);
 
   if (!isOpen) return null;
 
-  const catalogEntries = (EXTERNAL_MODEL_CATALOG as ExternalCatalogItem[]).filter(
-    (item) => item.fighterId === cleanFighterId
-  );
   const customRecordsCount = listCustomModelRecords().length;
+  const wikiRef = getFighterWikiRef(cleanFighterId);
 
   const handleFileUpload = async (file?: File | null) => {
     if (!file) return;
@@ -216,11 +278,57 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
         res.importedForms.length > 1
           ? `Tự động tách thành công CẢ Human + Beast Form từ ${file.name} (${res.detectedMeshName})!`
           : `Đã nạp model 3D gốc (${res.detectedMeshName}) vào ${selectedForm === 'beast' ? 'Dạng Thú' : 'Dạng Người'}!`;
+      setPreviewTab('local');
       setUploadStatus({ ok: true, msg: bothMsg });
     } catch (err) {
       setUploadStatus({
         ok: false,
         msg: err instanceof Error ? err.message : 'Không đọc được file model 3D.',
+      });
+    } finally {
+      setBusyImport(false);
+    }
+  };
+
+  const handleSketchfabAutoImport = async (uidOverride?: string, targetFormOverride?: ModelForm) => {
+    const targetUrl = (uidOverride || sketchfabUrlInput).trim();
+    if (!targetUrl) {
+      setUploadStatus({ ok: false, msg: 'Hãy dán link Sketchfab hoặc mã UID 32 ký tự trước khi tải.' });
+      return;
+    }
+    const targetForm = targetFormOverride || selectedForm;
+    setBusyImport(true);
+    setUploadStatus(null);
+    try {
+      try {
+        if (sketchfabTokenInput.trim()) {
+          localStorage.setItem(SKETCHFAB_TOKEN_KEY, sketchfabTokenInput.trim());
+        } else {
+          localStorage.removeItem(SKETCHFAB_TOKEN_KEY);
+        }
+      } catch {
+        // ignore storage restrictions
+      }
+
+      const res = await importFromSketchfabApi({
+        uidOrUrl: targetUrl,
+        fighterId: cleanFighterId,
+        form: targetForm,
+        apiToken: sketchfabTokenInput.trim(),
+      });
+      setSelectedForm(targetForm);
+      setPreviewTab('local');
+      setUploadStatus({
+        ok: true,
+        msg: `Đã tải từ Sketchfab "${res.modelName}" (${res.author || 'CC'}) → gắn vào ${targetForm === 'beast' ? 'Dạng Thú' : 'Dạng Người'} (${res.fileName})!`,
+      });
+    } catch (err) {
+      if (err instanceof SketchfabImportError && err.embedUrl) {
+        setActiveEmbedUrl(`${err.embedUrl}${err.embedUrl.includes('?') ? '&' : '?'}autostart=1&ui_theme=dark`);
+      }
+      setUploadStatus({
+        ok: false,
+        msg: err instanceof Error ? err.message : 'Không tải được model từ Sketchfab.',
       });
     } finally {
       setBusyImport(false);
@@ -298,15 +406,39 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
               </div>
             </div>
 
+            {resolvedEmbedUrl && (
+              <div className="btn-row" style={{ marginBottom: 8 }}>
+                <button
+                  type="button"
+                  id="btn-preview-tab-local"
+                  className={`btn btn-sm ${previewTab === 'local' ? 'btn-primary' : ''}`}
+                  onClick={() => setPreviewTab('local')}
+                >
+                  <Box size={13} />
+                  Xem Trong Engine Sàn Đấu
+                </button>
+                <button
+                  type="button"
+                  id="btn-preview-tab-sketchfab"
+                  className={`btn btn-sm ${previewTab === 'sketchfab' ? 'btn-amber' : ''}`}
+                  onClick={() => setPreviewTab('sketchfab')}
+                >
+                  <Eye size={13} />
+                  Xem 3D Gốc Sketchfab (Embed)
+                </button>
+              </div>
+            )}
+
             <div
               ref={previewBoxRef}
               className="preview-3d-box"
               onPointerDown={(e) => {
+                if (previewTab !== 'local') return;
                 dragStateRef.current.active = true;
                 dragStateRef.current.lastX = e.clientX;
               }}
               onPointerMove={(e) => {
-                if (!dragStateRef.current.active) return;
+                if (previewTab !== 'local' || !dragStateRef.current.active) return;
                 const dx = e.clientX - dragStateRef.current.lastX;
                 dragStateRef.current.lastX = e.clientX;
                 dragStateRef.current.yaw += dx * 0.014;
@@ -318,29 +450,40 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                 dragStateRef.current.active = false;
               }}
             >
-              <canvas
-                ref={previewCanvasRef}
-                id="model-preview-3d-canvas"
-                style={{ width: '100%', height: '100%', display: 'block' }}
-              />
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 10,
-                  bottom: 8,
-                  display: 'flex',
-                  gap: 6,
-                  flexWrap: 'wrap',
-                  pointerEvents: 'none',
-                }}
-              >
-                <span className={`tag mono ${customEntry ? 'ok' : ''}`}>
-                  <Box size={11} />
-                  {customEntry
-                    ? `Model Gốc: ${customEntry.record.fileName}`
-                    : 'Model 3D Tích Hợp Chuẩn Wiki'}
-                </span>
-              </div>
+              {previewTab === 'sketchfab' && resolvedEmbedUrl ? (
+                <iframe
+                  title="Sketchfab 3D Viewer"
+                  src={resolvedEmbedUrl}
+                  allow="autoplay; fullscreen; xr-spatial-tracking"
+                  style={{ width: '100%', height: '100%', border: 0, display: 'block' }}
+                />
+              ) : (
+                <>
+                  <canvas
+                    ref={previewCanvasRef}
+                    id="model-preview-3d-canvas"
+                    style={{ width: '100%', height: '100%', display: 'block' }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 10,
+                      bottom: 8,
+                      display: 'flex',
+                      gap: 6,
+                      flexWrap: 'wrap',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <span className={`tag mono ${customEntry ? 'ok' : ''}`}>
+                      <Box size={11} />
+                      {customEntry
+                        ? `Model Gốc: ${customEntry.record.fileName}`
+                        : 'Model 3D Tích Hợp Chuẩn Wiki'}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="btn-row" style={{ marginTop: 10 }}>
@@ -405,6 +548,43 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
               )}
             </div>
 
+            <div className="panel" style={{ padding: 12, marginTop: 10 }}>
+              <div className="spec-label" style={{ marginBottom: 6 }}>
+                Tải &amp; Nạp Trực Tiếp Từ Sketchfab / Link URL
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <input
+                  id="sketchfab-url-input"
+                  type="text"
+                  className="input mono"
+                  placeholder="Dán URL Sketchfab hoặc UID 32 ký tự (VD: fe8bbb1b32b748e7a532914c2978ef8d)"
+                  value={sketchfabUrlInput}
+                  onChange={(e) => setSketchfabUrlInput(e.target.value)}
+                />
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    id="sketchfab-token-input"
+                    type="password"
+                    className="input mono"
+                    placeholder="Sketchfab API Token cá nhân (tùy chọn cho tải tự động)"
+                    value={sketchfabTokenInput}
+                    onChange={(e) => setSketchfabTokenInput(e.target.value)}
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    id="btn-sketchfab-auto-import"
+                    className="btn btn-sm btn-primary"
+                    disabled={busyImport}
+                    onClick={() => handleSketchfabAutoImport()}
+                  >
+                    <Download size={13} />
+                    Tải &amp; Gắn Vào Game
+                  </button>
+                </div>
+              </div>
+            </div>
+
             {uploadStatus && (
               <div className={`alert-banner ${uploadStatus.ok ? 'ok' : 'error'}`} style={{ marginTop: 10 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -415,7 +595,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
             )}
           </div>
 
-          {/* Right Column: Live Calibration Sliders + Verified Asset Sources */}
+          {/* Right Column: Live Calibration Sliders + Verified Asset Sources + Wiki */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="panel" style={{ padding: 14 }}>
               <div className="panel-header" style={{ marginBottom: 8 }}>
@@ -585,27 +765,57 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                 Nguồn Tải Model 3D Gốc Cho Đấu Sĩ Này
               </h4>
               {catalogEntries.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
                   {catalogEntries.map((item) => (
-                    <a
+                    <div
                       key={item.url + item.label}
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
                       className="mod-item"
-                      style={{ textDecoration: 'none', color: 'inherit', padding: '7px 9px' }}
+                      style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, padding: '8px 10px' }}
                     >
-                      <span className="mod-left" style={{ fontSize: 12 }}>
-                        <ExternalLink size={13} style={{ color: 'var(--accent-amber)', flexShrink: 0 }} />
-                        <span>
-                          <strong>{item.label}</strong>
-                          <br />
-                          <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>
-                            {item.source} &bull; {item.format} &bull; {item.license}
-                          </span>
-                        </span>
-                      </span>
-                    </a>
+                      <div style={{ fontSize: 12 }}>
+                        <strong>{item.label}</strong>
+                        <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>
+                          {item.source} &bull; {item.format} &bull; {item.license}
+                        </div>
+                      </div>
+                      <div className="btn-row">
+                        {item.downloadable && item.sketchfabUid && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            disabled={busyImport}
+                            onClick={() =>
+                              handleSketchfabAutoImport(
+                                item.sketchfabUid,
+                                item.forms[0] === 'beast' ? 'beast' : 'human'
+                              )
+                            }
+                          >
+                            <Download size={12} /> Tải &amp; Gắn Vào Game
+                          </button>
+                        )}
+                        {item.embedUrl && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-amber"
+                            onClick={() => {
+                              setActiveEmbedUrl(item.embedUrl || '');
+                              setPreviewTab('sketchfab');
+                            }}
+                          >
+                            <Eye size={12} /> Xem 3D Sketchfab Ngay
+                          </button>
+                        )}
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-sm"
+                        >
+                          <ExternalLink size={12} /> Mở Trang Gốc
+                        </a>
+                      </div>
+                    </div>
                   ))}
                 </div>
               ) : (
@@ -614,7 +824,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                 </div>
               )}
 
-              <div className="btn-row">
+              <div className="btn-row" style={{ marginBottom: 10 }}>
                 <a
                   href="https://models.spriters-resource.com/playstation/bloodyroar/"
                   target="_blank"
@@ -647,6 +857,53 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                 >
                   <ExternalLink size={12} /> OpenKumite glTF
                 </a>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingTop: 10,
+                  borderTop: '1px solid var(--border-subtle)',
+                }}
+              >
+                <img
+                  src={wikiRef.wikiImage}
+                  alt={cleanFighterId}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                  }}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    objectFit: 'cover',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-strong)',
+                    flexShrink: 0,
+                  }}
+                />
+                <div style={{ fontSize: 11, color: 'var(--text-secondary)', flex: 1 }}>
+                  <div>
+                    <strong>Bloody Roar Wiki</strong>: {WIKI_ROSTER_BREAKDOWN.totalCategoryEntries} mục ={' '}
+                    <strong>{WIKI_ROSTER_BREAKDOWN.mainlinePlayableCount}</strong> đấu sĩ chính thức +{' '}
+                    {WIKI_ROSTER_BREAKDOWN.storyAndMangaNpcs.length} nhân vật phụ/manga +{' '}
+                    {WIKI_ROSTER_BREAKDOWN.subcategoriesCount} danh mục con.
+                  </div>
+                  <div className="btn-row" style={{ marginTop: 4 }}>
+                    <a href={wikiRef.wikiUrl} target="_blank" rel="noreferrer" className="btn btn-sm">
+                      <ExternalLink size={11} /> Hồ Sơ Wiki Nhân Vật
+                    </a>
+                    <a
+                      href={WIKI_ROSTER_BREAKDOWN.tvTropesUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-sm"
+                    >
+                      <ExternalLink size={11} /> TV Tropes
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
