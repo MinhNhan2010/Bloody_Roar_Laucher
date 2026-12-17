@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Disc, Flame, Monitor, Swords, Trophy, Wifi } from 'lucide-react';
+import { Cpu, Disc, Download, Flame, Monitor, Swords, Trophy, Wifi } from 'lucide-react';
 import { BLOODY_ROAR_GAMES, ZOANTHROPE_FIGHTERS } from '../shared/bloodyRoarCatalog.js';
 import {
   DesktopHealth,
@@ -22,8 +22,9 @@ import { OnlineLobbyView } from './components/OnlineLobbyView';
 import { RoomArenaView } from './components/RoomArenaView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { DesktopBridgeView } from './components/DesktopBridgeView';
+import { RecompGymStudioView } from './components/RecompGymStudioView';
 
-type AppTab = 'kumite' | 'catalog' | 'lobby' | 'leaderboard' | 'desktop';
+type AppTab = 'kumite' | 'catalog' | 'lobby' | 'leaderboard' | 'desktop' | 'recomp';
 
 export const App: React.FC = () => {
   const games = BLOODY_ROAR_GAMES as GameCatalogEntry[];
@@ -405,9 +406,29 @@ export const App: React.FC = () => {
               <Monitor size={15} />
               Desktop 60 FPS
             </button>
+            <button
+              type="button"
+              id="tab-recomp"
+              className={`nav-tab ${activeTab === 'recomp' ? 'active' : ''}`}
+              onClick={() => setActiveTab('recomp')}
+            >
+              <Cpu size={15} />
+              Recomp v0.7.1 &amp; Gym
+            </button>
           </nav>
 
           <div className="status-cluster">
+            <a
+              id="btn-header-download-zip"
+              className="btn btn-sm btn-primary"
+              href="/api/portable/download"
+              download="BloodyRoar5in1-Portable-v1.0.0.zip"
+              title="Tải bản đóng gói Portable (.ZIP) về máy"
+              style={{ textDecoration: 'none' }}
+            >
+              <Download size={13} />
+              Tải Portable (.ZIP)
+            </a>
             <span className="status-chip">
               <span className={`dot ${wsConnected ? 'online' : 'offline'}`} />
               {wsConnected ? `Online (${onlinePlayers.length})` : 'Đang nối lại...'}
@@ -581,6 +602,8 @@ export const App: React.FC = () => {
             onRefreshBridge={probeDesktopBridge}
           />
         )}
+
+        {activeTab === 'recomp' && <RecompGymStudioView />}
       </main>
     </div>
   );

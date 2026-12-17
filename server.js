@@ -1,14 +1,20 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocketServer, WebSocket } from 'ws';
+import { unzipSync, zipSync, strToU8 } from 'fflate';
 import {
   BLOODY_ROAR_GAMES,
   ZOANTHROPE_FIGHTERS,
   REGIONS,
+  OFFICIAL_RUNTIME_RELEASES,
+  GYM_NAMED_ACTIONS,
+  GYM_ROSTER_BR2,
   getGameById,
   sanitizeNetplayMods,
 } from './shared/bloodyRoarCatalog.js';
@@ -16,14 +22,28 @@ import {
   extractSketchfabUid,
   inferFighterAndFormFromFilename,
 } from './shared/fighterVisualProfiles.js';
+import { scanDiscDirectory } from './desktop/discScanner.mjs';
+import {
+  detectAllRuntimes,
+  detectGymRuntime,
+  resolveRuntimePlan,
+} from './desktop/runtimes.mjs';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DIST_DIR = path.join(__dirname, 'dist');
-const DATA_DIR = process.env.BR_DATA_DIR ? path.resolve(process.env.BR_DATA_DIR) : path.join(__dirname, 'data');
-const MODELS_DIR = process.env.BR_MODELS_DIR ? path.resolve(process.env.BR_MODELS_DIR) : path.join(__dirname, 'models');
+const SERVER_FILE = fileURLToPath(import.meta.url);
+const SERVER_DIR = path.dirname(SERVER_FILE);
+const DIST_DIR = path.join(SERVER_DIR, 'dist');
+const DATA_DIR = process.env.BR_DATA_DIR ? path.resolve(process.env.BR_DATA_DIR) : path.join(SERVER_DIR, 'data');
+const MODELS_DIR = process.env.BR_MODELS_DIR ? path.resolve(process.env.BR_MODELS_DIR) : path.join(SERVER_DIR, 'models');
+const GAMES_DIR = process.env.BR_GAMES_DIR ? path.resolve(process.env.BR_GAMES_DIR) : path.join(SERVER_DIR, 'games');
+const RUNTIMES_DIR = process.env.BR_RUNTIMES_DIR ? path.resolve(process.env.BR_RUNTIMES_DIR) : path.join(SERVER_DIR, 'runtimes');
+const RELEASE_DIR = process.env.BR_RELEASE_DIR ? path.resolve(process.env.BR_RELEASE_DIR) : path.join(SERVER_DIR, 'release');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+const PORTABLE_ZIP_NAME = 'BloodyRoar5in1-Portable-v1.0.0.zip';
+const IS_PORTABLE_BUNDLE = fs.existsSync(path.join(SERVER_DIR, 'launcher-core.cjs'));
+fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(MODELS_DIR, { recursive: true });
+fs.mkdirSync(GAMES_DIR, { recursive: true });
+fs.mkdirSync(RUNTIMES_DIR, { recursive: true });
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '::';
@@ -417,13 +437,13 @@ app.get('/api/state', (_req, res) => {
 });
 
 const DESKTOP_FILES = {
-  'launcher.mjs': path.join(__dirname, 'desktop', 'launcher.mjs'),
-  'discScanner.mjs': path.join(__dirname, 'desktop', 'discScanner.mjs'),
-  'runtimes.mjs': path.join(__dirname, 'desktop', 'runtimes.mjs'),
-  'Start-Windows.bat': path.join(__dirname, 'desktop', 'Start-Windows.bat'),
-  'start-linux.sh': path.join(__dirname, 'desktop', 'start-linux.sh'),
-  'bloodyRoarCatalog.js': path.join(__dirname, 'shared', 'bloodyRoarCatalog.js'),
-  'discParserCore.js': path.join(__dirname, 'shared', 'discParserCore.js'),
+  'launcher.mjs': path.join(SERVER_DIR, 'desktop', 'launcher.mjs'),
+  'discScanner.mjs': path.join(SERVER_DIR, 'desktop', 'discScanner.mjs'),
+  'runtimes.mjs': path.join(SERVER_DIR, 'desktop', 'runtimes.mjs'),
+  'Start-Windows.bat': path.join(SERVER_DIR, 'desktop', 'Start-Windows.bat'),
+  'start-linux.sh': path.join(SERVER_DIR, 'desktop', 'start-linux.sh'),
+  'bloodyRoarCatalog.js': path.join(SERVER_DIR, 'shared', 'bloodyRoarCatalog.js'),
+  'discParserCore.js': path.join(SERVER_DIR, 'shared', 'discParserCore.js'),
 };
 
 app.get('/api/desktop/manifest', (req, res) => {
@@ -461,7 +481,7 @@ app.get('/api/desktop/file/:name', (req, res) => {
   res.send(content);
 });
 
-const SUPPORTED_MODEL_EXTS = new Set(['.zip', '.glb', '.gltf', '.dae', '.obj']);
+const SUPPORTED_MODEL_EXTS = new Set(['.zip', '.glb', '.gltf', '.fbx', '.dae', '.obj']);
 
 app.get('/api/models', (_req, res) => {
   try {
@@ -618,6 +638,951 @@ app.post('/api/models/sketchfab-import', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err?.message || 'Lỗi máy chủ khi tải model Sketchfab.' });
+  }
+});
+
+const MODEL_MESH_EXTS = ['.glb', '.gltf', '.fbx', '.dae', '.obj'];
+
+function detectBloodyRoarModelArchive(fileName, fileBytes) {
+  const outer = inferFighterAndFormFromFilename(fileName);
+  const ext = path.extname(fileName).toLowerCase();
+  if (ext !== '.zip') {
+    return {
+      valid3D: MODEL_MESH_EXTS.includes(ext),
+      fighterId: outer.fighterId,
+      form: outer.form,
+      error: MODEL_MESH_EXTS.includes(ext) ? null : 'Định dạng file 3D không được hỗ trợ.',
+    };
+  }
+
+  let unzipped;
+  try {
+    unzipped = unzipSync(new Uint8Array(fileBytes));
+  } catch {
+    return {
+      valid3D: false,
+      fighterId: outer.fighterId,
+      form: outer.form,
+      error: 'File ZIP model không hợp lệ hoặc bị hỏng.',
+    };
+  }
+
+  const meshEntries = Object.keys(unzipped).filter((entry) => {
+    const low = entry.toLowerCase();
+    return !low.endsWith('/') && MODEL_MESH_EXTS.some((mExt) => low.endsWith(mExt));
+  });
+  if (meshEntries.length === 0) {
+    return {
+      valid3D: false,
+      fighterId: outer.fighterId,
+      form: outer.form,
+      error: 'Gói ZIP không chứa file lưới 3D (.dae, .obj, .gltf, .glb).',
+    };
+  }
+
+  let resolvedFighterId = outer.fighterId;
+  let sawHumanMesh = false;
+  let sawBeastMesh = false;
+  for (const entryPath of meshEntries) {
+    const entryInf = inferFighterAndFormFromFilename(entryPath);
+    if (!resolvedFighterId && entryInf.fighterId) {
+      resolvedFighterId = entryInf.fighterId;
+    }
+    if (entryInf.form === 'both') {
+      sawHumanMesh = true;
+      sawBeastMesh = true;
+    } else if (entryInf.form === 'beast') {
+      sawBeastMesh = true;
+    } else {
+      sawHumanMesh = true;
+    }
+  }
+
+  let resolvedForm = outer.form;
+  if (outer.form !== 'both' && sawHumanMesh && sawBeastMesh) {
+    resolvedForm = 'both';
+  }
+
+  return {
+    valid3D: true,
+    fighterId: resolvedFighterId,
+    form: resolvedForm,
+    error: null,
+  };
+}
+
+app.post(
+  '/api/models/batch-upload',
+  express.raw({ type: 'application/octet-stream', limit: '60mb' }),
+  (req, res) => {
+    try {
+      const rawFileName = String(req.query.fileName || '').trim();
+      const cleanBase = path.basename(rawFileName).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
+      const ext = path.extname(cleanBase).toLowerCase();
+      if (!cleanBase || !SUPPORTED_MODEL_EXTS.has(ext)) {
+        res.status(400).json({ error: 'Tên file hoặc định dạng 3D (.zip/.glb/.gltf/.dae/.obj) không hợp lệ.' });
+        return;
+      }
+
+      const bodyBuf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      if (bodyBuf.byteLength === 0 || bodyBuf.byteLength > 60 * 1024 * 1024) {
+        res.status(400).json({ error: 'Dữ liệu model rỗng hoặc vượt quá giới hạn 60 MB.' });
+        return;
+      }
+
+      const detection = detectBloodyRoarModelArchive(cleanBase, bodyBuf);
+      if (!detection.valid3D) {
+        res.status(400).json({ error: detection.error || 'File model 3D không hợp lệ.' });
+        return;
+      }
+
+      const outerInf = inferFighterAndFormFromFilename(cleanBase);
+      const qFighter = String(req.query.fighterId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      const cleanQueryFighter = qFighter === 'bakuryu2' ? 'bakuryu' : qFighter;
+      const qForm =
+        req.query.form === 'beast' || req.query.form === 'human' || req.query.form === 'both'
+          ? req.query.form
+          : 'human';
+
+      const resolvedFighterId = detection.fighterId || cleanQueryFighter || 'yugo';
+      const resolvedForm = detection.fighterId ? detection.form : qForm;
+      const savedName = outerInf.fighterId ? cleanBase : `${resolvedFighterId}_${resolvedForm}_${cleanBase}`;
+
+      fs.mkdirSync(MODELS_DIR, { recursive: true });
+      fs.writeFileSync(path.join(MODELS_DIR, savedName), bodyBuf);
+
+      res.json({
+        ok: true,
+        fileName: savedName,
+        fighterId: resolvedFighterId,
+        form: resolvedForm,
+        sizeBytes: bodyBuf.byteLength,
+      });
+    } catch (err) {
+      res.status(500).json({ error: err?.message || 'Lỗi máy chủ khi lưu gói model 3D.' });
+    }
+  }
+);
+
+app.post('/api/models/sync-downloads', (req, res) => {
+  try {
+    const customDir = typeof req.body?.directory === 'string' ? req.body.directory.trim() : '';
+    const targetDir = customDir ? path.resolve(customDir) : path.join(os.homedir(), 'Downloads');
+    if (!fs.existsSync(targetDir)) {
+      res.json({
+        ok: true,
+        directory: targetDir,
+        importedCount: 0,
+        imported: [],
+        message: 'Không tìm thấy thư mục Downloads trên máy này.',
+      });
+      return;
+    }
+
+    const candidates = [];
+    const scanLevel = (dir, depth) => {
+      let entries = [];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (entry.name.startsWith('.')) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory() && depth < 1) {
+          scanLevel(full, depth + 1);
+        } else if (entry.isFile() && SUPPORTED_MODEL_EXTS.has(path.extname(entry.name).toLowerCase())) {
+          candidates.push({ name: entry.name, fullPath: full });
+        }
+      }
+    };
+    scanLevel(targetDir, 0);
+
+    fs.mkdirSync(MODELS_DIR, { recursive: true });
+    const imported = [];
+    for (const item of candidates) {
+      const outerInf = inferFighterAndFormFromFilename(item.name);
+      const isBloodyName = item.name.toLowerCase().includes('bloody');
+      if (!outerInf.fighterId && !isBloodyName) continue;
+
+      let stat;
+      try {
+        stat = fs.statSync(item.fullPath);
+      } catch {
+        continue;
+      }
+      if (!stat.isFile() || stat.size === 0 || stat.size > 60 * 1024 * 1024) continue;
+
+      const bytes = fs.readFileSync(item.fullPath);
+      const detection = detectBloodyRoarModelArchive(item.name, bytes);
+      if (!detection.valid3D || !detection.fighterId) continue;
+
+      const safeBase = path.basename(item.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_');
+      const savedName = outerInf.fighterId
+        ? safeBase
+        : `${detection.fighterId}_${detection.form}_${safeBase}`;
+      fs.writeFileSync(path.join(MODELS_DIR, savedName), bytes);
+      imported.push({
+        fileName: savedName,
+        fighterId: detection.fighterId,
+        form: detection.form,
+        sizeBytes: stat.size,
+      });
+    }
+
+    res.json({
+      ok: true,
+      directory: targetDir,
+      importedCount: imported.length,
+      imported,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'Lỗi quét thư mục Downloads để đồng bộ model.' });
+  }
+});
+
+const DCC_TOOLS_DIR = path.join(SERVER_DIR, 'dcc-tools');
+const ALLOWED_DCC_SCRIPTS = new Set([
+  'blender_zoanthrope_rig.py',
+  'maya_zoanthrope_rig.py',
+  '3dsmax_zoanthrope_rig.ms',
+  'README-DCC-VI.md',
+]);
+
+app.get('/api/dcc/script/:name', (req, res) => {
+  const safeName = path.basename(String(req.params.name || ''));
+  if (!ALLOWED_DCC_SCRIPTS.has(safeName)) {
+    res.status(404).json({ error: 'DCC starter script not found' });
+    return;
+  }
+  const target = path.join(DCC_TOOLS_DIR, safeName);
+  if (!fs.existsSync(target)) {
+    res.status(404).json({ error: 'DCC script file missing on disk' });
+    return;
+  }
+  res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+  res.sendFile(target);
+});
+
+// =========================================================================
+// Unified Local Launcher, 1-Click Runtime Installer, BloodyRoar2-gym & ZIP
+// =========================================================================
+let gymChildProcess = null;
+
+function computeGymChecksum(state) {
+  return (
+    '0x' +
+    crypto
+      .createHash('sha1')
+      .update(`${state.frame}:${state.player_health}:${state.opponent_health}:${state.beast_meter}:${state.lastAction}:${state.selectedRoster}`)
+      .digest('hex')
+      .slice(0, 8)
+  );
+}
+
+function buildMockGymScreenshotB64(state) {
+  const esc = (v) => String(v).replace(/[<>&"']/g, '');
+  const p1W = Math.max(0, Math.min(180, Math.round((state.player_health / 100) * 180)));
+  const p2W = Math.max(0, Math.min(180, Math.round((state.opponent_health / 100) * 180)));
+  const beastW = Math.max(0, Math.min(120, Math.round((state.beast_meter / 100) * 120)));
+  const svg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">',
+    '<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#120918"/><stop offset="100%" stop-color="#05070e"/></linearGradient></defs>',
+    '<rect width="480" height="270" fill="url(#bg)"/>',
+    '<rect x="20" y="18" width="180" height="14" rx="3" fill="#242938"/>',
+    `<rect x="20" y="18" width="${p1W}" height="14" rx="3" fill="#38bdf8"/>`,
+    '<rect x="280" y="18" width="180" height="14" rx="3" fill="#242938"/>',
+    `<rect x="${460 - p2W}" y="18" width="${p2W}" height="14" rx="3" fill="#f43f5e"/>`,
+    `<text x="240" y="30" text-anchor="middle" fill="#fbbf24" font-family="monospace" font-size="16" font-weight="bold">${state.round_time}</text>`,
+    `<text x="20" y="48" fill="#e2e8f0" font-family="monospace" font-size="11">${esc(state.selectedRoster.toUpperCase())} (P1)</text>`,
+    '<text x="460" y="48" text-anchor="end" fill="#fda4af" font-family="monospace" font-size="11">SHENLONG (CPU/GYM)</text>',
+    '<rect x="20" y="56" width="120" height="7" rx="2" fill="#1e293b"/>',
+    `<rect x="20" y="56" width="${beastW}" height="7" rx="2" fill="#a855f7"/>`,
+    '<line x1="0" y1="220" x2="480" y2="220" stroke="#334155" stroke-width="2"/>',
+    `<circle cx="155" cy="172" r="28" fill="${state.beast_meter >= 100 ? '#a855f7' : '#0284c7'}" opacity="0.85"/>`,
+    '<circle cx="325" cy="172" r="28" fill="#e11d48" opacity="0.85"/>',
+    `<text x="155" y="176" text-anchor="middle" fill="#fff" font-family="monospace" font-size="11" font-weight="bold">${esc(state.lastAction)}</text>`,
+    '<text x="325" y="176" text-anchor="middle" fill="#fff" font-family="monospace" font-size="11">GUARD</text>',
+    `<text x="240" y="250" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">FRAME ${state.frame} | CRC ${esc(state.rendered_frame_checksum)} | MODE ${esc(state.mode.toUpperCase())}</text>`,
+    '</svg>',
+  ].join('');
+  return Buffer.from(svg, 'utf8').toString('base64');
+}
+
+const gymSession = {
+  running: false,
+  mode: 'mock',
+  serverUrl: null,
+  frame: 0,
+  player_health: 100,
+  opponent_health: 100,
+  beast_meter: 20,
+  opponent_beast_meter: 15,
+  round_time: 99,
+  terminal: false,
+  native_playable: false,
+  rendered_frame_checksum: '0x00000000',
+  render_progressing: false,
+  effects_progressing: false,
+  audio_progressing: false,
+  emulated_fps: 60,
+  screenshot_b64: null,
+  lastAction: 'idle',
+  selectedRoster: 'yugo',
+};
+gymSession.rendered_frame_checksum = computeGymChecksum(gymSession);
+gymSession.screenshot_b64 = buildMockGymScreenshotB64(gymSession);
+
+function stopGymProcess() {
+  if (gymChildProcess && !gymChildProcess.killed) {
+    try {
+      gymChildProcess.kill();
+    } catch {
+      // ignore kill error
+    }
+  }
+  gymChildProcess = null;
+}
+
+const shutdownServer = () => {
+  stopGymProcess();
+  process.exit(0);
+};
+process.on('SIGINT', shutdownServer);
+process.on('SIGTERM', shutdownServer);
+process.on('exit', stopGymProcess);
+
+function applyMockGymAction(actionName) {
+  const clean = GYM_NAMED_ACTIONS.includes(actionName) ? actionName : 'idle';
+  gymSession.frame += 4;
+  gymSession.round_time = Math.max(0, 99 - Math.floor(gymSession.frame / 60));
+
+  let damage = 0;
+  let beastDelta = 2;
+  let selfDamage = 0;
+  if (['punch', 'jump_punch', 'forward_punch'].includes(clean)) {
+    damage = 7;
+    beastDelta = 8;
+  } else if (['kick', 'crouch_kick'].includes(clean)) {
+    damage = 9;
+    beastDelta = 9;
+  } else if (clean === 'punch_kick') {
+    damage = 12;
+    beastDelta = 12;
+  } else if (clean === 'transform') {
+    gymSession.beast_meter = 100;
+    damage = 4;
+    beastDelta = 0;
+  } else if (clean === 'beast_punch') {
+    damage = 16;
+    beastDelta = -4;
+  } else if (clean === 'beast_kick') {
+    damage = 20;
+    beastDelta = -6;
+  } else if (['guard', 'back_guard'].includes(clean)) {
+    gymSession.opponent_beast_meter = Math.min(100, gymSession.opponent_beast_meter + 2);
+  } else if (clean === 'dash_forward') {
+    beastDelta = 4;
+    selfDamage = 1;
+  }
+
+  gymSession.opponent_health = Math.max(0, Math.min(100, gymSession.opponent_health - damage));
+  gymSession.player_health = Math.max(0, Math.min(100, gymSession.player_health - selfDamage));
+  gymSession.beast_meter = Math.max(0, Math.min(100, gymSession.beast_meter + beastDelta));
+  gymSession.lastAction = clean;
+  gymSession.terminal =
+    gymSession.opponent_health <= 0 || gymSession.player_health <= 0 || gymSession.round_time <= 0;
+  gymSession.render_progressing = true;
+  gymSession.effects_progressing = damage > 0 || clean === 'transform';
+  gymSession.audio_progressing = true;
+  gymSession.rendered_frame_checksum = computeGymChecksum(gymSession);
+  gymSession.screenshot_b64 = buildMockGymScreenshotB64(gymSession);
+}
+
+async function buildLauncherStatus() {
+  const scan = await scanDiscDirectory(GAMES_DIR, 4);
+  const allRuntimes = detectAllRuntimes(RUNTIMES_DIR);
+  const gymRt = detectGymRuntime(RUNTIMES_DIR);
+  const gamesRecord = {};
+  for (const rt of allRuntimes) {
+    gamesRecord[rt.gameId] = {
+      detected: Boolean(rt.nativeRecomp.installed || rt.emulatorFallback.installed),
+      preferredEngine: rt.nativeRecomp.installed ? 'native-recomp' : rt.emulatorFallback.name,
+      nativeExecutable: rt.nativeRecomp.installed ? rt.nativeRecomp.executable : null,
+      fallbackExecutable: rt.emulatorFallback.installed ? rt.emulatorFallback.executable : null,
+    };
+  }
+
+  const zipPath = path.join(RELEASE_DIR, PORTABLE_ZIP_NAME);
+  let portableZipReady = false;
+  let portableZipBytes = 0;
+  if (fs.existsSync(zipPath)) {
+    try {
+      const stat = fs.statSync(zipPath);
+      if (stat.isFile() && stat.size > 0) {
+        portableZipReady = true;
+        portableZipBytes = stat.size;
+      }
+    } catch {
+      portableZipReady = false;
+    }
+  }
+
+  return {
+    ok: true,
+    version: '1.0.0',
+    platform: process.platform,
+    arch: process.arch,
+    isPortable: IS_PORTABLE_BUNDLE,
+    portableZipReady,
+    portableZipName: PORTABLE_ZIP_NAME,
+    portableZipBytes,
+    directories: {
+      games: GAMES_DIR,
+      runtimes: RUNTIMES_DIR,
+      models: MODELS_DIR,
+      data: DATA_DIR,
+      release: RELEASE_DIR,
+    },
+    runtimes: {
+      games: gamesRecord,
+      gym: {
+        detected: gymRt.installed,
+        executable: gymRt.executable,
+        serverRunning: gymSession.running,
+        serverUrl: gymSession.serverUrl,
+        pid: gymChildProcess ? gymChildProcess.pid || null : null,
+      },
+    },
+    localDiscs: scan.discs.map((d) => ({
+      fileName: d.fileName,
+      fullPath: d.fullPath,
+      fileSize: d.fileSize,
+      gameId: d.gameId,
+      serial: d.serial,
+      region: d.region,
+      platform: d.platform,
+      label: `${d.gameTitle || d.gameId} (${d.serial})`,
+      sha1: d.sha1 || null,
+    })),
+    scanErrors: scan.errors,
+    officialReleases: OFFICIAL_RUNTIME_RELEASES,
+  };
+}
+
+function collectFilesForFallbackZip(rootDir, baseRel, zipEntries) {
+  if (!fs.existsSync(rootDir)) return;
+  const entries = fs.readdirSync(rootDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
+    const abs = path.join(rootDir, entry.name);
+    const rel = path.posix.join(baseRel, entry.name);
+    if (entry.isDirectory()) {
+      collectFilesForFallbackZip(abs, rel, zipEntries);
+    } else if (entry.isFile()) {
+      zipEntries[rel] = fs.readFileSync(abs);
+    }
+  }
+}
+
+app.get('/api/launcher/status', async (_req, res) => {
+  try {
+    const status = await buildLauncherStatus();
+    res.json(status);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Lỗi đọc trạng thái launcher.' });
+  }
+});
+
+app.post('/api/launcher/scan-discs', async (req, res) => {
+  try {
+    const customDir = typeof req.body?.directory === 'string' && req.body.directory.trim()
+      ? path.resolve(req.body.directory.trim())
+      : GAMES_DIR;
+    const result = await scanDiscDirectory(customDir, 4);
+    res.json({
+      ok: true,
+      directory: result.directory,
+      discs: result.discs,
+      errors: result.errors,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Lỗi quét thư mục games/.' });
+  }
+});
+
+app.post('/api/launcher/install-runtime', async (req, res) => {
+  try {
+    const target = req.body?.target === 'br2Gym' ? 'br2Gym' : 'br2Recomp';
+    const platKey =
+      process.platform === 'win32'
+        ? 'windows'
+        : process.platform === 'darwin'
+          ? 'macos'
+          : 'linux';
+    const releaseGroup = OFFICIAL_RUNTIME_RELEASES[target];
+    const asset = releaseGroup?.[platKey];
+    if (!asset) {
+      res.status(400).json({
+        ok: false,
+        error: `Phiên bản chính thức ${target} (${releaseGroup?.tag || ''}) chưa có gói binary cho hệ điều hành ${process.platform}. Hãy dùng Windows/Linux hoặc cài trình giả lập DuckStation dự phòng.`,
+      });
+      return;
+    }
+
+    const downloadResp = await fetch(asset.url, {
+      redirect: 'follow',
+      headers: { 'User-Agent': 'BloodyRoar5in1Launcher/1.0.0' },
+    });
+    if (!downloadResp.ok) {
+      res.status(502).json({
+        ok: false,
+        error: `Tải gói ${asset.fileName} thất bại (HTTP ${downloadResp.status}).`,
+      });
+      return;
+    }
+
+    const buf = Buffer.from(await downloadResp.arrayBuffer());
+    const sha256Actual = crypto.createHash('sha256').update(buf).digest('hex').toLowerCase();
+    if (buf.byteLength !== asset.bytes || sha256Actual !== asset.sha256.toLowerCase()) {
+      res.status(422).json({
+        ok: false,
+        error: `Kiểm tra SHA-256 không khớp cho ${asset.fileName}. Đã hủy giải nén để bảo toàn an toàn.`,
+        expectedSha256: asset.sha256,
+        actualSha256: sha256Actual,
+        expectedBytes: asset.bytes,
+        actualBytes: buf.byteLength,
+      });
+      return;
+    }
+
+    const installDir = path.resolve(RUNTIMES_DIR, asset.installSubdir);
+    fs.mkdirSync(installDir, { recursive: true });
+    let extractedFiles = 0;
+
+    if (asset.archiveType === 'zip') {
+      const files = unzipSync(new Uint8Array(buf));
+      for (const [rawEntryName, fileBytes] of Object.entries(files)) {
+        const cleanRel = rawEntryName.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!cleanRel || cleanRel.endsWith('/')) continue;
+        const destPath = path.resolve(installDir, cleanRel);
+        if (!destPath.startsWith(installDir + path.sep)) {
+          throw new Error(`Unsafe zip path blocked: ${rawEntryName}`);
+        }
+        fs.mkdirSync(path.dirname(destPath), { recursive: true });
+        fs.writeFileSync(destPath, fileBytes);
+        extractedFiles += 1;
+        if (process.platform !== 'win32') {
+          const isElf =
+            fileBytes.length >= 4 &&
+            fileBytes[0] === 0x7f &&
+            fileBytes[1] === 0x45 &&
+            fileBytes[2] === 0x4c &&
+            fileBytes[3] === 0x46;
+          if (isElf || destPath.endsWith('.sh') || !path.extname(destPath)) {
+            fs.chmodSync(destPath, 0o755);
+          }
+        }
+      }
+    } else {
+      const tmpArchive = path.join(RUNTIMES_DIR, `_tmp_${Date.now()}_${asset.fileName}`);
+      fs.writeFileSync(tmpArchive, buf);
+      try {
+        execFileSync('tar', ['-xzf', tmpArchive, '-C', installDir], { stdio: 'ignore' });
+      } finally {
+        if (fs.existsSync(tmpArchive)) fs.unlinkSync(tmpArchive);
+      }
+      extractedFiles = fs.readdirSync(installDir).length;
+    }
+
+    const updatedStatus = await buildLauncherStatus();
+    res.json({
+      ok: true,
+      target,
+      fileName: asset.fileName,
+      bytes: buf.byteLength,
+      sha256: sha256Actual,
+      sha256Verified: true,
+      installDir,
+      extractedFiles,
+      status: updatedStatus,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Lỗi cài đặt runtime chính thức.' });
+  }
+});
+
+app.post('/api/launcher/play', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const gameId = String(body.gameId || 'br2');
+    const launcherMode = String(body.launcherMode || 'direct');
+    const videoBackend = body.videoBackend === 'vulkan' ? 'vulkan' : 'opengl';
+    const debugPort = Number(body.debugPort) || 4370;
+    const preferEmulator = Boolean(body.preferEmulator);
+    const mods = Array.isArray(body.mods) ? body.mods : [];
+    const netplay = body.netplay || null;
+    const dryRun = Boolean(body.dryRun);
+
+    let resolvedDiscPath = typeof body.discPath === 'string' ? body.discPath.trim() : '';
+    let resolvedSerial = typeof body.discSerial === 'string' ? body.discSerial.trim() : '';
+    let resolvedRegion = typeof body.discRegion === 'string' ? body.discRegion.trim() : 'USA';
+    let resolvedPlatform = typeof body.platform === 'string' ? body.platform.trim() : '';
+
+    if (!resolvedDiscPath) {
+      const scan = await scanDiscDirectory(GAMES_DIR, 4);
+      const matches = scan.discs.filter((d) => d.gameId === gameId);
+      const picked =
+        (resolvedSerial ? matches.find((d) => d.serial === resolvedSerial) : null) ||
+        matches.find((d) => d.kind !== 'zn1_arcade_zip') ||
+        matches[0];
+      if (picked) {
+        resolvedDiscPath = picked.fullPath;
+        resolvedSerial = picked.serial;
+        resolvedRegion = picked.region;
+        resolvedPlatform = picked.platform;
+      }
+    }
+
+    const plan = resolveRuntimePlan({
+      gameId,
+      discPath: resolvedDiscPath,
+      discSerial: resolvedSerial,
+      discRegion: resolvedRegion,
+      platform: resolvedPlatform,
+      mods,
+      netplay,
+      runtimesRoot: RUNTIMES_DIR,
+      preferEmulator,
+      launcherMode,
+      videoBackend,
+      debugPort,
+    });
+
+    if (dryRun) {
+      res.json({
+        ok: true,
+        dryRun: true,
+        spawned: false,
+        resolvedDiscPath,
+        plan,
+      });
+      return;
+    }
+
+    if (!plan.installed) {
+      res.status(404).json({
+        ok: false,
+        error: `Chưa phát hiện runtime cho ${plan.gameTitle}. Hãy bấm Cài Runtime 1-Click hoặc kiểm tra thư mục runtimes/.`,
+        installHint: gameId === 'br2' ? 'br2Recomp' : null,
+        plan,
+      });
+      return;
+    }
+
+    const cfgDir = path.join(DATA_DIR, 'configs', gameId);
+    fs.mkdirSync(cfgDir, { recursive: true });
+    for (const cfg of plan.generatedConfigs || []) {
+      fs.writeFileSync(path.join(cfgDir, cfg.file), cfg.content, 'utf8');
+      const exeDir = path.dirname(plan.executable);
+      if (fs.existsSync(exeDir)) {
+        try {
+          fs.writeFileSync(path.join(exeDir, cfg.file), cfg.content, 'utf8');
+        } catch {
+          // ignore read-only runtime dir
+        }
+      }
+    }
+
+    const child = spawn(plan.executable, plan.args, {
+      cwd: path.dirname(plan.executable),
+      env: { ...process.env, ...plan.env },
+      detached: true,
+      stdio: 'ignore',
+    });
+    child.unref();
+
+    res.json({
+      ok: true,
+      dryRun: false,
+      spawned: true,
+      pid: child.pid || null,
+      resolvedDiscPath,
+      plan,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Lỗi khởi chạy game.' });
+  }
+});
+
+app.post('/api/gym/start', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const requestedMode = String(body.mode || 'auto');
+    const port = Number(body.port) || 8765;
+    const roster = GYM_ROSTER_BR2.includes(body.roster) ? body.roster : gymSession.selectedRoster;
+    stopGymProcess();
+
+    gymSession.selectedRoster = roster;
+    gymSession.frame = 0;
+    gymSession.player_health = 100;
+    gymSession.opponent_health = 100;
+    gymSession.beast_meter = 20;
+    gymSession.opponent_beast_meter = 15;
+    gymSession.round_time = 99;
+    gymSession.terminal = false;
+    gymSession.lastAction = 'idle';
+
+    const gymRt = detectGymRuntime(RUNTIMES_DIR);
+    const scan = await scanDiscDirectory(GAMES_DIR, 4);
+    const zn1Rom = scan.discs.find((d) => d.serial === 'ZN1-BLDYROR2');
+    const br2Disc = scan.discs.find((d) => d.gameId === 'br2' && d.kind !== 'zn1_arcade_zip');
+
+    if (requestedMode === 'native-gym' && gymRt.installed && (body.romPath || zn1Rom)) {
+      const bindAddr = `127.0.0.1:${port}`;
+      const args = ['serve', bindAddr];
+      if (body.romPath || zn1Rom?.fullPath) {
+        args.push(body.romPath || zn1Rom.fullPath);
+      }
+      const child = spawn(gymRt.executable, args, {
+        cwd: path.dirname(gymRt.executable),
+        stdio: 'ignore',
+      });
+      gymChildProcess = child;
+      child.on('exit', () => {
+        if (gymChildProcess === child) {
+          gymChildProcess = null;
+          gymSession.running = false;
+        }
+      });
+
+      const serverUrl = `http://${bindAddr}`;
+      let ready = false;
+      for (let i = 0; i < 6; i += 1) {
+        await new Promise((r) => setTimeout(r, 150));
+        try {
+          const r = await fetch(`${serverUrl}/health`);
+          if (r.ok) {
+            ready = true;
+            break;
+          }
+        } catch {
+          // retry
+        }
+      }
+      gymSession.running = true;
+      gymSession.mode = ready ? 'native-gym' : 'mock';
+      gymSession.native_playable = ready;
+      gymSession.serverUrl = ready ? serverUrl : null;
+      gymSession.render_progressing = true;
+      gymSession.effects_progressing = true;
+      gymSession.audio_progressing = true;
+      gymSession.rendered_frame_checksum = computeGymChecksum(gymSession);
+      gymSession.screenshot_b64 = buildMockGymScreenshotB64(gymSession);
+      res.json({ ok: true, state: gymSession });
+      return;
+    }
+
+    if (requestedMode === 'recomp-mcp' && gymRt.installed && br2Disc) {
+      const plan = resolveRuntimePlan({
+        gameId: 'br2',
+        discPath: br2Disc.fullPath,
+        runtimesRoot: RUNTIMES_DIR,
+        launcherMode: 'recomp-debug',
+        debugPort: Number(body.debugPort) || 4370,
+      });
+      gymSession.running = true;
+      gymSession.mode = 'recomp-mcp';
+      gymSession.native_playable = Boolean(plan.installed);
+      gymSession.serverUrl = `tcp://127.0.0.1:${Number(body.debugPort) || 4370}`;
+      gymSession.render_progressing = true;
+      gymSession.effects_progressing = true;
+      gymSession.audio_progressing = true;
+      gymSession.rendered_frame_checksum = computeGymChecksum(gymSession);
+      gymSession.screenshot_b64 = buildMockGymScreenshotB64(gymSession);
+      res.json({ ok: true, state: gymSession, plan });
+      return;
+    }
+
+    // Default deterministic simulation harness so UI/RL users can test immediately
+    gymSession.running = true;
+    gymSession.mode = 'mock';
+    gymSession.serverUrl = null;
+    gymSession.native_playable = Boolean(gymRt.installed && zn1Rom);
+    gymSession.render_progressing = true;
+    gymSession.effects_progressing = true;
+    gymSession.audio_progressing = true;
+    gymSession.rendered_frame_checksum = computeGymChecksum(gymSession);
+    gymSession.screenshot_b64 = buildMockGymScreenshotB64(gymSession);
+    res.json({ ok: true, state: gymSession });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Lỗi khởi động BloodyRoar2-gym.' });
+  }
+});
+
+app.post('/api/gym/stop', (_req, res) => {
+  stopGymProcess();
+  gymSession.running = false;
+  gymSession.render_progressing = false;
+  gymSession.effects_progressing = false;
+  gymSession.audio_progressing = false;
+  gymSession.serverUrl = null;
+  gymSession.rendered_frame_checksum = computeGymChecksum(gymSession);
+  gymSession.screenshot_b64 = buildMockGymScreenshotB64(gymSession);
+  res.json({ ok: true, state: gymSession });
+});
+
+app.get('/api/gym/observe', async (_req, res) => {
+  if (gymSession.running && gymSession.mode === 'native-gym' && gymSession.serverUrl) {
+    try {
+      const [hRes, sRes] = await Promise.all([
+        fetch(`${gymSession.serverUrl}/health`),
+        fetch(`${gymSession.serverUrl}/screenshot`).catch(() => null),
+      ]);
+      if (hRes.ok) {
+        const healthData = await hRes.json();
+        Object.assign(gymSession, healthData);
+        if (sRes && sRes.ok) {
+          const shotData = await sRes.json().catch(() => null);
+          if (shotData?.screenshot_b64) {
+            gymSession.screenshot_b64 = shotData.screenshot_b64;
+          }
+        }
+      }
+    } catch {
+      // keep last known snapshot
+    }
+  }
+  res.json({ ok: true, state: gymSession });
+});
+
+app.post('/api/gym/control', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const command = String(body.command || 'step');
+
+    if (command === 'select_roster') {
+      const nextRoster = String(body.roster || 'yugo').toLowerCase();
+      if (!GYM_ROSTER_BR2.includes(nextRoster)) {
+        res.status(400).json({ ok: false, error: `Nhân vật ${nextRoster} không nằm trong 11 nhân vật BR2-gym.` });
+        return;
+      }
+      gymSession.selectedRoster = nextRoster;
+      gymSession.frame += 1;
+      gymSession.rendered_frame_checksum = computeGymChecksum(gymSession);
+      gymSession.screenshot_b64 = buildMockGymScreenshotB64(gymSession);
+      res.json({ ok: true, state: gymSession });
+      return;
+    }
+
+    if (gymSession.running && gymSession.mode === 'native-gym' && gymSession.serverUrl) {
+      const endpoint =
+        command === 'reset'
+          ? '/reset'
+          : command === 'action'
+            ? '/action'
+            : command === 'step_sequence'
+              ? '/step_sequence'
+              : '/step';
+      const upstream = await fetch(`${gymSession.serverUrl}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (upstream.ok) {
+        const data = await upstream.json().catch(() => ({}));
+        Object.assign(gymSession, data);
+        res.json({ ok: true, state: gymSession });
+        return;
+      }
+    }
+
+    if (!gymSession.running) {
+      gymSession.running = true;
+      gymSession.mode = 'mock';
+    }
+
+    if (command === 'reset') {
+      gymSession.frame = 0;
+      gymSession.player_health = 100;
+      gymSession.opponent_health = 100;
+      gymSession.beast_meter = 20;
+      gymSession.opponent_beast_meter = 15;
+      gymSession.round_time = 99;
+      gymSession.terminal = false;
+      gymSession.lastAction = 'idle';
+      gymSession.render_progressing = true;
+      gymSession.effects_progressing = false;
+      gymSession.audio_progressing = true;
+      gymSession.rendered_frame_checksum = computeGymChecksum(gymSession);
+      gymSession.screenshot_b64 = buildMockGymScreenshotB64(gymSession);
+      res.json({ ok: true, state: gymSession });
+      return;
+    }
+
+    if (command === 'step_sequence') {
+      const seq = Array.isArray(body.sequence) ? body.sequence : [];
+      if (seq.length === 0) {
+        res.status(400).json({ ok: false, error: 'Thiếu danh sách chuỗi đòn sequence.' });
+        return;
+      }
+      for (const act of seq) {
+        applyMockGymAction(String(act));
+      }
+      res.json({ ok: true, state: gymSession });
+      return;
+    }
+
+    const action = String(body.action || 'idle');
+    applyMockGymAction(action);
+    res.json({ ok: true, state: gymSession });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Lỗi điều khiển Gym.' });
+  }
+});
+
+app.get('/api/portable/download', (_req, res) => {
+  try {
+    const zipPath = path.join(RELEASE_DIR, PORTABLE_ZIP_NAME);
+    if (fs.existsSync(zipPath)) {
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${PORTABLE_ZIP_NAME}"`);
+      res.sendFile(zipPath);
+      return;
+    }
+
+    // Fallback: assemble instant zero-ROM source/dist portable ZIP if pre-built zip absent
+    const zipEntries = {};
+    const rootPrefix = 'BloodyRoar5in1-Launcher';
+    collectFilesForFallbackZip(DIST_DIR, `${rootPrefix}/dist`, zipEntries);
+    collectFilesForFallbackZip(path.join(SERVER_DIR, 'shared'), `${rootPrefix}/shared`, zipEntries);
+    collectFilesForFallbackZip(path.join(SERVER_DIR, 'desktop'), `${rootPrefix}/desktop`, zipEntries);
+    for (const fileName of ['server.js', 'package.json', 'Start-All-Windows.bat', 'Quick-Install-Windows.ps1']) {
+      const src = path.join(SERVER_DIR, fileName);
+      if (fs.existsSync(src)) {
+        zipEntries[`${rootPrefix}/${fileName}`] = fs.readFileSync(src);
+      }
+    }
+    zipEntries[`${rootPrefix}/games/BO_DIA_GAME_VAO_DAY.txt`] = strToU8(
+      'Dat file dia game Bloody Roar hop phap (.bin/.cue/.iso/.gcm/.xbe/bldyror2.zip) vao thu muc nay.\n'
+    );
+    zipEntries[`${rootPrefix}/runtimes/README.txt`] = strToU8(
+      'Thu muc luu BloodyRoar2Recomp v0.7.1, BloodyRoar2-gym v0.1.3 hoac trinh gia lap DuckStation/PCSX2/Dolphin/xemu.\n'
+    );
+    zipEntries[`${rootPrefix}/models/README.txt`] = strToU8(
+      'Thu muc luu model 3D tuy chinh (.glb/.gltf/.zip) cho dau si.\n'
+    );
+    zipEntries[`${rootPrefix}/README-VI.txt`] = strToU8(
+      'BLOODY ROAR 5-IN-1 HYBRID ONLINE LAUNCHER\nChay Start-All-Windows.bat hoac Play-BloodyRoar.bat de mo Launcher tai http://localhost:8080\n'
+    );
+
+    const packed = zipSync(zipEntries, { level: 6 });
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${PORTABLE_ZIP_NAME}"`);
+    res.send(Buffer.from(packed));
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Lỗi tạo gói Portable ZIP.' });
   }
 });
 

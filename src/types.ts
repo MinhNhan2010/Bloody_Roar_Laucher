@@ -13,6 +13,75 @@ export interface DiscVariant {
   platform: string;
   label: string;
   sha1?: string;
+  status?: string;
+}
+
+export interface LauncherStatusResponse {
+  ok: boolean;
+  version: string;
+  platform: string;
+  arch: string;
+  isPortable: boolean;
+  portableZipReady: boolean;
+  portableZipName: string;
+  portableZipBytes: number;
+  directories: {
+    games: string;
+    runtimes: string;
+    models: string;
+    data: string;
+    release: string;
+  };
+  runtimes: {
+    games: Record<string, {
+      detected: boolean;
+      preferredEngine: string;
+      nativeExecutable: string | null;
+      fallbackExecutable: string | null;
+    }>;
+    gym: {
+      detected: boolean;
+      executable: string | null;
+      serverRunning: boolean;
+      serverUrl: string | null;
+      pid: number | null;
+    };
+  };
+  localDiscs: Array<{
+    fileName: string;
+    fullPath: string;
+    fileSize: number;
+    gameId: string;
+    serial: string;
+    region: string;
+    platform: string;
+    label: string;
+    sha1?: string | null;
+  }>;
+  scanErrors?: string[];
+  officialReleases: Record<string, unknown>;
+}
+
+export interface GymObservationState {
+  running: boolean;
+  mode: 'mock' | 'native-gym' | 'recomp-mcp';
+  serverUrl: string | null;
+  frame: number;
+  player_health: number;
+  opponent_health: number;
+  beast_meter: number;
+  opponent_beast_meter: number;
+  round_time: number;
+  terminal: boolean;
+  native_playable: boolean;
+  rendered_frame_checksum: string;
+  render_progressing: boolean;
+  effects_progressing: boolean;
+  audio_progressing: boolean;
+  emulated_fps: number;
+  screenshot_b64: string | null;
+  lastAction: string;
+  selectedRoster: string;
 }
 
 export interface ModOption {

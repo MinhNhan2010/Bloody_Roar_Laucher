@@ -6,11 +6,13 @@ dist/
 # Environment & local runtime data
 .env
 .env.*
-data/
-runtimes/
-games/
-roms/
-bios/
+/data/
+/runtimes/
+/games/
+/roms/
+/bios/
+/models/
+/release/
 
 # Copyrighted game images, ROMs & executables (BYOD policy - never commit)
 *.iso

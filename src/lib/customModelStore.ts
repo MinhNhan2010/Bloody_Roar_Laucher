@@ -4,6 +4,8 @@ import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { inferFighterAndFormFromFilename } from '../../shared/fighterVisualProfiles.js';
 
@@ -147,6 +149,8 @@ function mimeForExt(ext: string): string {
       return 'model/gltf-binary';
     case '.dae':
       return 'model/vnd.collada+xml';
+    case '.fbx':
+      return 'application/octet-stream';
     default:
       return 'application/octet-stream';
   }
@@ -156,6 +160,7 @@ function extPriority(filePath: string): number {
   const lower = filePath.toLowerCase();
   if (lower.endsWith('.glb')) return 4;
   if (lower.endsWith('.gltf')) return 3;
+  if (lower.endsWith('.fbx')) return 3;
   if (lower.endsWith('.dae')) return 2;
   if (lower.endsWith('.obj')) return 1;
   return 0;
@@ -179,7 +184,7 @@ function pickBestModelFromZip(
     .filter((p) => extPriority(p) > 0);
 
   if (allMeshPaths.length === 0) {
-    throw new Error('File .zip không chứa model 3D (.glb, .gltf, .dae hoặc .obj).');
+    throw new Error('File .zip không chứa model 3D (.glb, .gltf, .fbx, .dae hoặc .obj).');
   }
 
   // Group candidates by top folder so multi-costume archives (Costume 2 / P2) do not collide
@@ -326,6 +331,15 @@ export async function parse3DAssetBytes(
         const gltf = await loader.parseAsync(payload, selectedDir);
         rootGroup.add(gltf.scene);
         clips = gltf.animations || [];
+      } else if (selLower.endsWith('.fbx')) {
+        const loader = new FBXLoader(manager);
+        const dataCopy = selectedBytes.buffer.slice(
+          selectedBytes.byteOffset,
+          selectedBytes.byteOffset + selectedBytes.byteLength
+        ) as ArrayBuffer;
+        const fbxGroup = loader.parse(dataCopy, selectedDir);
+        rootGroup.add(fbxGroup);
+        clips = fbxGroup.animations || [];
       } else if (selLower.endsWith('.dae')) {
         const loader = new ColladaLoader(manager);
         const daeText = new TextDecoder().decode(selectedBytes);
@@ -364,7 +378,7 @@ export async function parse3DAssetBytes(
       };
     }
 
-    // Direct single mesh upload (.glb / .gltf / .dae / .obj)
+    // Direct single mesh upload (.glb / .gltf / .fbx / .dae / .obj)
     const texLoadPromise = waitTexturesLoaded();
     let rootGroup = new THREE.Group();
     let clips: THREE.AnimationClip[] = [];
@@ -377,6 +391,11 @@ export async function parse3DAssetBytes(
       );
       rootGroup.add(gltf.scene);
       clips = gltf.animations || [];
+    } else if (lower.endsWith('.fbx')) {
+      const loader = new FBXLoader(manager);
+      const fbxGroup = loader.parse(buffer, '');
+      rootGroup.add(fbxGroup);
+      clips = fbxGroup.animations || [];
     } else if (lower.endsWith('.dae')) {
       const loader = new ColladaLoader(manager);
       const daeText = new TextDecoder().decode(buffer);
@@ -388,7 +407,7 @@ export async function parse3DAssetBytes(
       const objLoader = new OBJLoader(manager);
       rootGroup = objLoader.parse(new TextDecoder().decode(buffer));
     } else {
-      throw new Error('Định dạng không hỗ trợ. Hãy chọn file .zip, .glb, .gltf, .dae hoặc .obj.');
+      throw new Error('Định dạng không hỗ trợ. Hãy chọn file .zip, .glb, .gltf, .fbx, .dae hoặc .obj.');
     }
 
     await texLoadPromise;
@@ -517,8 +536,8 @@ export async function ensureCustomModelsInitialized(): Promise<void> {
   return initPromise;
 }
 
-export async function syncServerModelsFolder(): Promise<void> {
-  if (serverSynced || typeof fetch === 'undefined') return;
+export async function syncServerModelsFolder(force = false): Promise<void> {
+  if ((!force && serverSynced) || typeof fetch === 'undefined') return;
   serverSynced = true;
   try {
     const resp = await fetch('/api/models');
@@ -533,16 +552,22 @@ export async function syncServerModelsFolder(): Promise<void> {
       if (!fighterId) continue;
       const forms: ModelForm[] =
         f.form === 'both' ? ['human', 'beast'] : [f.form === 'beast' ? 'beast' : 'human'];
-      // Do not overwrite user-imported IndexedDB overrides
-      const missingForm = forms.some((fm) => !modelRecordMap.has(makeModelKey(fighterId, fm)));
-      if (!missingForm) continue;
+
+      // Do not overwrite explicit user overrides; load newly added or forced server files
+      const needsLoad = forms.some((fm) => {
+        const existing = modelRecordMap.get(makeModelKey(fighterId, fm));
+        if (!existing) return true;
+        return force && existing.source === 'server' && existing.fileName !== f.name;
+      });
+      if (!needsLoad) continue;
 
       const fileResp = await fetch(`/api/models/file/${encodeURIComponent(f.name)}`);
       if (!fileResp.ok) continue;
       const buf = await fileResp.arrayBuffer();
       for (const fm of forms) {
         const key = makeModelKey(fighterId, fm);
-        if (modelRecordMap.has(key)) continue;
+        const existing = modelRecordMap.get(key);
+        if (existing && (!force || existing.source === 'user' || existing.fileName === f.name)) continue;
         const parsed = await parse3DAssetBytes(buf, f.name, fm);
         const rec: StoredCustomModelRecord = {
           key,
@@ -648,6 +673,92 @@ export async function importModelFileForFighter(
   return importModelFromArrayBuffer(fighterId, form, buffer, file.name, 'user');
 }
 
+export async function importBatchModelFiles(
+  files: File[],
+  fallbackFighterId: string,
+  fallbackForm: ModelForm
+): Promise<{ totalFiles: number; importedSlots: number; fightersUpdated: string[] }> {
+  let importedSlots = 0;
+  const fightersSet = new Set<string>();
+
+  for (const file of files) {
+    const inferred = inferFighterAndFormFromFilename(file.name);
+    const targetFighterId = inferred.fighterId || fallbackFighterId;
+    const targetForm: ModelForm =
+      inferred.form === 'beast' ? 'beast' : inferred.form === 'human' ? 'human' : fallbackForm;
+    const buffer = await file.arrayBuffer();
+
+    if (typeof fetch !== 'undefined') {
+      try {
+        const qs = new URLSearchParams({
+          fileName: file.name,
+          fighterId: targetFighterId,
+          form: inferred.form || targetForm,
+        });
+        await fetch(`/api/models/batch-upload?${qs.toString()}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: buffer,
+        });
+      } catch {
+        // Offline mode: local IndexedDB import still succeeds
+      }
+    }
+
+    const res = await importModelFromArrayBuffer(targetFighterId, targetForm, buffer, file.name, 'user');
+    importedSlots += res.importedForms.length;
+    if (inferred.form === 'both' && res.importedForms.length === 1) {
+      const siblingForm: ModelForm = targetForm === 'human' ? 'beast' : 'human';
+      const siblingRes = await importModelFromArrayBuffer(
+        targetFighterId,
+        siblingForm,
+        buffer,
+        file.name,
+        'user'
+      );
+      importedSlots += siblingRes.importedForms.length;
+    }
+    fightersSet.add(targetFighterId);
+  }
+
+  return {
+    totalFiles: files.length,
+    importedSlots,
+    fightersUpdated: Array.from(fightersSet),
+  };
+}
+
+export async function syncModelsFromLocalDownloads(directory?: string): Promise<{
+  directory: string;
+  importedCount: number;
+  imported: Array<{ fileName: string; fighterId: string; form: string }>;
+  message?: string;
+}> {
+  const resp = await fetch('/api/models/sync-downloads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(directory ? { directory } : {}),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    directory?: string;
+    importedCount?: number;
+    imported?: Array<{ fileName: string; fighterId: string; form: string }>;
+    message?: string;
+  };
+  if (!resp.ok || !data.ok) {
+    throw new Error(data.error || 'Không thể đồng bộ thư mục Downloads.');
+  }
+  await syncServerModelsFolder(true);
+  return {
+    directory: data.directory || '',
+    importedCount: data.importedCount || 0,
+    imported: data.imported || [],
+    message: data.message,
+  };
+}
+
 export async function importFromSketchfabApi(params: {
   uidOrUrl: string;
   fighterId: string;
@@ -748,4 +859,59 @@ export function getCustomModelEntry(
 
 export function listCustomModelRecords(): StoredCustomModelRecord[] {
   return Array.from(modelRecordMap.values());
+}
+
+const builtInDccCache = new Map<string, THREE.Group>();
+const builtInDccPending = new Set<string>();
+
+export function requestBuiltInDccModel(fighterId: string, form: ModelForm): THREE.Group | null {
+  const cleanId = fighterId === 'bakuryu2' ? 'bakuryu' : fighterId;
+  const key = `${cleanId}:${form}`;
+  const cached = builtInDccCache.get(key);
+  if (cached) {
+    return cloneSkinned(cached) as THREE.Group;
+  }
+
+  if (
+    !builtInDccPending.has(key) &&
+    typeof window !== 'undefined' &&
+    typeof fetch !== 'undefined'
+  ) {
+    builtInDccPending.add(key);
+    const loader = new GLTFLoader();
+    loader
+      .loadAsync(`/models/dcc/${encodeURIComponent(cleanId)}_${form}.glb`)
+      .then((gltf) => {
+        if (gltf?.scene) {
+          builtInDccCache.set(key, gltf.scene);
+          notifyListeners();
+        }
+      })
+      .catch(() => {
+        // Fallback silently to procedural rig if offline or GLB missing
+      });
+  }
+  return null;
+}
+
+export async function exportObjectToGlbArrayBuffer(object: THREE.Object3D): Promise<ArrayBuffer> {
+  const exporter = new GLTFExporter();
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    exporter.parse(
+      object,
+      (result) => {
+        if (result instanceof ArrayBuffer) {
+          resolve(result);
+        } else {
+          const jsonText = JSON.stringify(result);
+          const enc = new TextEncoder().encode(jsonText);
+          resolve(enc.buffer);
+        }
+      },
+      (err) => {
+        reject(err instanceof Error ? err : new Error('Không thể xuất file .GLB'));
+      },
+      { binary: true }
+    );
+  });
 }

@@ -91,14 +91,48 @@ export const BLOODY_ROAR_GAMES = [
       emulatorFallback: 'duckstation',
     },
     discs: [
-      { serial: 'SCUS-94424', bootFile: 'SCUS_944.24', region: 'USA', platform: 'PS1', label: 'Bloody Roar II (USA)' },
-      { serial: 'SLES-01722', bootFile: 'SLES_017.22', region: 'EUR', platform: 'PS1', label: 'Bloody Roar II (Europe)' },
-      { serial: 'SLPS-01842', bootFile: 'SLPS_018.42', region: 'JPN', platform: 'PS1', label: 'Bloody Roar 2 (Japan)' },
+      {
+        serial: 'SCUS-94424',
+        bootFile: 'SCUS_944.24',
+        region: 'USA',
+        platform: 'PS1',
+        label: 'Bloody Roar II (USA)',
+        sha1: '75a13364ae026fe555e9c666c7c3434e5b403cc8',
+        status: 'verified',
+      },
+      {
+        serial: 'SLES-01722',
+        bootFile: 'SLES_017.22',
+        region: 'EUR',
+        platform: 'PS1',
+        label: 'Bloody Roar II (Europe)',
+        sha1: 'c6021ee7817cdd3dba3e2cf8238054a7943aa5be',
+        status: 'verified',
+      },
+      {
+        serial: 'SLPS-01842',
+        bootFile: 'SLPS_018.42',
+        region: 'JPN',
+        platform: 'PS1',
+        label: 'Bloody Roar 2 (Japan)',
+        sha1: '2274696c309bdf9b4770d853489d4ecfdbaa59d0',
+        status: 'experimental',
+      },
+      {
+        serial: 'ZN1-BLDYROR2',
+        bootFile: 'bldyror2.zip',
+        region: 'ARCADE',
+        platform: 'Sony ZN-1 (PS1 Hardware)',
+        label: 'Bloody Roar 2 Arcade / Namco ZN-1 (bldyror2.zip)',
+        status: 'gym-native',
+      },
     ],
     mods: [
       { id: 'br2.enhancement.widescreen', label: 'GTE X-Squash Widescreen 16:9', defaultOn: true, netplayRestricted: false },
       { id: 'psx.enhancement.pgxp', label: 'PGXP Sub-Pixel Precision', defaultOn: true, netplayRestricted: false },
-      { id: 'br2.enhancement.performance', label: 'Bỏ qua Intro FMV (Fast Boot)', defaultOn: true, netplayRestricted: false },
+      { id: 'br2.enhancement.performance', label: 'Bỏ qua Intro FMV (Fast Boot / Performance)', defaultOn: true, netplayRestricted: false },
+      { id: 'psx.enhancement.cd-speed', label: 'CD-ROM Speed Boost (v0.7.1)', defaultOn: true, netplayRestricted: false },
+      { id: 'psx.enhancement.fast-loading', label: 'Fast Disc Seek / Loading Boost', defaultOn: true, netplayRestricted: false },
       { id: 'br2.enhancement.turbo', label: 'Arcade Turbo Mode (75/120 Hz)', defaultOn: false, netplayRestricted: false },
       { id: 'br2.enhancement.unlock-all', label: 'Mở khóa Gado / Shenlong (Offline)', defaultOn: false, netplayRestricted: true },
     ],
@@ -297,3 +331,191 @@ export function sanitizeNetplayMods(gameId, selectedModIds = []) {
   }
   return { allowed, stripped };
 }
+
+/**
+ * @typedef {Object} Br2Preset
+ * @property {string} id
+ * @property {string} name
+ * @property {string} badge
+ * @property {string} description
+ * @property {'opengl' | 'vulkan'} videoBackend
+ * @property {boolean} netplaySafe
+ * @property {string[]} mods
+ */
+
+/** @type {Br2Preset[]} */
+export const BR2_EXPERIENCE_PRESETS = [
+  {
+    id: 'authentic',
+    name: 'Authentic 1999 (PS1 / Arcade)',
+    badge: 'Nguyên bản',
+    description: 'Giữ tỷ lệ 4:3 cổ điển và độ chính xác khung hình gốc, chỉ bật Fast Boot bỏ qua intro FMV.',
+    videoBackend: 'opengl',
+    netplaySafe: true,
+    mods: ['br2.enhancement.performance'],
+  },
+  {
+    id: 'enhanced-hd',
+    name: 'Enhanced HD 16:9 + PGXP',
+    badge: 'Khuyên dùng',
+    description: 'GTE X-Squash Widescreen 16:9, PGXP khử rung đa giác PS1 và tăng tốc đọc đĩa CD-ROM v0.7.1.',
+    videoBackend: 'opengl',
+    netplaySafe: true,
+    mods: [
+      'br2.enhancement.widescreen',
+      'psx.enhancement.pgxp',
+      'br2.enhancement.performance',
+      'psx.enhancement.cd-speed',
+      'psx.enhancement.fast-loading',
+    ],
+  },
+  {
+    id: 'tournament-netplay',
+    name: 'Tournament Lock-Step Netplay',
+    badge: 'Đấu giải',
+    description: 'Đồng bộ khóa khung hình trực tuyến với Vulkan/OpenGL, tự động loại bỏ unlock-all để tránh lệch sync.',
+    videoBackend: 'vulkan',
+    netplaySafe: true,
+    mods: [
+      'br2.enhancement.widescreen',
+      'psx.enhancement.pgxp',
+      'br2.enhancement.performance',
+      'psx.enhancement.cd-speed',
+      'psx.enhancement.fast-loading',
+    ],
+  },
+  {
+    id: 'turbo-unlock',
+    name: 'Turbo 120Hz + Full Roster (Offline)',
+    badge: 'Offline Lab',
+    description: 'Bật toàn bộ 7 mod v0.7.1 gồm Turbo Mode 75/120Hz và mở khóa sẵn Shenlong & Gado để tập luyện.',
+    videoBackend: 'vulkan',
+    netplaySafe: false,
+    mods: [
+      'br2.enhancement.widescreen',
+      'psx.enhancement.pgxp',
+      'br2.enhancement.performance',
+      'psx.enhancement.cd-speed',
+      'psx.enhancement.fast-loading',
+      'br2.enhancement.turbo',
+      'br2.enhancement.unlock-all',
+    ],
+  },
+];
+
+/**
+ * @typedef {Object} OfficialReleaseAsset
+ * @property {string} fileName
+ * @property {string} url
+ * @property {number} bytes
+ * @property {string} sha256
+ * @property {string} installSubdir
+ * @property {'zip' | 'tar.gz'} archiveType
+ */
+
+/** @type {{ br2Recomp: { repo: string; tag: string; releaseUrl: string; publishedAt: string; windows: OfficialReleaseAsset; linux: OfficialReleaseAsset }; br2Gym: { repo: string; tag: string; releaseUrl: string; publishedAt: string; windows: OfficialReleaseAsset; linux: OfficialReleaseAsset; macos: OfficialReleaseAsset } }} */
+export const OFFICIAL_RUNTIME_RELEASES = {
+  br2Recomp: {
+    repo: 'novapowers0/BloodyRoar2Recomp',
+    tag: 'v0.7.1',
+    releaseUrl: 'https://github.com/novapowers0/BloodyRoar2Recomp/releases/tag/v0.7.1',
+    publishedAt: '2026-09-26T09:39:14Z',
+    windows: {
+      fileName: 'BloodyRoar2-v0.7.1.zip',
+      url: 'https://github.com/novapowers0/BloodyRoar2Recomp/releases/download/v0.7.1/BloodyRoar2-v0.7.1.zip',
+      bytes: 20650840,
+      sha256: '745c2ae512a37b6a02087b418710ba92833c900393b133293fde54269aefd779',
+      installSubdir: 'br2-recomp',
+      archiveType: 'zip',
+    },
+    linux: {
+      fileName: 'BloodyRoar2-linux-x64-0.7.1.zip',
+      url: 'https://github.com/novapowers0/BloodyRoar2Recomp/releases/download/v0.7.1/BloodyRoar2-linux-x64-0.7.1.zip',
+      bytes: 19640058,
+      sha256: '19892a26be947eef2fc21a7ed47bd8e7c239f26f5aa5968da84c66595a72f551',
+      installSubdir: 'br2-recomp',
+      archiveType: 'zip',
+    },
+  },
+  br2Gym: {
+    repo: 'NomaDamas/BloodyRoar2-gym',
+    tag: 'v0.1.3',
+    releaseUrl: 'https://github.com/NomaDamas/BloodyRoar2-gym/releases/tag/v0.1.3',
+    publishedAt: '2026-11-21T15:36:49Z',
+    windows: {
+      fileName: 'bloodyroar2-gym-windows-x86_64.zip',
+      url: 'https://github.com/NomaDamas/BloodyRoar2-gym/releases/download/v0.1.3/bloodyroar2-gym-windows-x86_64.zip',
+      bytes: 3355716,
+      sha256: '6e8c2c81eba69350417425351efc010d3c39fffad0b5e617fb8ebfab2f130286',
+      installSubdir: 'br2-gym',
+      archiveType: 'zip',
+    },
+    linux: {
+      fileName: 'bloodyroar2-gym-linux-x86_64.tar.gz',
+      url: 'https://github.com/NomaDamas/BloodyRoar2-gym/releases/download/v0.1.3/bloodyroar2-gym-linux-x86_64.tar.gz',
+      bytes: 4370058,
+      sha256: 'b38d62c6214338d1002511e34e579e6b5953311b44d30d361b4fa6ef3780ab2c',
+      installSubdir: 'br2-gym',
+      archiveType: 'tar.gz',
+    },
+    macos: {
+      fileName: 'bloodyroar2-gym-macos-aarch64.tar.gz',
+      url: 'https://github.com/NomaDamas/BloodyRoar2-gym/releases/download/v0.1.3/bloodyroar2-gym-macos-aarch64.tar.gz',
+      bytes: 2838191,
+      sha256: 'cf9a940a3860925c38fd02eff5e2952ce8378ead3b47221fd00c0dcc517bb9d5',
+      installSubdir: 'br2-gym',
+      archiveType: 'tar.gz',
+    },
+  },
+};
+
+/** @type {readonly string[]} */
+export const GYM_ROSTER_BR2 = [
+  'yugo',
+  'stun',
+  'marvel',
+  'bakuryu',
+  'long',
+  'shenlong',
+  'alice',
+  'uriko',
+  'busuzima',
+  'jenny',
+  'gado',
+];
+
+/** @type {readonly string[]} */
+export const GYM_NAMED_ACTIONS = [
+  'idle',
+  'move_forward',
+  'move_backward',
+  'crouch',
+  'jump',
+  'dash_forward',
+  'dash_backward',
+  'punch',
+  'kick',
+  'guard',
+  'transform',
+  'jump_punch',
+  'crouch_kick',
+  'forward_punch',
+  'back_guard',
+  'punch_kick',
+  'beast_punch',
+  'beast_kick',
+];
+
+/** @type {Array<{ key: string; action: string; player: 'System' | 'P1' | 'P2' }>} */
+export const GYM_ZNT2P_KEYMAP = [
+  { key: '5', action: 'Nạp xu Arcade (Insert Coin)', player: 'System' },
+  { key: '1', action: 'Bắt đầu Player 1 (P1 Start)', player: 'P1' },
+  { key: '2', action: 'Bắt đầu Player 2 (P2 Start)', player: 'P2' },
+  { key: 'Mũi tên / WASD', action: 'Di chuyển 8 hướng (D-Pad)', player: 'P1' },
+  { key: 'Z / Ctrl trái', action: 'Đấm nhẹ / Đòn tay (Punch)', player: 'P1' },
+  { key: 'X / Alt trái', action: 'Đá / Đòn chân (Kick)', player: 'P1' },
+  { key: 'C / Space', action: 'Thủ thế / Né đòn (Guard)', player: 'P1' },
+  { key: 'V / Shift trái', action: 'Biến hình Zoanthrope (Beast)', player: 'P1' },
+  { key: 'Esc', action: 'Thoát phiên Arcade native-play', player: 'System' },
+];
+

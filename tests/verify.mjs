@@ -5,9 +5,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
-import { zipSync, strToU8 } from 'fflate';
+import { unzipSync, zipSync, strToU8 } from 'fflate';
+import {
+  BR2_EXPERIENCE_PRESETS,
+  GYM_NAMED_ACTIONS,
+  GYM_ROSTER_BR2,
+  GYM_ZNT2P_KEYMAP,
+  OFFICIAL_RUNTIME_RELEASES,
+  getGameById,
+} from '../shared/bloodyRoarCatalog.js';
 import { parseDiscImage } from '../shared/discParserCore.js';
-import { resolveRuntimePlan } from '../desktop/runtimes.mjs';
+import { detectGymRuntime, resolveRuntimePlan } from '../desktop/runtimes.mjs';
 import {
   EXTERNAL_MODEL_CATALOG,
   FIGHTER_VISUAL_PROFILES,
@@ -231,24 +239,113 @@ console.log('2. Testing Dual Runtime Resolver & Netplay Mod Sanitization...');
     assert.equal(discovered.selectedEngine, 'native-recomp');
     assert.equal(discovered.executable, fakeExe);
     assert.deepEqual(discovered.args, ['--disc', 'C:\\Games\\br2.bin']);
+
+    // Depth-3 nested subdir & Gym runtime detection + recomp-ui launcher modes
+    const nestedGymDir = path.join(subDir, 'nested', 'bin');
+    fs.mkdirSync(nestedGymDir, { recursive: true });
+    const fakeGymExe = path.join(nestedGymDir, 'bloodyroar2-gym');
+    fs.writeFileSync(fakeGymExe, '#!/bin/sh\n');
+    const gymDet = detectGymRuntime(tmpRunDir);
+    assert.equal(gymDet.installed, true);
+    assert.equal(gymDet.executable, fakeGymExe);
+
+    const recompUiPlan = resolveRuntimePlan({
+      gameId: 'br2',
+      discPath: 'C:\\Games\\br2.bin',
+      runtimesRoot: tmpRunDir,
+      launcherMode: 'recomp-ui',
+      videoBackend: 'vulkan',
+      mods: ['br2.enhancement.widescreen', 'psx.enhancement.cd-speed', 'psx.enhancement.fast-loading'],
+    });
+    assert.deepEqual(recompUiPlan.args, ['--launcher', '--disc', 'C:\\Games\\br2.bin']);
+    assert.equal(recompUiPlan.env.RECOMP_VIDEO_BACKEND, 'vulkan');
+    assert.match(recompUiPlan.generatedConfigs[0].content, /cd_speed = true/);
+    assert.match(recompUiPlan.generatedConfigs[0].content, /fast_loading = true/);
+
+    const directPlan = resolveRuntimePlan({
+      gameId: 'br2',
+      discPath: 'C:\\Games\\br2.bin',
+      runtimesRoot: tmpRunDir,
+      launcherMode: 'direct',
+    });
+    assert.deepEqual(directPlan.args, ['--no-launcher', '--disc', 'C:\\Games\\br2.bin']);
+
+    const debugPlan = resolveRuntimePlan({
+      gameId: 'br2',
+      discPath: 'C:\\Games\\br2.bin',
+      runtimesRoot: tmpRunDir,
+      launcherMode: 'recomp-debug',
+      debugPort: 4370,
+    });
+    assert.deepEqual(debugPlan.args, ['--headless', '--no-launcher', '--debug-port', '4370', '--disc', 'C:\\Games\\br2.bin']);
   } finally {
     fs.rmSync(tmpRunDir, { recursive: true, force: true });
   }
+
+  // Catalog v0.7.1 mods, Redump SHA-1, Presets, and Gym constants
+  const br2Catalog = getGameById('br2');
+  assert.equal(br2Catalog.mods.length, 7);
+  assert.equal(OFFICIAL_RUNTIME_RELEASES.br2Recomp.tag, 'v0.7.1');
+  assert.equal(
+    OFFICIAL_RUNTIME_RELEASES.br2Recomp.windows.sha256,
+    '745c2ae512a37b6a02087b418710ba92833c900393b133293fde54269aefd779'
+  );
+  assert.equal(
+    OFFICIAL_RUNTIME_RELEASES.br2Recomp.linux.sha256,
+    '19892a26be947eef2fc21a7ed47bd8e7c239f26f5aa5968da84c66595a72f551'
+  );
+  assert.equal(
+    OFFICIAL_RUNTIME_RELEASES.br2Gym.windows.sha256,
+    '6e8c2c81eba69350417425351efc010d3c39fffad0b5e617fb8ebfab2f130286'
+  );
+  assert.equal(BR2_EXPERIENCE_PRESETS.length, 4);
+  const netplayPreset = BR2_EXPERIENCE_PRESETS.find((p) => p.id === 'tournament-netplay');
+  assert.ok(netplayPreset && netplayPreset.netplaySafe === true);
+  assert.equal(netplayPreset.mods.includes('br2.enhancement.unlock-all'), false);
+  assert.equal(GYM_ROSTER_BR2.length, 11);
+  assert.equal(GYM_NAMED_ACTIONS.length, 18);
+  assert.ok(GYM_ZNT2P_KEYMAP.length >= 6);
+
+  // Sony ZN-1 bldyror2.zip discParserCore check
+  const zn1Zip = zipSync({ 'rom01.bin': new Uint8Array([0x42, 0x52, 0x32, 0x00]) });
+  const parsedZn1 = await parseDiscImage({
+    fileName: 'bldyror2.zip',
+    fileSize: zn1Zip.byteLength,
+    readSlice: async (off, len) => zn1Zip.subarray(off, off + len),
+    sha1Hex: async (bytes) => crypto.createHash('sha1').update(bytes).digest('hex'),
+  });
+  assert.equal(parsedZn1.verified, true);
+  assert.equal(parsedZn1.gameId, 'br2');
+  assert.equal(parsedZn1.serial, 'ZN1-BLDYROR2');
+  assert.equal(parsedZn1.region, 'ARCADE');
 }
-console.log('✓ Dual Runtime Resolver passed.');
+console.log('✓ Dual Runtime Resolver, v0.7.1 Presets & ZN-1 Parser passed.');
 
 console.log('3. Testing Real-Time WebSocket Lobby, Netplay Gate, Input Relay & Elo...');
 const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-test-'));
 const tmpModelsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-models-'));
+const tmpGamesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-games-'));
+const tmpRuntimesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-runtimes-'));
 const syntheticZipBytes = zipSync({
   'Uriko.dae': strToU8('<COLLADA version="1.4.1"><asset><up_axis>Y_UP</up_axis></asset></COLLADA>'),
   'Texture_0_CMP.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
 });
 fs.writeFileSync(path.join(tmpModelsDir, 'Uriko (Beast Form).zip'), syntheticZipBytes);
+fs.writeFileSync(
+  path.join(tmpGamesDir, 'bldyror2.zip'),
+  zipSync({ 'rom.u1': new Uint8Array([0x50, 0x4b, 0x01, 0x02]) })
+);
 
 const testPort = 18080;
 const serverProc = spawn(process.execPath, ['server.js'], {
-  env: { ...process.env, PORT: String(testPort), BR_DATA_DIR: tmpDataDir, BR_MODELS_DIR: tmpModelsDir },
+  env: {
+    ...process.env,
+    PORT: String(testPort),
+    BR_DATA_DIR: tmpDataDir,
+    BR_MODELS_DIR: tmpModelsDir,
+    BR_GAMES_DIR: tmpGamesDir,
+    BR_RUNTIMES_DIR: tmpRuntimesDir,
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 
@@ -514,22 +611,199 @@ try {
   });
   assert.equal(badSfResp.status, 400);
 
+  // Verify Launcher Status, Disc Scanner, Play Dry-Run, Gym API & Portable ZIP Download
+  const statusResp = await fetch(`http://127.0.0.1:${testPort}/api/launcher/status`);
+  assert.equal(statusResp.status, 200);
+  const statusJson = await statusResp.json();
+  assert.equal(statusJson.ok, true);
+  assert.equal(statusJson.officialReleases.br2Recomp.tag, 'v0.7.1');
+  assert.ok(
+    statusJson.localDiscs.some((d) => d.serial === 'ZN1-BLDYROR2' && d.fileName === 'bldyror2.zip'),
+    'Expected bldyror2.zip ZN-1 ROM detected in /api/launcher/status'
+  );
+
+  const scanResp = await fetch(`http://127.0.0.1:${testPort}/api/launcher/scan-discs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  assert.equal(scanResp.status, 200);
+  const scanJson = await scanResp.json();
+  assert.ok(scanJson.discs.some((d) => d.serial === 'ZN1-BLDYROR2'));
+
+  const playDryResp = await fetch(`http://127.0.0.1:${testPort}/api/launcher/play`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      gameId: 'br2',
+      launcherMode: 'recomp-ui',
+      videoBackend: 'vulkan',
+      mods: ['br2.enhancement.widescreen', 'psx.enhancement.pgxp', 'psx.enhancement.cd-speed'],
+      dryRun: true,
+    }),
+  });
+  assert.equal(playDryResp.status, 200);
+  const playDryJson = await playDryResp.json();
+  assert.equal(playDryJson.dryRun, true);
+  assert.equal(playDryJson.spawned, false);
+  assert.ok(playDryJson.plan.args.includes('--launcher'));
+  assert.equal(playDryJson.plan.env.RECOMP_VIDEO_BACKEND, 'vulkan');
+  assert.equal(playDryJson.plan.generatedConfigs[0].file, 'game_options.toml');
+
+  const gymStartResp = await fetch(`http://127.0.0.1:${testPort}/api/gym/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roster: 'shenlong' }),
+  });
+  assert.equal(gymStartResp.status, 200);
+  const gymStartJson = await gymStartResp.json();
+  assert.equal(gymStartJson.state.running, true);
+  assert.equal(gymStartJson.state.selectedRoster, 'shenlong');
+
+  const gymObsResp = await fetch(`http://127.0.0.1:${testPort}/api/gym/observe`);
+  assert.equal(gymObsResp.status, 200);
+  const gymObsJson = await gymObsResp.json();
+  for (const field of [
+    'frame',
+    'player_health',
+    'opponent_health',
+    'beast_meter',
+    'opponent_beast_meter',
+    'round_time',
+    'terminal',
+    'native_playable',
+    'rendered_frame_checksum',
+    'render_progressing',
+    'effects_progressing',
+    'audio_progressing',
+    'emulated_fps',
+    'screenshot_b64',
+  ]) {
+    assert.ok(field in gymObsJson.state, `Expected Gym observation field ${field}`);
+  }
+
+  const gymAtkResp = await fetch(`http://127.0.0.1:${testPort}/api/gym/control`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ command: 'step', action: 'beast_kick' }),
+  });
+  assert.equal(gymAtkResp.status, 200);
+  const gymAtkJson = await gymAtkResp.json();
+  assert.equal(gymAtkJson.state.opponent_health, 80);
+  assert.equal(gymAtkJson.state.lastAction, 'beast_kick');
+
+  const gymResetResp = await fetch(`http://127.0.0.1:${testPort}/api/gym/control`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ command: 'reset' }),
+  });
+  assert.equal(gymResetResp.status, 200);
+  const gymResetJson = await gymResetResp.json();
+  assert.equal(gymResetJson.state.opponent_health, 100);
+  assert.equal(gymResetJson.state.frame, 0);
+
+  const gymStopResp = await fetch(`http://127.0.0.1:${testPort}/api/gym/stop`, { method: 'POST' });
+  assert.equal(gymStopResp.status, 200);
+  assert.equal((await gymStopResp.json()).state.running, false);
+
+  const zipDlResp = await fetch(`http://127.0.0.1:${testPort}/api/portable/download`);
+  assert.equal(zipDlResp.status, 200);
+  assert.match(zipDlResp.headers.get('content-type') || '', /zip/);
+  const zipDlBuf = new Uint8Array(await zipDlResp.arrayBuffer());
+  const extractedEntries = unzipSync(zipDlBuf);
+  assert.ok(extractedEntries['BloodyRoar5in1-Launcher/README-VI.txt'], 'Expected README-VI.txt inside portable ZIP');
+  assert.ok(
+    extractedEntries['BloodyRoar5in1-Launcher/games/BO_DIA_GAME_VAO_DAY.txt'],
+    'Expected BYOD folder notice inside portable ZIP'
+  );
+
+  const aliceBeastZip = zipSync({
+    'Alice.dae': strToU8('<COLLADA version="1.4.1"><asset><up_axis>Y_UP</up_axis></asset></COLLADA>'),
+  });
+  const batchUpResp = await fetch(
+    `http://127.0.0.1:${testPort}/api/models/batch-upload?fileName=${encodeURIComponent('Alice (Beast Form).zip')}&fighterId=alice&form=beast`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: aliceBeastZip,
+    }
+  );
+  assert.equal(batchUpResp.status, 200);
+  const batchUpJson = await batchUpResp.json();
+  assert.equal(batchUpJson.ok, true);
+  assert.equal(batchUpJson.fighterId, 'alice');
+  assert.equal(batchUpJson.form, 'beast');
+  assert.ok(fs.existsSync(path.join(tmpModelsDir, 'Alice (Beast Form).zip')));
+
+  const tmpDownloadsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-dl-'));
+  try {
+    const longPack = zipSync({
+      'Long.dae': strToU8('<COLLADA version="1.4.1"><asset><up_axis>Y_UP</up_axis></asset></COLLADA>'),
+    });
+    const unrelatedPack = zipSync({
+      'notes.txt': strToU8('not a bloody roar model'),
+    });
+    fs.writeFileSync(path.join(tmpDownloadsDir, 'GameCube - Bloody Roar Primal Fury - Long.zip'), longPack);
+    fs.writeFileSync(path.join(tmpDownloadsDir, 'unrelated-archive.zip'), unrelatedPack);
+
+    const syncResp = await fetch(`http://127.0.0.1:${testPort}/api/models/sync-downloads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ directory: tmpDownloadsDir }),
+    });
+    assert.equal(syncResp.status, 200);
+    const syncJson = await syncResp.json();
+    assert.equal(syncJson.ok, true);
+    assert.equal(syncJson.importedCount, 1);
+    assert.equal(syncJson.imported[0].fighterId, 'long');
+    assert.ok(fs.existsSync(path.join(tmpModelsDir, 'GameCube - Bloody Roar Primal Fury - Long.zip')));
+    assert.equal(fs.existsSync(path.join(tmpModelsDir, 'unrelated-archive.zip')), false);
+  } finally {
+    fs.rmSync(tmpDownloadsDir, { recursive: true, force: true });
+  }
+
+  for (const scriptName of [
+    'blender_zoanthrope_rig.py',
+    'maya_zoanthrope_rig.py',
+    '3dsmax_zoanthrope_rig.ms',
+    'README-DCC-VI.md',
+  ]) {
+    const dccResp = await fetch(`http://127.0.0.1:${testPort}/api/dcc/script/${scriptName}`);
+    assert.equal(dccResp.status, 200, `Expected 200 for /api/dcc/script/${scriptName}`);
+    const bodyText = await dccResp.text();
+    assert.ok(bodyText.includes('BR_Hips'), `Expected BR_Hips in ${scriptName}`);
+  }
+
   host.ws.close();
   guest.ws.close();
-  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace, /api/models & Elo passed.');
+  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace, Launcher/Gym APIs, Batch Models, DCC Scripts & Portable ZIP passed.');
 } finally {
   serverProc.kill('SIGTERM');
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
   fs.rmSync(tmpModelsDir, { recursive: true, force: true });
+  fs.rmSync(tmpGamesDir, { recursive: true, force: true });
+  fs.rmSync(tmpRuntimesDir, { recursive: true, force: true });
 }
 
-console.log('4. Testing 3D Profiles, 25 Fighters Roster, Filename Inference & 60Hz Kumite Engine...');
+console.log('4. Testing 3D Profiles, 50 Blender GLBs, 25 Fighters Roster, FBX Inference & 60Hz Kumite Engine...');
 {
   assert.equal(KUMITE_FIGHTERS.length, 25, `Expected 25 mainline fighters, got ${KUMITE_FIGHTERS.length}`);
   assert.equal(WIKI_ROSTER_BREAKDOWN.mainlinePlayableCount, 25);
   assert.equal(WIKI_ROSTER_BREAKDOWN.totalCategoryEntries, 46);
   for (const f of KUMITE_FIGHTERS) {
     assert.ok(FIGHTER_VISUAL_PROFILES[f.id], `Missing visual profile for ${f.id}`);
+    for (const form of ['human', 'beast']) {
+      const glbPath = path.resolve('public', 'models', 'dcc', `${f.id}_${form}.glb`);
+      assert.ok(fs.existsSync(glbPath), `Missing Blender GLB asset ${glbPath}`);
+      const buf = fs.readFileSync(glbPath);
+      assert.equal(buf.toString('ascii', 0, 4), 'glTF', `Invalid glTF magic in ${glbPath}`);
+      assert.equal(buf.readUInt32LE(4), 2, `Expected glTF v2 in ${glbPath}`);
+      const jsonLen = buf.readUInt32LE(12);
+      const jsonChunk = buf.toString('utf8', 20, 20 + jsonLen);
+      assert.ok(jsonChunk.includes('BR_Hips'), `Missing BR_Hips node in ${glbPath}`);
+      assert.ok(jsonChunk.includes('BR_Torso'), `Missing BR_Torso node in ${glbPath}`);
+      assert.ok(jsonChunk.includes('BR_Head'), `Missing BR_Head node in ${glbPath}`);
+    }
   }
   assert.equal(getFightersForGame('br1').length, 9);
   assert.equal(getFightersForGame('br2').length, 11);
@@ -563,6 +837,7 @@ console.log('4. Testing 3D Profiles, 25 Fighters Roster, Filename Inference & 60
   );
 
   assert.deepEqual(inferFighterAndFormFromFilename('Uriko (Beast Form).zip'), { fighterId: 'uriko', form: 'beast' });
+  assert.deepEqual(inferFighterAndFormFromFilename('Yugo_Wolf_Maya.fbx'), { fighterId: 'yugo', form: 'beast' });
   assert.deepEqual(inferFighterAndFormFromFilename('Alice.zip'), { fighterId: 'alice', form: 'human' });
   assert.deepEqual(inferFighterAndFormFromFilename('Bakuryu the Mole (1P).zip'), { fighterId: 'bakuryu', form: 'both' });
   assert.deepEqual(inferFighterAndFormFromFilename('Long (Human).zip'), { fighterId: 'long', form: 'human' });

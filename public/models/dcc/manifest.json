@@ -1,0 +1,406 @@
+{
+  "count": 50,
+  "generator": "Blender",
+  "assets": [
+    {
+      "fighterId": "yugo",
+      "name": "Yugo Ogami",
+      "beast": "Wolf",
+      "form": "human",
+      "file": "yugo_human.glb",
+      "sizeBytes": 170976
+    },
+    {
+      "fighterId": "yugo",
+      "name": "Yugo Ogami",
+      "beast": "Wolf",
+      "form": "beast",
+      "file": "yugo_beast.glb",
+      "sizeBytes": 158948
+    },
+    {
+      "fighterId": "long",
+      "name": "Long (Shin)",
+      "beast": "Tiger",
+      "form": "human",
+      "file": "long_human.glb",
+      "sizeBytes": 180392
+    },
+    {
+      "fighterId": "long",
+      "name": "Long (Shin)",
+      "beast": "Tiger",
+      "form": "beast",
+      "file": "long_beast.glb",
+      "sizeBytes": 161696
+    },
+    {
+      "fighterId": "shenlong",
+      "name": "Shenlong",
+      "beast": "Blood Tiger",
+      "form": "human",
+      "file": "shenlong_human.glb",
+      "sizeBytes": 170252
+    },
+    {
+      "fighterId": "shenlong",
+      "name": "Shenlong",
+      "beast": "Blood Tiger",
+      "form": "beast",
+      "file": "shenlong_beast.glb",
+      "sizeBytes": 161708
+    },
+    {
+      "fighterId": "bakuryu",
+      "name": "Bakuryu",
+      "beast": "Mole",
+      "form": "human",
+      "file": "bakuryu_human.glb",
+      "sizeBytes": 161856
+    },
+    {
+      "fighterId": "bakuryu",
+      "name": "Bakuryu",
+      "beast": "Mole",
+      "form": "beast",
+      "file": "bakuryu_beast.glb",
+      "sizeBytes": 150600
+    },
+    {
+      "fighterId": "uriko",
+      "name": "Uriko",
+      "beast": "Half-Beast",
+      "form": "human",
+      "file": "uriko_human.glb",
+      "sizeBytes": 162568
+    },
+    {
+      "fighterId": "uriko",
+      "name": "Uriko",
+      "beast": "Half-Beast",
+      "form": "beast",
+      "file": "uriko_beast.glb",
+      "sizeBytes": 158956
+    },
+    {
+      "fighterId": "stun",
+      "name": "Stun",
+      "beast": "Insect",
+      "form": "human",
+      "file": "stun_human.glb",
+      "sizeBytes": 166756
+    },
+    {
+      "fighterId": "stun",
+      "name": "Stun",
+      "beast": "Insect",
+      "form": "beast",
+      "file": "stun_beast.glb",
+      "sizeBytes": 155904
+    },
+    {
+      "fighterId": "xion",
+      "name": "Xion",
+      "beast": "Unborn",
+      "form": "human",
+      "file": "xion_human.glb",
+      "sizeBytes": 163056
+    },
+    {
+      "fighterId": "xion",
+      "name": "Xion",
+      "beast": "Unborn",
+      "form": "beast",
+      "file": "xion_beast.glb",
+      "sizeBytes": 155912
+    },
+    {
+      "fighterId": "cronos",
+      "name": "Cronos",
+      "beast": "Phoenix",
+      "form": "human",
+      "file": "cronos_human.glb",
+      "sizeBytes": 159840
+    },
+    {
+      "fighterId": "cronos",
+      "name": "Cronos",
+      "beast": "Phoenix",
+      "form": "beast",
+      "file": "cronos_beast.glb",
+      "sizeBytes": 158272
+    },
+    {
+      "fighterId": "reiji",
+      "name": "Reiji",
+      "beast": "Crow",
+      "form": "human",
+      "file": "reiji_human.glb",
+      "sizeBytes": 166676
+    },
+    {
+      "fighterId": "reiji",
+      "name": "Reiji",
+      "beast": "Crow",
+      "form": "beast",
+      "file": "reiji_beast.glb",
+      "sizeBytes": 158276
+    },
+    {
+      "fighterId": "gado",
+      "name": "Alan Gado",
+      "beast": "Lion",
+      "form": "human",
+      "file": "gado_human.glb",
+      "sizeBytes": 162456
+    },
+    {
+      "fighterId": "gado",
+      "name": "Alan Gado",
+      "beast": "Lion",
+      "form": "beast",
+      "file": "gado_beast.glb",
+      "sizeBytes": 158980
+    },
+    {
+      "fighterId": "alice",
+      "name": "Alice Tsukagami",
+      "beast": "Rabbit",
+      "form": "human",
+      "file": "alice_human.glb",
+      "sizeBytes": 163392
+    },
+    {
+      "fighterId": "alice",
+      "name": "Alice Tsukagami",
+      "beast": "Rabbit",
+      "form": "beast",
+      "file": "alice_beast.glb",
+      "sizeBytes": 161192
+    },
+    {
+      "fighterId": "shina",
+      "name": "Shina (Marvel)",
+      "beast": "Leopard",
+      "form": "human",
+      "file": "shina_human.glb",
+      "sizeBytes": 169764
+    },
+    {
+      "fighterId": "shina",
+      "name": "Shina (Marvel)",
+      "beast": "Leopard",
+      "form": "beast",
+      "file": "shina_beast.glb",
+      "sizeBytes": 158968
+    },
+    {
+      "fighterId": "busuzima",
+      "name": "Busuzima",
+      "beast": "Chameleon",
+      "form": "human",
+      "file": "busuzima_human.glb",
+      "sizeBytes": 160832
+    },
+    {
+      "fighterId": "busuzima",
+      "name": "Busuzima",
+      "beast": "Chameleon",
+      "form": "beast",
+      "file": "busuzima_beast.glb",
+      "sizeBytes": 152876
+    },
+    {
+      "fighterId": "ganesha",
+      "name": "Ganesha",
+      "beast": "Elephant",
+      "form": "human",
+      "file": "ganesha_human.glb",
+      "sizeBytes": 157632
+    },
+    {
+      "fighterId": "ganesha",
+      "name": "Ganesha",
+      "beast": "Elephant",
+      "form": "beast",
+      "file": "ganesha_beast.glb",
+      "sizeBytes": 152888
+    },
+    {
+      "fighterId": "fang",
+      "name": "Fang",
+      "beast": "Wolf",
+      "form": "human",
+      "file": "fang_human.glb",
+      "sizeBytes": 169768
+    },
+    {
+      "fighterId": "fang",
+      "name": "Fang",
+      "beast": "Wolf",
+      "form": "beast",
+      "file": "fang_beast.glb",
+      "sizeBytes": 158960
+    },
+    {
+      "fighterId": "uranus",
+      "name": "Uranus",
+      "beast": "Chimera",
+      "form": "human",
+      "file": "uranus_human.glb",
+      "sizeBytes": 159848
+    },
+    {
+      "fighterId": "uranus",
+      "name": "Uranus",
+      "beast": "Chimera",
+      "form": "beast",
+      "file": "uranus_beast.glb",
+      "sizeBytes": 169132
+    },
+    {
+      "fighterId": "nagi",
+      "name": "Nagi Kirishima",
+      "beast": "Spurious",
+      "form": "human",
+      "file": "nagi_human.glb",
+      "sizeBytes": 159856
+    },
+    {
+      "fighterId": "nagi",
+      "name": "Nagi Kirishima",
+      "beast": "Spurious",
+      "form": "beast",
+      "file": "nagi_beast.glb",
+      "sizeBytes": 155888
+    },
+    {
+      "fighterId": "jenny",
+      "name": "Jenny Burtory",
+      "beast": "Bat",
+      "form": "human",
+      "file": "jenny_human.glb",
+      "sizeBytes": 157640
+    },
+    {
+      "fighterId": "jenny",
+      "name": "Jenny Burtory",
+      "beast": "Bat",
+      "form": "beast",
+      "file": "jenny_beast.glb",
+      "sizeBytes": 154388
+    },
+    {
+      "fighterId": "kohryu",
+      "name": "Kohryu",
+      "beast": "Iron Mole",
+      "form": "human",
+      "file": "kohryu_human.glb",
+      "sizeBytes": 159440
+    },
+    {
+      "fighterId": "kohryu",
+      "name": "Kohryu",
+      "beast": "Iron Mole",
+      "form": "beast",
+      "file": "kohryu_beast.glb",
+      "sizeBytes": 150588
+    },
+    {
+      "fighterId": "bakuryu1",
+      "name": "Bakuryu (Ryuzo Kato)",
+      "beast": "Mole",
+      "form": "human",
+      "file": "bakuryu1_human.glb",
+      "sizeBytes": 168848
+    },
+    {
+      "fighterId": "bakuryu1",
+      "name": "Bakuryu (Ryuzo Kato)",
+      "beast": "Mole",
+      "form": "beast",
+      "file": "bakuryu1_beast.glb",
+      "sizeBytes": 150584
+    },
+    {
+      "fighterId": "fox",
+      "name": "Hans \"Fox\" Taubemann",
+      "beast": "Fox",
+      "form": "human",
+      "file": "fox_human.glb",
+      "sizeBytes": 159856
+    },
+    {
+      "fighterId": "fox",
+      "name": "Hans \"Fox\" Taubemann",
+      "beast": "Fox",
+      "form": "beast",
+      "file": "fox_beast.glb",
+      "sizeBytes": 158960
+    },
+    {
+      "fighterId": "mitsuko",
+      "name": "Mitsuko Nonomura",
+      "beast": "Boar",
+      "form": "human",
+      "file": "mitsuko_human.glb",
+      "sizeBytes": 178576
+    },
+    {
+      "fighterId": "mitsuko",
+      "name": "Mitsuko Nonomura",
+      "beast": "Boar",
+      "form": "beast",
+      "file": "mitsuko_beast.glb",
+      "sizeBytes": 159796
+    },
+    {
+      "fighterId": "greg",
+      "name": "Gregory Jones",
+      "beast": "Gorilla",
+      "form": "human",
+      "file": "greg_human.glb",
+      "sizeBytes": 152704
+    },
+    {
+      "fighterId": "greg",
+      "name": "Gregory Jones",
+      "beast": "Gorilla",
+      "form": "beast",
+      "file": "greg_beast.glb",
+      "sizeBytes": 149008
+    },
+    {
+      "fighterId": "mana",
+      "name": "Mana",
+      "beast": "Nine-Tailed Fox",
+      "form": "human",
+      "file": "mana_human.glb",
+      "sizeBytes": 157636
+    },
+    {
+      "fighterId": "mana",
+      "name": "Mana",
+      "beast": "Nine-Tailed Fox",
+      "form": "beast",
+      "file": "mana_beast.glb",
+      "sizeBytes": 183852
+    },
+    {
+      "fighterId": "ryoho",
+      "name": "Ryoho",
+      "beast": "Dragon",
+      "form": "human",
+      "file": "ryoho_human.glb",
+      "sizeBytes": 157632
+    },
+    {
+      "fighterId": "ryoho",
+      "name": "Ryoho",
+      "beast": "Dragon",
+      "form": "beast",
+      "file": "ryoho_beast.glb",
+      "sizeBytes": 165980
+    }
+  ]
+}

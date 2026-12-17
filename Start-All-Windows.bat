@@ -44,8 +44,11 @@ echo.
 echo [Mang LAN / Radmin VPN] Dia chi IPv4 cua may ban (cho ban be cung mang truy cap):
 ipconfig | findstr /i "IPv4"
 echo.
+if "%~1"=="--shortcut" (
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $lnk = $ws.CreateShortcut([Environment]::GetFolderPath('Desktop') + '\Bloody Roar 5-in-1 Launcher.lnk'); $lnk.TargetPath = '%~dp0Start-All-Windows.bat'; $lnk.WorkingDirectory = '%~dp0'; $lnk.Description = 'Bloody Roar 5-in-1 Hybrid Online Launcher'; $lnk.Save()" >nul 2>nul
+)
 echo [3/3] Dang khoi dong Desktop Companion (:19970 + UDP :7777) va Web Server (:8080)...
 start "Bloody Roar Desktop Companion" /min cmd /c "node desktop\launcher.mjs --games .\games --runtimes .\runtimes --server http://localhost:8080"
-start "" cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:8080/?t=%RANDOM%"
+start "" /min powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Sleep -Seconds 2; $edge = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'; $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'; if (Test-Path $edge) { Start-Process $edge '--app=http://localhost:8080' } elseif (Test-Path $chrome) { Start-Process $chrome '--app=http://localhost:8080' } else { Start-Process 'http://localhost:8080' }"
 node server.js
 pause

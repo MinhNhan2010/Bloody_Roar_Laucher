@@ -5,24 +5,26 @@ import {
   ModelForm,
   getCustomModelEntry,
   prepareNormalizedModelRoot,
+  requestBuiltInDccModel,
 } from './customModelStore';
 
 export interface RigJoints {
-  hips: THREE.Group;
-  torso: THREE.Group;
-  neck: THREE.Group;
-  head: THREE.Group;
-  shoulderL: THREE.Group;
-  elbowL: THREE.Group;
-  shoulderR: THREE.Group;
-  elbowR: THREE.Group;
-  hipL: THREE.Group;
-  kneeL: THREE.Group;
-  hipR: THREE.Group;
-  kneeR: THREE.Group;
-  tailRoot?: THREE.Group;
-  wingL?: THREE.Group;
-  wingR?: THREE.Group;
+  hips: THREE.Object3D;
+  torso: THREE.Object3D;
+  neck: THREE.Object3D;
+  head: THREE.Object3D;
+  shoulderL: THREE.Object3D;
+  elbowL: THREE.Object3D;
+  shoulderR: THREE.Object3D;
+  elbowR: THREE.Object3D;
+  hipL: THREE.Object3D;
+  kneeL: THREE.Object3D;
+  hipR: THREE.Object3D;
+  kneeR: THREE.Object3D;
+  tailRoot?: THREE.Object3D;
+  wingL?: THREE.Object3D;
+  wingR?: THREE.Object3D;
+  hipsBasePos?: { x: number; y: number; z: number };
 }
 
 export interface Fighter3DSlot {
@@ -1067,6 +1069,75 @@ export function buildProceduralFighterRig(
   return { visualGroup, joints, hitFlashMeshes };
 }
 
+export function extractRigJointsFromObject3D(root: THREE.Object3D): RigJoints | null {
+  const byExact = new Map<string, THREE.Object3D>();
+  const byLower = new Map<string, THREE.Object3D>();
+  root.traverse((obj) => {
+    if (!obj.name) return;
+    const raw = obj.name.trim();
+    const cleaned = raw.replace(/\.\d{3}$/, '');
+    if (!byExact.has(raw)) byExact.set(raw, obj);
+    if (!byExact.has(cleaned)) byExact.set(cleaned, obj);
+    const low = cleaned.toLowerCase();
+    if (!byLower.has(low)) byLower.set(low, obj);
+  });
+
+  const findJoint = (...candidates: string[]): THREE.Object3D | undefined => {
+    for (const c of candidates) {
+      const exact = byExact.get(c);
+      if (exact) return exact;
+      const lower = byLower.get(c.toLowerCase());
+      if (lower) return lower;
+    }
+    return undefined;
+  };
+
+  const hips = findJoint('BR_Hips', 'mixamorigHips', 'Bip01_Pelvis', 'Hips', 'Pelvis');
+  const torso = findJoint('BR_Torso', 'mixamorigSpine1', 'mixamorigSpine', 'Bip01_Spine1', 'Bip01_Spine', 'Spine1', 'Spine');
+  const head = findJoint('BR_Head', 'mixamorigHead', 'Bip01_Head', 'Head');
+  const shoulderL = findJoint('BR_ShoulderL', 'mixamorigLeftArm', 'Bip01_L_UpperArm', 'LeftArm', 'UpperArm_L');
+  const shoulderR = findJoint('BR_ShoulderR', 'mixamorigRightArm', 'Bip01_R_UpperArm', 'RightArm', 'UpperArm_R');
+  const hipL = findJoint('BR_HipL', 'mixamorigLeftUpLeg', 'Bip01_L_Thigh', 'LeftUpLeg', 'Thigh_L');
+  const hipR = findJoint('BR_HipR', 'mixamorigRightUpLeg', 'Bip01_R_Thigh', 'RightUpLeg', 'Thigh_R');
+
+  if (!hips || !torso || !head || !shoulderL || !shoulderR || !hipL || !hipR) {
+    return null;
+  }
+
+  const noop = new THREE.Group();
+  const neck = findJoint('BR_Neck', 'mixamorigNeck', 'Bip01_Neck', 'Neck') || noop;
+  const elbowL = findJoint('BR_ElbowL', 'mixamorigLeftForeArm', 'Bip01_L_Forearm', 'LeftForeArm', 'Forearm_L') || noop;
+  const elbowR = findJoint('BR_ElbowR', 'mixamorigRightForeArm', 'Bip01_R_Forearm', 'RightForeArm', 'Forearm_R') || noop;
+  const kneeL = findJoint('BR_KneeL', 'mixamorigLeftLeg', 'Bip01_L_Calf', 'LeftLeg', 'Shin_L') || noop;
+  const kneeR = findJoint('BR_KneeR', 'mixamorigRightLeg', 'Bip01_R_Calf', 'RightLeg', 'Shin_R') || noop;
+  const tailRoot = findJoint('BR_TailRoot', 'TailRoot', 'Tail');
+  const wingL = findJoint('BR_WingL', 'WingL');
+  const wingR = findJoint('BR_WingR', 'WingR');
+
+  return {
+    hips,
+    torso,
+    neck,
+    head,
+    shoulderL,
+    elbowL,
+    shoulderR,
+    elbowR,
+    hipL,
+    kneeL,
+    hipR,
+    kneeR,
+    tailRoot,
+    wingL,
+    wingR,
+    hipsBasePos: {
+      x: hips.position.x,
+      y: hips.position.y,
+      z: hips.position.z,
+    },
+  };
+}
+
 export function createFighterSlot3D(
   fighterId: string,
   isBeast: boolean,
@@ -1077,6 +1148,7 @@ export function createFighterSlot3D(
   const p = getFighterVisualProfile(cleanId) as VisualProfileShape;
   const form: ModelForm = isBeast ? 'beast' : 'human';
   const custom = getCustomModelEntry(cleanId, form);
+  const dccRoot = custom ? null : requestBuiltInDccModel(cleanId, form);
 
   const root = new THREE.Group();
   let visualGroup: THREE.Group;
@@ -1096,17 +1168,51 @@ export function createFighterSlot3D(
       const m = o as THREE.Mesh;
       if (m.isMesh && m.material) {
         const mats = Array.isArray(m.material) ? m.material : [m.material];
-        for (const mt of mats) {
-          if ((mt as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-            hitFlashMeshes.push(mt as THREE.MeshStandardMaterial);
+        const cloned = mats.map((mt) => {
+          const clonedMat = mt.clone();
+          if ((clonedMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            hitFlashMeshes.push(clonedMat as THREE.MeshStandardMaterial);
           }
-        }
+          return clonedMat;
+        });
+        m.material = Array.isArray(m.material) ? cloned : cloned[0];
       }
     });
     if (custom.parsed.animations.length > 0) {
       mixer = new THREE.AnimationMixer(visualGroup);
       mixer.clipAction(custom.parsed.animations[0]).play();
+    } else {
+      joints = extractRigJointsFromObject3D(visualGroup);
     }
+  } else if (dccRoot) {
+    const hScale = p.heightScale * (isBeast ? 1.09 : 1.0);
+    const mScale = p.muscleScale * (isBeast ? 1.14 : 1.0);
+    visualGroup = new THREE.Group();
+    visualGroup.scale.set(hScale * Math.sqrt(mScale), hScale, hScale * Math.sqrt(mScale));
+    visualGroup.add(dccRoot);
+    sourceVersion = `${cleanId}:${form}:${flatShading ? 'ps1' : 'hd'}:blender-glb`;
+
+    dccRoot.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.material) {
+        m.castShadow = true;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        const cloned = mats.map((mt) => {
+          const clonedMat = mt.clone();
+          if ((clonedMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+            const std = clonedMat as THREE.MeshStandardMaterial;
+            if (flatShading) {
+              std.flatShading = true;
+              std.needsUpdate = true;
+            }
+            hitFlashMeshes.push(std);
+          }
+          return clonedMat;
+        });
+        m.material = Array.isArray(m.material) ? cloned : cloned[0];
+      }
+    });
+    joints = extractRigJointsFromObject3D(dccRoot);
   } else {
     const built = buildProceduralFighterRig(cleanId, isBeast, flatShading);
     visualGroup = built.visualGroup;
@@ -1288,10 +1394,15 @@ export function poseFighterSlot3D(
     return;
   }
 
-  // Sculpted 18-joint Procedural Zoanthrope Kinematics
+  // Sculpted 15-joint Rigged Zoanthrope Kinematics (Blender GLB / Maya & 3dsMax FBX / Procedural)
   const j = slot.joints;
+  const bx = j.hipsBasePos?.x ?? 0;
+  const by = j.hipsBasePos?.y ?? 0.88;
+  const bz = j.hipsBasePos?.z ?? 0;
+  const yUnit = by > 0.01 ? by / 0.88 : 1;
+
   const resetJoints = () => {
-    j.hips.position.set(0, 0.88, 0);
+    j.hips.position.set(bx, by, bz);
     j.hips.rotation.set(0, targetFaceYaw, 0);
     j.torso.rotation.set(0, 0, 0);
     j.neck.rotation.set(0, 0, 0);
@@ -1316,13 +1427,13 @@ export function poseFighterSlot3D(
 
   if (f.state === 'idle') {
     const bob = Math.sin(timeSec * 4.5);
-    j.hips.position.y = 0.86 + bob * 0.03;
+    j.hips.position.y = (0.86 + bob * 0.03) * yUnit;
     j.torso.rotation.x = 0.14 + bob * 0.03;
     j.shoulderL.rotation.x = -0.85 + bob * 0.08;
     j.shoulderR.rotation.x = -1.05 - bob * 0.08;
   } else if (f.state === 'walk') {
     const cyc = Math.sin(t * 0.34);
-    j.hips.position.y = 0.84 + Math.abs(cyc) * 0.05;
+    j.hips.position.y = (0.84 + Math.abs(cyc) * 0.05) * yUnit;
     j.torso.rotation.x = 0.22;
     j.hipL.rotation.x = cyc * 0.58;
     j.hipR.rotation.x = -cyc * 0.58;
@@ -1331,21 +1442,21 @@ export function poseFighterSlot3D(
     j.shoulderL.rotation.x = -0.6 - cyc * 0.45;
     j.shoulderR.rotation.x = -0.6 + cyc * 0.45;
   } else if (f.state === 'crouch') {
-    j.hips.position.y = 0.56;
+    j.hips.position.y = 0.56 * yUnit;
     j.torso.rotation.x = 0.38;
     j.hipL.rotation.x = -1.05;
     j.kneeL.rotation.x = 1.65;
     j.hipR.rotation.x = -0.95;
     j.kneeR.rotation.x = 1.6;
   } else if (f.state === 'jump') {
-    j.hips.position.y = 0.94;
+    j.hips.position.y = 0.94 * yUnit;
     j.torso.rotation.x = 0.2;
     j.hipL.rotation.x = -0.95;
     j.kneeL.rotation.x = 1.4;
     j.hipR.rotation.x = -0.65;
     j.kneeR.rotation.x = 1.25;
   } else if (f.state === 'guard') {
-    j.hips.position.y = 0.82;
+    j.hips.position.y = 0.82 * yUnit;
     j.torso.rotation.x = -0.05;
     j.shoulderL.rotation.set(-1.35, 0.3, -0.35);
     j.elbowL.rotation.x = -1.55;
@@ -1357,13 +1468,13 @@ export function poseFighterSlot3D(
     j.shoulderL.rotation.z = 0.7;
     j.shoulderR.rotation.z = -0.7;
   } else if (f.state === 'knockdown') {
-    j.hips.position.y = 0.16;
+    j.hips.position.y = 0.16 * yUnit;
     j.hips.rotation.x = -Math.PI / 2;
     j.shoulderL.rotation.z = 0.8;
     j.shoulderR.rotation.z = -0.8;
   } else if (f.state === 'transform') {
     const burst = Math.min(1, t / 12);
-    j.hips.position.y = 0.92;
+    j.hips.position.y = 0.92 * yUnit;
     j.torso.rotation.x = -0.32 * burst;
     j.head.rotation.x = -0.4 * burst;
     j.shoulderL.rotation.set(0.3, 0, 1.1 * burst);
@@ -1396,7 +1507,7 @@ export function poseFighterSlot3D(
       j.hipL.rotation.set(-1.68, 0, 0.25);
       j.kneeL.rotation.x = 0.08;
     } else if (move === 'LOW_SWEEP') {
-      j.hips.position.y = 0.44;
+      j.hips.position.y = 0.44 * yUnit;
       j.hips.rotation.y = targetFaceYaw + dir * t * 0.35;
       j.hipR.rotation.set(-1.35, 0, -0.45);
       j.kneeR.rotation.x = 0.05;

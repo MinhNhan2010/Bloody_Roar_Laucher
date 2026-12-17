@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { parseDiscImage } from '../shared/discParserCore.js';
 
-const SUPPORTED_EXTS = new Set(['.bin', '.cue', '.iso', '.gcm', '.xiso', '.xbe']);
+const SUPPORTED_EXTS = new Set(['.bin', '.cue', '.iso', '.gcm', '.xiso', '.xbe', '.zip']);
 
 async function nodeSha1Hex(bytes) {
   return crypto.createHash('sha1').update(bytes).digest('hex');
@@ -80,8 +80,14 @@ export async function scanDiscDirectory(rootDir, maxDepth = 4) {
   return { directory: absDir, discs, errors };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const targetDir = process.argv[2] || './games';
-  const result = await scanDiscDirectory(targetDir);
-  console.log(JSON.stringify(result, null, 2));
+if (
+  process.argv[1] &&
+  path.basename(process.argv[1]).startsWith('discScanner') &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  (async () => {
+    const targetDir = process.argv[2] || './games';
+    const result = await scanDiscDirectory(targetDir);
+    console.log(JSON.stringify(result, null, 2));
+  })();
 }

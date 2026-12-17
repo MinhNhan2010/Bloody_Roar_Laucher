@@ -107,8 +107,41 @@ export const DesktopBridgeView: React.FC<DesktopBridgeViewProps> = ({
           <span className="tag mono">Node.js 22+ • Zero Deps</span>
         </div>
 
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            padding: '10px 12px',
+            marginBottom: 14,
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--accent-crimson)',
+            background: 'rgba(225, 29, 72, 0.1)',
+          }}
+        >
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>
+              Gói Portable All-in-One (.ZIP) — Khuyên Dùng
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              Gồm sẵn frontend, server đóng gói zero-npm-install, Play-BloodyRoar.bat (App Window) &amp; Installer BR2 v0.7.1.
+            </div>
+          </div>
+          <a
+            href="/api/portable/download"
+            download="BloodyRoar5in1-Portable-v1.0.0.zip"
+            className="btn btn-primary btn-sm"
+            style={{ textDecoration: 'none' }}
+          >
+            <Download size={13} />
+            Tải Portable (.ZIP)
+          </a>
+        </div>
+
         <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
-          Tải các tệp bên dưới vào cùng một thư mục trên Windows/Linux/macOS, chép đĩa game của bạn
+          Hoặc tải từng tệp lẻ bên dưới vào cùng một thư mục trên Windows/Linux/macOS, chép đĩa game của bạn
           vào thư mục con <span className="mono">games/</span> và chạy <span className="mono">Start-Windows.bat</span> hoặc{' '}
           <span className="mono">start-linux.sh</span>.
         </p>

@@ -9,6 +9,8 @@
     "build": "tsc && vite build",
     "start": "node server.js",
     "desktop": "node desktop/launcher.mjs",
+    "package:portable": "node scripts/package-portable.mjs",
+    "dcc:blender": "node scripts/export-fighter-profiles-json.mjs /tmp/br_fighter_profiles.json && blender --background --python scripts/blender_generate_characters.py -- /tmp/br_fighter_profiles.json public/models/dcc",
     "test": "node tests/verify.mjs"
   },
   "dependencies": {

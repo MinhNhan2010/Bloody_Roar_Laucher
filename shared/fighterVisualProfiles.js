@@ -1146,7 +1146,7 @@ export function inferFighterAndFormFromFilename(filename = '') {
       .split(/[/\\]/)
       .pop() || ''
   )
-    .replace(/\.(zip|glb|gltf|dae|obj)$/i, '')
+    .replace(/\.(zip|glb|gltf|dae|obj|fbx)$/i, '')
     .trim();
   const normalized = stem.replace(/[()\[\]_.-]+/g, ' ').replace(/\s+/g, ' ').toLowerCase();
 

@@ -46,7 +46,7 @@ if (-not $RepoRoot) {
   throw "Khong tim thay thu muc ma nguon sau khi giai nen."
 }
 
-foreach ($CodeDir in @("src", "shared", "desktop", "public", "tests")) {
+foreach ($CodeDir in @("src", "shared", "desktop", "scripts", "dcc-tools", "public", "tests")) {
   $SrcPath = Join-Path $RepoRoot.FullName $CodeDir
   $DstPath = Join-Path $InstallDir $CodeDir
   if (Test-Path $SrcPath) {
@@ -76,7 +76,7 @@ Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue
 Remove-Item -Path $ExtractDir -Recurse -Force -ErrorAction SilentlyContinue
 
 Set-Location $InstallDir
-Write-Host "[4/5] Dang kiem tra thu vien npm (three, fflate) va dong goi giao dien 3D moi..." -ForegroundColor Cyan
+Write-Host "[4/5] Dang kiem tra thu vien npm (three, fflate) va dong goi Launcher Portable..." -ForegroundColor Cyan
 if (
   -not (Test-Path (Join-Path $InstallDir "node_modules")) -or
   -not (Test-Path (Join-Path $InstallDir "node_modules\three")) -or
@@ -92,11 +92,14 @@ $DistDir = Join-Path $InstallDir "dist"
 if (Test-Path $DistDir) {
   Remove-Item -Path $DistDir -Recurse -Force
 }
-cmd /c "npm run build"
+cmd /c "npm run package:portable"
 if ($LASTEXITCODE -ne 0) {
-  throw "npm run build that bai."
+  cmd /c "npm run build"
+  if ($LASTEXITCODE -ne 0) {
+    throw "npm run build that bai."
+  }
 }
 
-Write-Host "[5/5] Khoi dong Bloody Roar 5-in-1 tai $InstallDir..." -ForegroundColor Green
+Write-Host "[5/5] Khoi dong Bloody Roar 5-in-1 (Che do App Window + Desktop Shortcut) tai $InstallDir..." -ForegroundColor Green
 $StartBat = Join-Path $InstallDir "Start-All-Windows.bat"
-Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$StartBat`"" -WorkingDirectory $InstallDir
+Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$StartBat`" --shortcut" -WorkingDirectory $InstallDir

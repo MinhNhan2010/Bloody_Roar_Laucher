@@ -137,6 +137,35 @@ function findXdvdfsFile(treeBytes, targetLowerName) {
 export async function parseDiscImage({ fileName, fileSize, readSlice, sha1Hex }) {
   const lowerName = fileName.toLowerCase();
 
+  // 0. Sony ZN-1 Arcade ROM ZIP (Bloody Roar 2 native-play / BloodyRoar2-gym)
+  if (lowerName.endsWith('.zip') && (lowerName.includes('bldyror2') || lowerName.includes('bloodyroar2') || lowerName.includes('zn1'))) {
+    const header = await readSlice(0, 4);
+    const isZipHeader =
+      header &&
+      header.length >= 4 &&
+      header[0] === 0x50 &&
+      header[1] === 0x4b &&
+      header[2] === 0x03 &&
+      header[3] === 0x04;
+    if (isZipHeader) {
+      return {
+        verified: true,
+        kind: 'zn1_arcade_zip',
+        fileName,
+        fileSize,
+        gameId: 'br2',
+        gameTitle: 'Bloody Roar II (Arcade / PS1)',
+        platform: 'Sony ZN-1 (PS1 Hardware)',
+        region: 'ARCADE',
+        serial: 'ZN1-BLDYROR2',
+        bootFile: fileName,
+        sha1: sha1Hex ? await sha1Hex(header) : null,
+        browserPlayable: true,
+        message: 'Đã nhận diện gói ROM Sony ZN-1 Arcade (bldyror2.zip) tương thích BloodyRoar2-gym.',
+      };
+    }
+  }
+
   // 1. CUE sheet
   if (lowerName.endsWith('.cue') && fileSize <= 128 * 1024) {
     const raw = await readSlice(0, fileSize);

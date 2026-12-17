@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FolderSearch,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -25,12 +26,14 @@ import {
   ModelForm,
   SketchfabImportError,
   ensureCustomModelsInitialized,
+  exportObjectToGlbArrayBuffer,
   getCustomModelEntry,
+  importBatchModelFiles,
   importFromSketchfabApi,
-  importModelFileForFighter,
   listCustomModelRecords,
   removeCustomModel,
   subscribeCustomModels,
+  syncModelsFromLocalDownloads,
   updateCustomModelCalibration,
 } from '../lib/customModelStore';
 import {
@@ -268,24 +271,83 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   const customRecordsCount = listCustomModelRecords().length;
   const wikiRef = getFighterWikiRef(cleanFighterId);
 
-  const handleFileUpload = async (file?: File | null) => {
-    if (!file) return;
+  const handleFileUpload = async (fileList?: FileList | null) => {
+    const files = fileList ? Array.from(fileList) : [];
+    if (files.length === 0) return;
     setBusyImport(true);
     setUploadStatus(null);
     try {
-      const res = await importModelFileForFighter(cleanFighterId, selectedForm, file);
-      const bothMsg =
-        res.importedForms.length > 1
-          ? `Tự động tách thành công CẢ Human + Beast Form từ ${file.name} (${res.detectedMeshName})!`
-          : `Đã nạp model 3D gốc (${res.detectedMeshName}) vào ${selectedForm === 'beast' ? 'Dạng Thú' : 'Dạng Người'}!`;
+      const res = await importBatchModelFiles(files, cleanFighterId, selectedForm);
       setPreviewTab('local');
-      setUploadStatus({ ok: true, msg: bothMsg });
+      setUploadStatus({
+        ok: true,
+        msg: `Đã nạp ${res.totalFiles} gói model (${res.importedSlots} slot Human/Beast) cho ${res.fightersUpdated.join(', ')} và lưu vào thư mục models\\!`,
+      });
     } catch (err) {
       setUploadStatus({
         ok: false,
         msg: err instanceof Error ? err.message : 'Không đọc được file model 3D.',
       });
     } finally {
+      setBusyImport(false);
+    }
+  };
+
+  const handleSyncDownloadsModels = async () => {
+    setBusyImport(true);
+    setUploadStatus(null);
+    try {
+      const res = await syncModelsFromLocalDownloads();
+      if (res.importedCount > 0) {
+        setPreviewTab('local');
+        setUploadStatus({
+          ok: true,
+          msg: `Đã đồng bộ ${res.importedCount} gói model Bloody Roar từ ${res.directory} (${res.imported.map((x) => `${x.fighterId}:${x.form}`).join(', ')})!`,
+        });
+      } else {
+        setUploadStatus({
+          ok: true,
+          msg: res.message || `Đã quét ${res.directory} nhưng chưa thấy file .zip model Bloody Roar nào mới.`,
+        });
+      }
+    } catch (err) {
+      setUploadStatus({
+        ok: false,
+        msg: err instanceof Error ? err.message : 'Lỗi đồng bộ thư mục Downloads.',
+      });
+    } finally {
+      setBusyImport(false);
+    }
+  };
+
+  const handleExportGlbForDcc = async () => {
+    setBusyImport(true);
+    setUploadStatus(null);
+    let slotToDispose: Fighter3DSlot | null = null;
+    try {
+      slotToDispose = createFighterSlot3D(cleanFighterId, selectedForm === 'beast', false);
+      const glbBuffer = await exportObjectToGlbArrayBuffer(slotToDispose.visualGroup);
+      const blob = new Blob([glbBuffer], { type: 'model/gltf-binary' });
+      const url = URL.createObjectURL(blob);
+      const dlName = `${cleanFighterId}_${selectedForm}_BR_Rig.glb`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = dlName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setUploadStatus({
+        ok: true,
+        msg: `Đã xuất ${dlName} (${(glbBuffer.byteLength / 1024).toFixed(1)} KB, đủ khớp BR_*) sẵn sàng mở trong Blender / Maya / 3ds Max!`,
+      });
+    } catch (err) {
+      setUploadStatus({
+        ok: false,
+        msg: err instanceof Error ? err.message : 'Không thể xuất file .GLB.',
+      });
+    } finally {
+      if (slotToDispose) disposeObject3D(slotToDispose.root);
       setBusyImport(false);
     }
   };
@@ -524,14 +586,15 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload size={14} />
-                {busyImport ? 'Đang giải nén & gắn texture...' : 'Nạp Model Gốc (.ZIP / .GLB / .DAE / .OBJ)'}
+                {busyImport ? 'Đang giải nén & gắn texture...' : 'Nạp 1 Hoặc Nhiều Gói (.ZIP / .GLB / .FBX / .DAE / .OBJ)'}
               </button>
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".zip,.glb,.gltf,.dae,.obj"
+                multiple
+                accept=".zip,.glb,.gltf,.fbx,.dae,.obj"
                 style={{ display: 'none' }}
-                onChange={(e) => handleFileUpload(e.target.files?.[0])}
+                onChange={(e) => handleFileUpload(e.target.files)}
               />
               {customEntry && (
                 <button
@@ -539,13 +602,110 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                   className="btn btn-sm"
                   onClick={async () => {
                     await removeCustomModel(cleanFighterId, selectedForm);
-                    setUploadStatus({ ok: true, msg: 'Đã khôi phục model 3D tích hợp mặc định.' });
+                    setUploadStatus({ ok: true, msg: 'Đã khôi phục model 3D Blender/tích hợp mặc định.' });
                   }}
                 >
                   <Trash2 size={13} />
                   Khôi Phục Mặc Định
                 </button>
               )}
+            </div>
+
+            <div className="panel" style={{ padding: 12, marginTop: 10 }}>
+              <div className="spec-label" style={{ marginBottom: 6 }}>
+                Vẽ &amp; Chỉnh Sửa Trong Blender / Autodesk Maya / 3ds Max (.GLB &amp; .FBX)
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                Cả 25 nhân vật (50 mẫu Human/Beast) đều dựng sẵn bằng Blender 4.0 theo khung xương chuẩn 15 khớp <code>BR_*</code>. Xuất <code>.GLB</code> để điêu khắc lại hoặc tải script rig cho phần mềm 3D của bạn:
+              </div>
+              <div className="btn-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <button
+                  type="button"
+                  id="btn-export-fighter-glb"
+                  className="btn btn-sm btn-amber"
+                  disabled={busyImport}
+                  onClick={() => void handleExportGlbForDcc()}
+                >
+                  <Download size={12} /> Xuất .GLB Sang Blender / Maya / 3ds Max
+                </button>
+                <a
+                  id="btn-dl-dcc-blender"
+                  href="/api/dcc/script/blender_zoanthrope_rig.py"
+                  download="blender_zoanthrope_rig.py"
+                  className="btn btn-sm"
+                >
+                  Blender (.py)
+                </a>
+                <a
+                  id="btn-dl-dcc-maya"
+                  href="/api/dcc/script/maya_zoanthrope_rig.py"
+                  download="maya_zoanthrope_rig.py"
+                  className="btn btn-sm"
+                >
+                  Maya (.py)
+                </a>
+                <a
+                  id="btn-dl-dcc-max"
+                  href="/api/dcc/script/3dsmax_zoanthrope_rig.ms"
+                  download="3dsmax_zoanthrope_rig.ms"
+                  className="btn btn-sm"
+                >
+                  3ds Max (.ms)
+                </a>
+                <a
+                  id="btn-dl-dcc-readme"
+                  href="/api/dcc/script/README-DCC-VI.md"
+                  download="README-DCC-VI.md"
+                  className="btn btn-sm"
+                >
+                  Hướng Dẫn Rig
+                </a>
+              </div>
+            </div>
+
+            <div className="panel" style={{ padding: 12, marginTop: 10 }}>
+              <div className="spec-label" style={{ marginBottom: 6 }}>
+                Đồng Bộ Nhanh The Models Resource (PS1 / Primal Fury / BR4)
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                Tải gói <code>.zip</code> bằng trình duyệt đã đăng nhập tài khoản của bạn, rồi bấm quét thư mục <code>Downloads</code> để tự động phân loại &amp; gắn vào game:
+              </div>
+              <div className="btn-row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                <a
+                  href="https://models.spriters-resource.com/playstation/bloodyroar/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm"
+                >
+                  <ExternalLink size={12} /> PS1 BR1
+                </a>
+                <a
+                  href="https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm"
+                >
+                  <ExternalLink size={12} /> GC Primal Fury (21 Packs)
+                </a>
+                <a
+                  href="https://models.spriters-resource.com/playstation_2/bloodyroar4/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm"
+                >
+                  <ExternalLink size={12} /> PS2 BR4
+                </a>
+              </div>
+              <button
+                type="button"
+                id="btn-sync-downloads-models"
+                className="btn btn-sm btn-primary"
+                disabled={busyImport}
+                onClick={() => void handleSyncDownloadsModels()}
+              >
+                <FolderSearch size={13} />
+                Quét Thư Mục Downloads → Nạp Tự Động Vào Game
+              </button>
             </div>
 
             <div className="panel" style={{ padding: 12, marginTop: 10 }}>
