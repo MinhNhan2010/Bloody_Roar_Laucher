@@ -12,12 +12,15 @@ import {
   getGameById,
   sanitizeNetplayMods,
 } from './shared/bloodyRoarCatalog.js';
+import { inferFighterAndFormFromFilename } from './shared/fighterVisualProfiles.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DIST_DIR = path.join(__dirname, 'dist');
 const DATA_DIR = process.env.BR_DATA_DIR ? path.resolve(process.env.BR_DATA_DIR) : path.join(__dirname, 'data');
+const MODELS_DIR = process.env.BR_MODELS_DIR ? path.resolve(process.env.BR_MODELS_DIR) : path.join(__dirname, 'models');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+fs.mkdirSync(MODELS_DIR, { recursive: true });
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '::';
@@ -453,6 +456,50 @@ app.get('/api/desktop/file/:name', (req, res) => {
   );
   res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
   res.send(content);
+});
+
+const SUPPORTED_MODEL_EXTS = new Set(['.zip', '.glb', '.gltf', '.dae', '.obj']);
+
+app.get('/api/models', (_req, res) => {
+  try {
+    const entries = fs.existsSync(MODELS_DIR)
+      ? fs.readdirSync(MODELS_DIR, { withFileTypes: true })
+      : [];
+    const files = entries
+      .filter((entry) => entry.isFile())
+      .filter((entry) => SUPPORTED_MODEL_EXTS.has(path.extname(entry.name).toLowerCase()))
+      .map((entry) => {
+        const fullPath = path.join(MODELS_DIR, entry.name);
+        const stat = fs.statSync(fullPath);
+        const inferred = inferFighterAndFormFromFilename(entry.name);
+        return {
+          name: entry.name,
+          sizeBytes: stat.size,
+          updatedAt: stat.mtimeMs,
+          fighterId: inferred.fighterId,
+          form: inferred.form,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    res.json({ modelsDir: MODELS_DIR, files });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'Failed to read models folder', files: [] });
+  }
+});
+
+app.get('/api/models/file/:name', (req, res) => {
+  const rawName = String(req.params.name || '');
+  const safeName = path.basename(rawName);
+  if (!safeName || safeName !== rawName || !SUPPORTED_MODEL_EXTS.has(path.extname(safeName).toLowerCase())) {
+    res.status(400).json({ error: 'Invalid model file name' });
+    return;
+  }
+  const target = path.join(MODELS_DIR, safeName);
+  if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+    res.status(404).json({ error: 'Model file not found' });
+    return;
+  }
+  res.sendFile(target);
 });
 
 if (fs.existsSync(DIST_DIR)) {

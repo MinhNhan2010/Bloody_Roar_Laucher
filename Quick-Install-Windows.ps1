@@ -27,7 +27,7 @@ Get-NetTCPConnection -LocalPort 8080,19970 -State Listen -ErrorAction SilentlyCo
   }
 
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
-foreach ($KeepDir in @("games", "runtimes", "data")) {
+foreach ($KeepDir in @("games", "runtimes", "data", "models")) {
   New-Item -ItemType Directory -Path (Join-Path $InstallDir $KeepDir) -Force | Out-Null
 }
 
@@ -38,7 +38,7 @@ Invoke-WebRequest `
   -UseBasicParsing `
   -Headers @{ "Cache-Control" = "no-cache"; "Pragma" = "no-cache" }
 
-Write-Host "[3/5] Dang cap nhat ma nguon (Giu nguyen games, runtimes, data)..." -ForegroundColor Cyan
+Write-Host "[3/5] Dang cap nhat ma nguon (Giu nguyen games, runtimes, data, models)..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Path $ExtractDir -Force | Out-Null
 Expand-Archive -Path $ZipPath -DestinationPath $ExtractDir -Force
 $RepoRoot = Get-ChildItem -Directory -Path $ExtractDir | Select-Object -First 1
@@ -76,8 +76,12 @@ Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue
 Remove-Item -Path $ExtractDir -Recurse -Force -ErrorAction SilentlyContinue
 
 Set-Location $InstallDir
-Write-Host "[4/5] Dang kiem tra thu vien npm va dong goi giao dien moi..." -ForegroundColor Cyan
-if (-not (Test-Path (Join-Path $InstallDir "node_modules"))) {
+Write-Host "[4/5] Dang kiem tra thu vien npm (three, fflate) va dong goi giao dien 3D moi..." -ForegroundColor Cyan
+if (
+  -not (Test-Path (Join-Path $InstallDir "node_modules")) -or
+  -not (Test-Path (Join-Path $InstallDir "node_modules\three")) -or
+  -not (Test-Path (Join-Path $InstallDir "node_modules\fflate"))
+) {
   cmd /c "npm install --no-audit --no-fund"
   if ($LASTEXITCODE -ne 0) {
     throw "npm install that bai."

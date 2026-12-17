@@ -14,8 +14,12 @@ if %errorlevel% neq 0 (
 )
 echo [0/3] Dang don dep cong cu 8080 va 19970 (neu dang chay ban cu)...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-NetTCPConnection -LocalPort 8080,19970 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -gt 4 } | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }" >nul 2>nul
-if not exist node_modules (
-  echo [1/3] Dang cai dat thu vien npm...
+set NEED_NPM=0
+if not exist node_modules set NEED_NPM=1
+if not exist node_modules\three set NEED_NPM=1
+if not exist node_modules\fflate set NEED_NPM=1
+if "%NEED_NPM%"=="1" (
+  echo [1/3] Dang cai dat thu vien npm ^(three, fflate^)...
   call npm install --no-audit --no-fund
   if %errorlevel% neq 0 (
     echo [LOI] Cai dat npm that bai. Vui long kiem tra mang va thu lai.
@@ -35,6 +39,7 @@ if not exist dist\index.html (
 if not exist games mkdir games
 if not exist runtimes mkdir runtimes
 if not exist data mkdir data
+if not exist models mkdir models
 echo.
 echo [Mang LAN / Radmin VPN] Dia chi IPv4 cua may ban (cho ban be cung mang truy cap):
 ipconfig | findstr /i "IPv4"

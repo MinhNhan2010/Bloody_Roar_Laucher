@@ -216,14 +216,110 @@ export const KUMITE_FIGHTERS = [
     power: 1.04,
     driveName: 'Spurious Blade',
   },
+  {
+    id: 'jenny',
+    name: 'Jenny Burtory',
+    beast: 'Bat',
+    era: 'BR2',
+    color: '#9f1239',
+    beastColor: '#f43f5e',
+    speed: 5.4,
+    reach: 72,
+    power: 0.98,
+    driveName: 'Crimson Temptation',
+  },
+  {
+    id: 'kohryu',
+    name: 'Kohryu',
+    beast: 'Iron Mole',
+    era: 'BR3',
+    color: '#475569',
+    beastColor: '#ef4444',
+    speed: 5.3,
+    reach: 68,
+    power: 1.06,
+    driveName: 'Iron Drill Barrage',
+  },
+  {
+    id: 'bakuryu1',
+    name: 'Bakuryu (Ryuzo Kato)',
+    beast: 'Mole',
+    era: 'BR1',
+    color: '#312e81',
+    beastColor: '#f59e0b',
+    speed: 5.4,
+    reach: 66,
+    power: 1.02,
+    driveName: 'Kato Mirage Drop',
+  },
+  {
+    id: 'fox',
+    name: 'Hans "Fox" Taubemann',
+    beast: 'Fox',
+    era: 'BR1',
+    color: '#a21caf',
+    beastColor: '#fb923c',
+    speed: 5.5,
+    reach: 68,
+    power: 0.96,
+    driveName: 'Crimson Fox Edge',
+  },
+  {
+    id: 'mitsuko',
+    name: 'Mitsuko Nonomura',
+    beast: 'Boar',
+    era: 'BR1',
+    color: '#1e40af',
+    beastColor: '#f97316',
+    speed: 4.1,
+    reach: 78,
+    power: 1.22,
+    driveName: 'Mother Boar Rush',
+  },
+  {
+    id: 'greg',
+    name: 'Gregory Jones',
+    beast: 'Gorilla',
+    era: 'BR1',
+    color: '#991b1b',
+    beastColor: '#eab308',
+    speed: 4.2,
+    reach: 82,
+    power: 1.2,
+    driveName: 'Big Circus Lariat',
+  },
+  {
+    id: 'mana',
+    name: 'Mana',
+    beast: 'Nine-Tailed Fox',
+    era: 'BR4',
+    color: '#be123c',
+    beastColor: '#fb7185',
+    speed: 5.4,
+    reach: 70,
+    power: 1.0,
+    driveName: 'Fox Spirit Seal',
+  },
+  {
+    id: 'ryoho',
+    name: 'Ryoho',
+    beast: 'Dragon',
+    era: 'BR4',
+    color: '#312e81',
+    beastColor: '#fbbf24',
+    speed: 4.6,
+    reach: 84,
+    power: 1.22,
+    driveName: 'Dragon Flame Breath',
+  },
 ];
 
 const GAME_FIGHTER_IDS = {
-  br1: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko'],
-  br2: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'busuzima', 'shenlong'],
-  br3: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'busuzima', 'shenlong', 'xion', 'uranus'],
-  brextreme: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'busuzima', 'shenlong', 'xion', 'uranus', 'cronos', 'ganesha', 'fang'],
-  br4: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'busuzima', 'shenlong', 'xion', 'uranus', 'nagi', 'reiji'],
+  br1: ['yugo', 'alice', 'long', 'gado', 'bakuryu1', 'fox', 'mitsuko', 'greg', 'uriko'],
+  br2: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'jenny', 'busuzima', 'shenlong'],
+  br3: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'jenny', 'busuzima', 'shenlong', 'kohryu', 'xion', 'uranus'],
+  brextreme: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'jenny', 'busuzima', 'shenlong', 'kohryu', 'xion', 'uranus', 'cronos', 'ganesha', 'fang'],
+  br4: ['yugo', 'alice', 'long', 'gado', 'bakuryu', 'uriko', 'stun', 'shina', 'jenny', 'busuzima', 'shenlong', 'kohryu', 'xion', 'uranus', 'nagi', 'reiji', 'mana', 'ryoho'],
 };
 
 export const ARCADE_LADDER_STAGES = [
@@ -235,7 +331,8 @@ export const ARCADE_LADDER_STAGES = [
 ];
 
 export function getKumiteFighter(id) {
-  return KUMITE_FIGHTERS.find((f) => f.id === id) || KUMITE_FIGHTERS[0];
+  const normalizedId = id === 'bakuryu2' ? 'bakuryu' : id;
+  return KUMITE_FIGHTERS.find((f) => f.id === normalizedId) || KUMITE_FIGHTERS[0];
 }
 
 export function getFightersForGame(gameId) {
@@ -1118,27 +1215,46 @@ export function renderMatchCanvas(ctx, match, palette = {}) {
     ctx.fillRect(s.x - 2, s.y - 2, 5, 5);
   }
 
+  renderMatchHud(ctx, match, colors);
+  ctx.restore();
+}
+
+export function renderMatchHud(ctx, match, palette = {}) {
+  const colors = {
+    bg: palette.bg || '#141110',
+    fg: palette.fg || '#f2eee9',
+    muted: palette.muted || '#9c948c',
+    primary: palette.primary || '#d9261c',
+    warn: palette.warn || '#f59e0b',
+    ok: palette.ok || '#22c55e',
+  };
+
   // Top Arcade HUD (Health + Blue Recoverable HP + Beast Gauge + Timer)
   const barW = 310;
   // P1 Bar (right-aligned toward center)
-  ctx.fillStyle = '#00000055';
+  ctx.fillStyle = '#00000066';
   ctx.fillRect(36, 18, barW, 16);
-  ctx.fillStyle = '#38bdf877'; // Recoverable blue health
-  ctx.fillRect(36 + barW * (1 - match.p1.recoverableHp / MAX_HP), 18, barW * (match.p1.recoverableHp / MAX_HP), 16);
+  ctx.fillStyle = '#38bdf888'; // Recoverable blue health
+  ctx.fillRect(
+    36 + barW * (1 - match.p1.recoverableHp / MAX_HP),
+    18,
+    barW * (match.p1.recoverableHp / MAX_HP),
+    16
+  );
   ctx.fillStyle = colors.primary;
   ctx.fillRect(36 + barW * (1 - match.p1.hp / MAX_HP), 18, barW * (match.p1.hp / MAX_HP), 16);
 
   // P2 Bar (left-aligned from center)
   const p2BarX = ARENA_WIDTH - 36 - barW;
-  ctx.fillStyle = '#00000055';
+  ctx.fillStyle = '#00000066';
   ctx.fillRect(p2BarX, 18, barW, 16);
-  ctx.fillStyle = '#38bdf877';
+  ctx.fillStyle = '#38bdf888';
   ctx.fillRect(p2BarX, 18, barW * (match.p2.recoverableHp / MAX_HP), 16);
   ctx.fillStyle = colors.ok;
   ctx.fillRect(p2BarX, 18, barW * (match.p2.hp / MAX_HP), 16);
 
   // Beast Gauges
-  ctx.fillStyle = '#00000055';
+  ctx.fillStyle = '#00000066';
   ctx.fillRect(36, 38, 200, 7);
   ctx.fillRect(ARENA_WIDTH - 236, 38, 200, 7);
   ctx.fillStyle = match.p1.isBeast || match.p1.beastGauge >= 50 ? colors.warn : colors.muted;
@@ -1187,7 +1303,7 @@ export function renderMatchCanvas(ctx, match, palette = {}) {
   // Center Announcer Callout
   if (match.callout && match.calloutTimer > 0) {
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillStyle = 'rgba(0,0,0,0.62)';
     ctx.fillRect(ARENA_WIDTH / 2 - 190, ARENA_HEIGHT / 2 - 34, 380, 52);
     ctx.strokeStyle = colors.warn;
     ctx.lineWidth = 2;
@@ -1196,7 +1312,6 @@ export function renderMatchCanvas(ctx, match, palette = {}) {
     ctx.font = 'bold 24px sans-serif';
     ctx.fillText(match.callout, ARENA_WIDTH / 2, ARENA_HEIGHT / 2);
   }
-  ctx.restore();
 }
 
 export function createKumiteAudio() {

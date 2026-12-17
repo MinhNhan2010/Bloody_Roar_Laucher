@@ -13,17 +13,16 @@ import {
 } from 'lucide-react';
 import {
   ARCADE_LADDER_STAGES,
-  ARENA_HEIGHT,
-  ARENA_WIDTH,
   KUMITE_FIGHTERS,
   computeCpuInput,
   createKumiteAudio,
   createMatchState,
   getKumiteFighter,
-  renderMatchCanvas,
   stepMatch,
 } from '../../shared/kumiteEngine.js';
 import { OnlinePlayer, PlayerProfile, RoomState } from '../types';
+import { Kumite3DArenaCanvas, Kumite3DArenaHandle } from './Kumite3DArenaCanvas';
+import { Model3DManagerModal } from './Model3DManagerModal';
 
 type KumiteMode = 'cpu' | 'arcade' | 'local2p' | 'online';
 type Difficulty = 'easy' | 'normal' | 'hard';
@@ -121,6 +120,7 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
   const [acceptingChallenges, setAcceptingChallenges] = useState<boolean>(true);
   const [muted, setMuted] = useState<boolean>(false);
   const [fpsDisplay, setFpsDisplay] = useState<number>(60);
+  const [showModelModal, setShowModelModal] = useState<boolean>(false);
   const [matchResultBanner, setMatchResultBanner] = useState<{
     winnerSlot: number;
     p1Name: string;
@@ -129,7 +129,7 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
     p2Wins: number;
   } | null>(null);
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const arena3dRef = useRef<Kumite3DArenaHandle | null>(null);
   const audioRef = useRef<ReturnType<typeof createKumiteAudio> | null>(null);
   const p1InputRef = useRef<ButtonMap>({});
   const p2InputRef = useRef<ButtonMap>({});
@@ -421,18 +421,7 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
         }
       }
 
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
-      if (ctx) {
-        renderMatchCanvas(ctx, matchRef.current, {
-          bg: '#110e0d',
-          fg: '#f3efe9',
-          muted: '#8d8278',
-          primary: '#da221b',
-          warn: '#f4a520',
-          ok: '#2bb673',
-        });
-      }
+      arena3dRef.current?.render(matchRef.current);
 
       fpsFrames += 1;
       if (now - fpsTick >= 1000) {
@@ -673,12 +662,10 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
           </div>
 
           <div style={{ position: 'relative' }}>
-            <canvas
-              ref={canvasRef}
-              id="kumite-arena-canvas"
-              width={ARENA_WIDTH}
-              height={ARENA_HEIGHT}
-              style={{ width: '100%', height: 'auto', display: 'block', background: '#110e0d' }}
+            <Kumite3DArenaCanvas
+              ref={arena3dRef}
+              canvasId="kumite-arena-canvas"
+              onOpenModelManager={() => setShowModelModal(true)}
             />
 
             {matchResultBanner && (
@@ -854,6 +841,12 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
           </div>
         </div>
       </div>
+
+      <Model3DManagerModal
+        isOpen={showModelModal}
+        initialFighterId={p1FighterId}
+        onClose={() => setShowModelModal(false)}
+      />
     </div>
   );
 };

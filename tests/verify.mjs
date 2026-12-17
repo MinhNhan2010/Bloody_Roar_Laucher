@@ -5,8 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
+import { zipSync, strToU8 } from 'fflate';
 import { parseDiscImage } from '../shared/discParserCore.js';
 import { resolveRuntimePlan } from '../desktop/runtimes.mjs';
+import {
+  FIGHTER_VISUAL_PROFILES,
+  inferFighterAndFormFromFilename,
+} from '../shared/fighterVisualProfiles.js';
 import {
   createMatchState,
   stepMatch,
@@ -231,9 +236,16 @@ console.log('✓ Dual Runtime Resolver passed.');
 
 console.log('3. Testing Real-Time WebSocket Lobby, Netplay Gate, Input Relay & Elo...');
 const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-test-'));
+const tmpModelsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-models-'));
+const syntheticZipBytes = zipSync({
+  'Uriko.dae': strToU8('<COLLADA version="1.4.1"><asset><up_axis>Y_UP</up_axis></asset></COLLADA>'),
+  'Texture_0_CMP.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+});
+fs.writeFileSync(path.join(tmpModelsDir, 'Uriko (Beast Form).zip'), syntheticZipBytes);
+
 const testPort = 18080;
 const serverProc = spawn(process.execPath, ['server.js'], {
-  env: { ...process.env, PORT: String(testPort), BR_DATA_DIR: tmpDataDir },
+  env: { ...process.env, PORT: String(testPort), BR_DATA_DIR: tmpDataDir, BR_MODELS_DIR: tmpModelsDir },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 
@@ -474,19 +486,51 @@ try {
   assert.equal(humanReplaced.room.guestId, 'guest-test-002');
   assert.equal(humanReplaced.room.botType, null);
 
+  // Verify GET /api/models and /api/models/file/:name endpoints
+  const modelsResp = await fetch(`http://127.0.0.1:${testPort}/api/models`);
+  assert.equal(modelsResp.status, 200);
+  const modelsJson = await modelsResp.json();
+  assert.ok(Array.isArray(modelsJson.files));
+  const urikoPack = modelsJson.files.find((f) => f.name === 'Uriko (Beast Form).zip');
+  assert.ok(urikoPack, 'Expected synthetic Uriko (Beast Form).zip in /api/models');
+  assert.equal(urikoPack.fighterId, 'uriko');
+  assert.equal(urikoPack.form, 'beast');
+
+  const dlResp = await fetch(
+    `http://127.0.0.1:${testPort}/api/models/file/${encodeURIComponent('Uriko (Beast Form).zip')}`
+  );
+  assert.equal(dlResp.status, 200);
+  const dlBuf = await dlResp.arrayBuffer();
+  assert.equal(dlBuf.byteLength, syntheticZipBytes.byteLength);
+
   host.ws.close();
   guest.ws.close();
-  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace & Elo passed.');
+  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace, /api/models & Elo passed.');
 } finally {
   serverProc.kill('SIGTERM');
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
+  fs.rmSync(tmpModelsDir, { recursive: true, force: true });
 }
 
-console.log('4. Testing 60Hz Kumite Engine (17 Fighters, CPU AI, Beastorize, Wall Break & K.O.)...');
+console.log('4. Testing 3D Profiles, 25 Fighters Roster, Filename Inference & 60Hz Kumite Engine...');
 {
-  assert.ok(KUMITE_FIGHTERS.length >= 17, `Expected >= 17 fighters, got ${KUMITE_FIGHTERS.length}`);
+  assert.equal(KUMITE_FIGHTERS.length, 25, `Expected 25 mainline fighters, got ${KUMITE_FIGHTERS.length}`);
+  for (const f of KUMITE_FIGHTERS) {
+    assert.ok(FIGHTER_VISUAL_PROFILES[f.id], `Missing visual profile for ${f.id}`);
+  }
+  assert.equal(getFightersForGame('br1').length, 9);
+  assert.equal(getFightersForGame('br2').length, 11);
+  assert.equal(getFightersForGame('br3').length, 14);
+  assert.equal(getFightersForGame('brextreme').length, 17);
+  assert.equal(getFightersForGame('br4').length, 18);
   assert.ok(getFightersForGame('brextreme').some((f) => f.id === 'cronos'));
-  assert.ok(getFightersForGame('br4').some((f) => f.id === 'nagi'));
+  assert.ok(getFightersForGame('br4').some((f) => f.id === 'mana'));
+  assert.ok(getFightersForGame('br4').some((f) => f.id === 'ryoho'));
+
+  assert.deepEqual(inferFighterAndFormFromFilename('Uriko (Beast Form).zip'), { fighterId: 'uriko', form: 'beast' });
+  assert.deepEqual(inferFighterAndFormFromFilename('Alice.zip'), { fighterId: 'alice', form: 'human' });
+  assert.deepEqual(inferFighterAndFormFromFilename('Bakuryu the Mole (1P).zip'), { fighterId: 'bakuryu', form: 'both' });
+  assert.deepEqual(inferFighterAndFormFromFilename('Long (Human).zip'), { fighterId: 'long', form: 'human' });
 
   const m = createMatchState({ mode: 'cpu', p1FighterId: 'yugo', p2FighterId: 'shenlong', difficulty: 'hard' });
   // Advance past 55-frame intro
@@ -521,4 +565,4 @@ console.log('4. Testing 60Hz Kumite Engine (17 Fighters, CPU AI, Beastorize, Wal
   assert.equal(m.endReason, 'RING OUT!');
   assert.equal(m.p1Wins, 1);
 }
-console.log('✓ 60Hz Kumite Engine passed.');
+console.log('✓ 3D Profiles, 25 Fighters Roster & 60Hz Kumite Engine passed.');

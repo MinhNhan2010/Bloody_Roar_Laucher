@@ -21,19 +21,18 @@ import {
 } from 'lucide-react';
 import { BLOODY_ROAR_GAMES, ZOANTHROPE_FIGHTERS } from '../../shared/bloodyRoarCatalog.js';
 import {
-  ARENA_HEIGHT,
-  ARENA_WIDTH,
   computeCpuInput,
   createKumiteAudio,
   createMatchState,
   getFightersForGame,
   getKumiteFighter,
-  renderMatchCanvas,
   stepMatch,
 } from '../../shared/kumiteEngine.js';
 import { DesktopHealth, GameCatalogEntry, RoomState } from '../types';
 import { scanBrowserDiscFile, VerifiedDiscInfo } from '../lib/discScanner';
 import { BrowserPs1Arena } from './BrowserPs1Arena';
+import { Kumite3DArenaCanvas, Kumite3DArenaHandle } from './Kumite3DArenaCanvas';
+import { Model3DManagerModal } from './Model3DManagerModal';
 
 type BotDifficulty = 'easy' | 'normal' | 'hard';
 
@@ -181,6 +180,7 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
   const [local2pMode, setLocal2pMode] = useState(false);
   const [kumiteMuted, setKumiteMuted] = useState(false);
   const [kumiteFps, setKumiteFps] = useState(60);
+  const [showModelModal, setShowModelModal] = useState(false);
   const [matchEpoch, setMatchEpoch] = useState(0);
   const [matchResultBanner, setMatchResultBanner] = useState<{
     winnerSlot: number;
@@ -195,7 +195,7 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
 
-  const kumiteCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const arena3dRef = useRef<Kumite3DArenaHandle | null>(null);
   const audioRef = useRef<ReturnType<typeof createKumiteAudio> | null>(null);
   const kumiteMatchRef = useRef<any>(null);
   const p1InputRef = useRef<ButtonMap>({});
@@ -481,17 +481,8 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
         }
       }
 
-      const canvas = kumiteCanvasRef.current;
-      const ctx = canvas?.getContext('2d');
-      if (ctx && m) {
-        renderMatchCanvas(ctx, m, {
-          bg: '#110e0d',
-          fg: '#f3efe9',
-          muted: '#8d8278',
-          primary: '#da221b',
-          warn: '#f4a520',
-          ok: '#2bb673',
-        });
+      if (m) {
+        arena3dRef.current?.render(m);
       }
 
       fpsFrames += 1;
@@ -1182,12 +1173,10 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
             </div>
 
             <div style={{ position: 'relative' }}>
-              <canvas
-                ref={kumiteCanvasRef}
-                id="room-kumite-canvas"
-                width={ARENA_WIDTH}
-                height={ARENA_HEIGHT}
-                style={{ width: '100%', height: 'auto', display: 'block', background: '#110e0d' }}
+              <Kumite3DArenaCanvas
+                ref={arena3dRef}
+                canvasId="room-kumite-canvas"
+                onOpenModelManager={() => setShowModelModal(true)}
               />
 
               {matchResultBanner && (
@@ -1394,6 +1383,12 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
           </div>
         </div>
       )}
+
+      <Model3DManagerModal
+        isOpen={showModelModal}
+        initialFighterId={p1FighterId}
+        onClose={() => setShowModelModal(false)}
+      />
     </div>
   );
 };
