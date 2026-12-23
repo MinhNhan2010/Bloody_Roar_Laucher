@@ -132,12 +132,21 @@ export const ScultaStudioPanel: React.FC<{ onStatusMessage?: (msg: string) => vo
     });
     try {
       const resp = await fetch('/api/sculta/install', { method: 'POST' });
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) {
-        setBanner({ kind: 'error', text: data.error || 'Cài đặt Sculta thất bại.' });
+      const raw = await resp.text();
+      let data: { ok?: boolean; error?: string; file?: string; status?: ScultaStatus } | null = null;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = null;
+      }
+      if (!resp.ok || !data?.ok) {
+        setBanner({
+          kind: 'error',
+          text: data?.error || `Không kết nối được API cài Sculta cục bộ (HTTP ${resp.status}).`,
+        });
         return;
       }
-      if (data.status) setScultaStatus(data.status as ScultaStatus);
+      if (data.status) setScultaStatus(data.status);
       else await fetchScultaStatus();
       const msg = `Đã cài Sculta v0.4.7 (${data.file}, SHA-256 khớp) vào runtimes/sculta/.`;
       setBanner({ kind: 'ok', text: msg });
@@ -161,12 +170,20 @@ export const ScultaStudioPanel: React.FC<{ onStatusMessage?: (msg: string) => vo
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source, view, size: 560 }),
       });
-      const data = (await resp.json()) as ScultaEvalResponse;
-      setEvalRes(data);
-      if (!resp.ok || !data.ok) {
+      const raw = await resp.text();
+      let data: ScultaEvalResponse | null = null;
+      try {
+        data = JSON.parse(raw) as ScultaEvalResponse;
+      } catch {
+        data = null;
+      }
+      if (data) setEvalRes(data);
+      if (!resp.ok || !data?.ok) {
         setBanner({
           kind: resp.status === 412 ? 'warn' : 'error',
-          text: data.error || 'Sculta báo lỗi cú pháp / bất biến manifold.',
+          text:
+            data?.error ||
+            `Không gọi được API biên dịch Sculta cục bộ (HTTP ${resp.status}). Hãy chạy Launcher trên máy cá nhân của bạn.`,
         });
         return;
       }

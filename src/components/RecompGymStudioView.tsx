@@ -198,9 +198,28 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ target }),
       });
-      const data = await resp.json();
-      if (!resp.ok || !data.ok) {
-        setBanner({ kind: 'error', text: data.error || 'Cài đặt runtime thất bại.' });
+      const raw = await resp.text();
+      let data: {
+        ok?: boolean;
+        error?: string;
+        fileName?: string;
+        extractedFiles?: number;
+        installDir?: string;
+        archiveSavedOnly?: boolean;
+        status?: LauncherStatusResponse;
+      } | null = null;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        data = null;
+      }
+      if (!resp.ok || !data?.ok) {
+        setBanner({
+          kind: 'error',
+          text:
+            data?.error ||
+            `Không gọi được API cài runtime cục bộ (HTTP ${resp.status}). Hãy chạy Launcher trên máy của bạn.`,
+        });
         return;
       }
       if (data.status) setStatus(data.status);
