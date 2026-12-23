@@ -540,7 +540,7 @@ export async function syncServerModelsFolder(force = false): Promise<void> {
   if ((!force && serverSynced) || typeof fetch === 'undefined') return;
   serverSynced = true;
   try {
-    const resp = await fetch('/api/models');
+    const resp = await fetch('/api/fighter-vault');
     if (!resp.ok) return;
     const data = (await resp.json()) as {
       files?: Array<{ name: string; fighterId: string | null; form: 'human' | 'beast' | 'both' }>;
@@ -561,7 +561,7 @@ export async function syncServerModelsFolder(force = false): Promise<void> {
       });
       if (!needsLoad) continue;
 
-      const fileResp = await fetch(`/api/models/file/${encodeURIComponent(f.name)}`);
+      const fileResp = await fetch(`/api/fighter-vault/file/${encodeURIComponent(f.name)}`);
       if (!fileResp.ok) continue;
       const buf = await fileResp.arrayBuffer();
       for (const fm of forms) {
@@ -695,7 +695,7 @@ export async function importBatchModelFiles(
           fighterId: targetFighterId,
           form: inferred.form || targetForm,
         });
-        await fetch(`/api/models/batch-upload?${qs.toString()}`, {
+        await fetch(`/api/fighter-vault/batch-upload?${qs.toString()}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/octet-stream' },
           body: buffer,
@@ -734,7 +734,7 @@ export async function syncModelsFromLocalDownloads(directory?: string): Promise<
   imported: Array<{ fileName: string; fighterId: string; form: string }>;
   message?: string;
 }> {
-  const resp = await fetch('/api/models/sync-downloads', {
+  const resp = await fetch('/api/fighter-vault/sync-downloads', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(directory ? { directory } : {}),
@@ -766,7 +766,7 @@ export async function importOriginalModelFolder(directory: string): Promise<{
   imported: Array<{ fileName: string; fighterId: string; form: string }>;
   skipped: Array<{ file: string; reason: string }>;
 }> {
-  const resp = await fetch('/api/models/import-folder', {
+  const resp = await fetch('/api/fighter-vault/import-folder', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ directory }),
@@ -806,7 +806,7 @@ export async function importFromSketchfabApi(params: {
   author: string;
 }> {
   const cleanId = params.fighterId === 'bakuryu2' ? 'bakuryu' : params.fighterId;
-  const resp = await fetch('/api/models/sketchfab-import', {
+  const resp = await fetch('/api/fighter-vault/sketchfab-import', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -838,7 +838,7 @@ export async function importFromSketchfabApi(params: {
     );
   }
 
-  const dlResp = await fetch(`/api/models/file/${encodeURIComponent(payload.fileName)}`);
+  const dlResp = await fetch(`/api/fighter-vault/file/${encodeURIComponent(payload.fileName)}`);
   if (!dlResp.ok) {
     throw new Error('Đã tải từ Sketchfab nhưng không đọc được file trong thư mục models.');
   }
@@ -1047,12 +1047,15 @@ export function requestBuiltInDccModel(fighterId: string, form: ModelForm): THRE
     builtInDccPending.add(key);
     const loader = new GLTFLoader();
     const file = `${encodeURIComponent(cleanId)}_${form}.glb`;
+    const loadWithFallback = (subDir: string) =>
+      loader
+        .loadAsync(`/br-assets/${subDir}/${file}`)
+        .catch(() => loader.loadAsync(`/models/${subDir}/${file}`));
     const loadStylized = () =>
-      loader.loadAsync(`/models/dcc/${file}`).then((gltf) => ({ gltf, realistic: false }));
+      loadWithFallback('dcc').then((gltf) => ({ gltf, realistic: false }));
     const attempt =
       style === 'realistic'
-        ? loader
-            .loadAsync(`/models/realistic/${file}`)
+        ? loadWithFallback('realistic')
             .then((gltf) => ({ gltf, realistic: true }))
             .catch(loadStylized)
         : loadStylized();
@@ -1062,7 +1065,7 @@ export function requestBuiltInDccModel(fighterId: string, form: ModelForm): THRE
           const scene = prepareBuiltInScene(gltf.scene, realistic);
           if (realistic && withAcc) {
             try {
-              const acc = await loader.loadAsync(`/models/accessories/${file}`);
+              const acc = await loadWithFallback('accessories');
               scene.userData.accessories = attachAccessoriesToRig(scene, acc.scene);
             } catch {
               // accessories are optional – keep the bare model

@@ -68,7 +68,7 @@ interface Model3DManagerModalProps {
   onClose: () => void;
 }
 
-type PreviewPose = 'idle' | 'punch' | 'kick' | 'beastorize' | 'drive';
+type PreviewPose = 'idle' | 'punch' | 'kick' | 'roar' | 'beastorize' | 'drive';
 
 interface ExternalCatalogItem {
   fighterId: string;
@@ -125,6 +125,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   } | null>(null);
 
   const [previewTab, setPreviewTab] = useState<'local' | 'sketchfab'>('local');
+  const [closeUpHead, setCloseUpHead] = useState<boolean>(false);
   const [vaultTab, setVaultTab] = useState<'import' | 'calibrate' | 'dcc'>('import');
   const [activeEmbedUrl, setActiveEmbedUrl] = useState<string>('');
   const [sketchfabUrlInput, setSketchfabUrlInput] = useState<string>('');
@@ -140,16 +141,25 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const dragStateRef = useRef<{ active: boolean; lastX: number; yaw: number; pitch: number }>({
+  const dragStateRef = useRef<{
+    active: boolean;
+    lastX: number;
+    lastY: number;
+    yaw: number;
+    pitch: number;
+    zoom: number;
+  }>({
     active: false,
     lastX: 0,
-    yaw: 0.45,
-    pitch: 0.25,
+    lastY: 0,
+    yaw: 0.42,
+    pitch: 0.14,
+    zoom: 1.0,
   });
 
   const refreshServerModelsList = async () => {
     try {
-      const resp = await fetch('/api/models');
+      const resp = await fetch('/api/fighter-vault');
       if (resp.ok) {
         const data = await resp.json();
         setServerModelFiles(Array.isArray(data?.files) ? data.files : []);
@@ -223,7 +233,9 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     updateSize();
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 16 / 10, 0.1, 40);
+    const initRect = box.getBoundingClientRect();
+    const initAspect = Math.max(0.5, initRect.width / Math.max(1, initRect.height));
+    const camera = new THREE.PerspectiveCamera(36, initAspect, 0.1, 40);
 
     let pmremGen: THREE.PMREMGenerator | null = null;
     let envTarget: THREE.WebGLRenderTarget | null = null;
@@ -245,6 +257,12 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     rim.position.set(-3, 3, -3);
     scene.add(hemi, key, rim);
 
+    const effectiveIsBeast =
+      selectedForm === 'beast' ||
+      poseMode === 'roar' ||
+      poseMode === 'beastorize' ||
+      poseMode === 'drive';
+
     // Pedestal ring
     const baseDisc = new THREE.Mesh(
       new THREE.CylinderGeometry(1.1, 1.25, 0.12, 32),
@@ -253,14 +271,14 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     baseDisc.position.y = -0.06;
     const neonRing = new THREE.Mesh(
       new THREE.TorusGeometry(1.11, 0.02, 8, 40),
-      new THREE.MeshBasicMaterial({ color: selectedForm === 'beast' ? '#f59e0b' : '#da221b' })
+      new THREE.MeshBasicMaterial({ color: effectiveIsBeast ? '#f59e0b' : '#da221b' })
     );
     neonRing.rotation.x = Math.PI / 2;
     scene.add(baseDisc, neonRing);
 
     const slot: Fighter3DSlot = createFighterSlot3D(
       cleanFighterId,
-      selectedForm === 'beast',
+      effectiveIsBeast,
       false,
       undefined,
       animeShading
@@ -287,32 +305,42 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
       frame += 1;
 
       if (autoRotate && !dragStateRef.current.active) {
-        dragStateRef.current.yaw += dt * 0.75;
+        dragStateRef.current.yaw += dt * 0.72;
       }
 
       const yaw = dragStateRef.current.yaw;
       const pitch = dragStateRef.current.pitch;
-      const radius = 2.55;
+      const zoom = dragStateRef.current.zoom;
+      const heightScale = slot.baseHeights.bodyCenter / 0.95;
+      const baseRadius = closeUpHead
+        ? 1.32
+        : (effectiveIsBeast ? 3.82 : 3.32) * Math.max(0.95, heightScale);
+      const radius = baseRadius * zoom;
+      const lookY = closeUpHead
+        ? (effectiveIsBeast ? 1.62 : 1.52) * heightScale
+        : (effectiveIsBeast ? 1.03 : 0.94) * Math.max(0.95, heightScale);
       camera.position.set(
         Math.sin(yaw) * radius,
-        0.98 + pitch * 0.95,
+        lookY + pitch * (closeUpHead ? 0.45 : 0.95),
         Math.cos(yaw) * radius
       );
-      camera.lookAt(0, 0.96, 0);
+      camera.lookAt(0, lookY, 0);
 
       const fCombo = getFighterComboProfile(cleanFighterId);
       const uniquePunchClip = fCombo?.qcfSpecial?.clip || 'PUNCH_2';
       const uniqueKickClip = fCombo?.openers?.K?.clip || 'HEAVY_KICK';
       const poseState =
         poseMode === 'punch'
-          ? { facing: 1, state: 'attack', stateFrame: frame % 22, moveName: uniquePunchClip, moveClip: uniquePunchClip, moveStartup: 5, moveActive: 7, isBeast: selectedForm === 'beast' }
+          ? { facing: 1, state: 'attack', stateFrame: frame % 22, moveName: uniquePunchClip, moveClip: uniquePunchClip, moveStartup: 5, moveActive: 7, isBeast: effectiveIsBeast }
           : poseMode === 'kick'
-          ? { facing: 1, state: 'attack', stateFrame: frame % 22, moveName: uniqueKickClip, moveClip: uniqueKickClip, moveStartup: 5, moveActive: 7, isBeast: selectedForm === 'beast' }
+          ? { facing: 1, state: 'attack', stateFrame: frame % 22, moveName: uniqueKickClip, moveClip: uniqueKickClip, moveStartup: 5, moveActive: 7, isBeast: effectiveIsBeast }
+          : poseMode === 'roar'
+          ? { facing: 1, state: 'roar', stateFrame: frame, moveName: 'BEAST_ROAR', moveClip: 'roar', moveStartup: 0, moveActive: 0, isBeast: true }
           : poseMode === 'beastorize'
           ? { facing: 1, state: 'transform', stateFrame: (frame % 24) + 3, moveName: 'BEAST_SHOCKWAVE', moveClip: 'transform', moveStartup: 2, moveActive: 10, isBeast: true }
           : poseMode === 'drive'
           ? { facing: 1, state: 'drive', stateFrame: (frame % 28) + 4, moveName: 'BEAST_DRIVE', moveClip: 'BEAST_DRIVE', moveStartup: 4, moveActive: 14, isBeast: true }
-          : { facing: 1, state: 'idle', stateFrame: frame, moveName: '', moveStartup: 0, moveActive: 0, isBeast: selectedForm === 'beast' };
+          : { facing: 1, state: 'idle', stateFrame: frame, moveName: '', moveStartup: 0, moveActive: 0, isBeast: effectiveIsBeast };
 
       poseFighterSlot3D(slot, poseState, now / 1000, dt);
       renderer.render(scene, camera);
@@ -335,6 +363,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     selectedForm,
     poseMode,
     autoRotate,
+    closeUpHead,
     recordsTick,
     motionStyle,
     accessoriesOn,
@@ -630,18 +659,33 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                 if (previewTab !== 'local') return;
                 dragStateRef.current.active = true;
                 dragStateRef.current.lastX = e.clientX;
+                dragStateRef.current.lastY = e.clientY;
               }}
               onPointerMove={(e) => {
                 if (previewTab !== 'local' || !dragStateRef.current.active) return;
                 const dx = e.clientX - dragStateRef.current.lastX;
+                const dy = e.clientY - dragStateRef.current.lastY;
                 dragStateRef.current.lastX = e.clientX;
+                dragStateRef.current.lastY = e.clientY;
                 dragStateRef.current.yaw += dx * 0.014;
+                dragStateRef.current.pitch = Math.max(
+                  -0.32,
+                  Math.min(0.52, dragStateRef.current.pitch + dy * 0.008)
+                );
               }}
               onPointerUp={() => {
                 dragStateRef.current.active = false;
               }}
               onPointerLeave={() => {
                 dragStateRef.current.active = false;
+              }}
+              onWheel={(e) => {
+                if (previewTab !== 'local') return;
+                e.preventDefault();
+                dragStateRef.current.zoom = Math.max(
+                  0.48,
+                  Math.min(1.55, dragStateRef.current.zoom + (e.deltaY > 0 ? 0.08 : -0.08))
+                );
               }}
             >
               {previewTab === 'sketchfab' && resolvedEmbedUrl ? (
@@ -675,35 +719,56 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
               )}
             </div>
 
-            <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+            <div className="btn-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
               <div className="segmented">
                 {(
                   [
                     ['idle', 'Thủ'],
                     ['punch', 'Đấm'],
                     ['kick', 'Đá'],
+                    ['roar', 'Gầm Thú'],
                     ['beastorize', 'Hóa Thú'],
                     ['drive', 'Beast Drive'],
                   ] as Array<[PreviewPose, string]>
                 ).map(([pKey, label]) => (
                   <button
                     key={pKey}
+                    id={`btn-pose-${pKey}`}
                     type="button"
                     className={`seg-btn ${poseMode === pKey ? 'active' : ''}`}
-                    onClick={() => setPoseMode(pKey)}
+                    onClick={() => {
+                      setPoseMode(pKey);
+                      if (pKey === 'roar' || pKey === 'beastorize' || pKey === 'drive') {
+                        setSelectedForm('beast');
+                      }
+                    }}
                   >
                     {label}
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                className={`btn btn-sm ${autoRotate ? 'btn-emerald' : ''}`}
-                onClick={() => setAutoRotate((r) => !r)}
-              >
-                <RefreshCw size={11} />
-                {autoRotate ? '360°' : 'Tĩnh'}
-              </button>
+              <div className="btn-row">
+                <button
+                  type="button"
+                  id="btn-turntable-closeup"
+                  className={`btn btn-sm ${closeUpHead ? 'btn-amber' : ''}`}
+                  onClick={() => {
+                    dragStateRef.current.zoom = 1.0;
+                    setCloseUpHead((c) => !c);
+                  }}
+                >
+                  <Eye size={11} />
+                  {closeUpHead ? 'Cận Mặt' : 'Toàn Thân'}
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${autoRotate ? 'btn-emerald' : ''}`}
+                  onClick={() => setAutoRotate((r) => !r)}
+                >
+                  <RefreshCw size={11} />
+                  {autoRotate ? '360°' : 'Tĩnh'}
+                </button>
+              </div>
             </div>
 
             {/* Clean Built-in Style, Anime Cel, Accessories & FK Motion Controls */}

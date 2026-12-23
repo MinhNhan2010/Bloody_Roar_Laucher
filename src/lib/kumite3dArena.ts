@@ -42,10 +42,19 @@ interface DebrisPiece {
   rx: number;
   ry: number;
   life: number;
+  gravity?: number;
 }
 
 interface ShockwaveRing {
   mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
+}
+
+interface BeastPillar {
+  group: THREE.Group;
+  outerMat: THREE.MeshBasicMaterial;
+  coreMat: THREE.MeshBasicMaterial;
   life: number;
   maxLife: number;
 }
@@ -632,9 +641,12 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   // Sculta-generated stage props with clean cel-shaded appearance
   let arenaDisposed = false;
   const scultaLoader = new GLTFLoader();
-  const loadScultaStageProps = (group: THREE.Group, stageId: ArenaStageId) => {
+  const loadScultaStageProps = (group: THREE.Group, stageId: ArenaStageId, useFallback = false) => {
+    const assetUrl = useFallback
+      ? `/models/arena/stage_${stageId}.glb`
+      : `/br-assets/arena/stage_${stageId}.glb`;
     scultaLoader.load(
-      `/models/arena/stage_${stageId}.glb`,
+      assetUrl,
       (gltf) => {
         if (arenaDisposed) {
           disposeObject3D(gltf.scene);
@@ -673,7 +685,9 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       },
       undefined,
       () => {
-        /* keep primitive placeholders */
+        if (!useFallback) {
+          loadScultaStageProps(group, stageId, true);
+        }
       }
     );
   };
@@ -726,8 +740,11 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   const rightWall = buildWallGroup(WORLD_HALF_SPAN + 0.24);
   let wasLeftBroken = false;
   let wasRightBroken = false;
+  let wasP1Beast = false;
+  let wasP2Beast = false;
   const debrisPieces: DebrisPiece[] = [];
   const shockwaves: ShockwaveRing[] = [];
+  const beastPillars: BeastPillar[] = [];
 
   const spawnShockwaveRing = (wx: number, wy: number, hexColor: string, vertical = false) => {
     const ring = new THREE.Mesh(
@@ -747,6 +764,73 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
     }
     scene.add(ring);
     shockwaves.push({ mesh: ring, life: 16, maxLife: 16 });
+  };
+
+  const spawnBeastorizeBurst = (wx: number, wy: number, auraHex: string) => {
+    spawnShockwaveRing(wx, wy + 0.06, auraHex, false);
+    spawnShockwaveRing(wx, wy + 1.05, '#fffbeb', true);
+
+    const grp = new THREE.Group();
+    grp.position.set(wx, wy + 1.75, 0.04);
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: auraHex,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: '#fffbeb',
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const outerCol = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.56, 0.76, 3.6, 20, 1, true),
+      outerMat
+    );
+    const coreCol = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.34, 3.6, 16, 1, true),
+      coreMat
+    );
+    grp.add(outerCol, coreCol);
+    scene.add(grp);
+    beastPillars.push({ group: grp, outerMat, coreMat, life: 24, maxLife: 24 });
+
+    // 14 Zero-Gravity Rising Bio-Spirit Embers
+    for (let i = 0; i < 14; i += 1) {
+      const ang = (i / 14) * Math.PI * 2;
+      const rad = 0.25 + Math.random() * 0.42;
+      const ember = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.055, 0),
+        new THREE.MeshBasicMaterial({
+          color: i % 3 === 0 ? '#fffbeb' : auraHex,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      ember.position.set(
+        wx + Math.cos(ang) * rad,
+        wy + 0.15 + Math.random() * 1.1,
+        Math.sin(ang) * rad
+      );
+      scene.add(ember);
+      debrisPieces.push({
+        mesh: ember,
+        vx: Math.cos(ang) * 0.014,
+        vy: 0.055 + Math.random() * 0.065,
+        vz: Math.sin(ang) * 0.014,
+        rx: 0.12,
+        ry: 0.18,
+        life: 32,
+        gravity: 0,
+      });
+    }
   };
 
   const spawnWallDebris = (xWorld: number) => {
@@ -937,11 +1021,25 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
         posAttr.needsUpdate = true;
       }
 
+      // Trigger 3D BEASTORIZE! Bio-Energy Pillar & Rising Embers on fresh transformation
+      const p1NowBeast = Boolean(match.p1.isBeast);
+      const p2NowBeast = Boolean(match.p2.isBeast);
+      if ((p1NowBeast && !wasP1Beast) || (match.p1.state === 'transform' && match.p1.stateFrame === 1)) {
+        spawnBeastorizeBurst(x1, y1, p1Slot.eyeGlowColor || '#f59e0b');
+      }
+      if ((p2NowBeast && !wasP2Beast) || (match.p2.state === 'transform' && match.p2.stateFrame === 1)) {
+        spawnBeastorizeBurst(x2, y2, p2Slot.eyeGlowColor || '#ef4444');
+      }
+      wasP1Beast = p1NowBeast;
+      wasP2Beast = p2NowBeast;
+
       // Dynamic Beast Lighting & Super-Freeze Dimming
+      p1Light.color.set(p1Slot.eyeGlowColor || '#f59e0b');
       p1Light.position.set(x1, y1 + 1.2, 1.0);
-      p1Light.intensity = match.p1.isBeast ? 2.6 : 0.45;
+      p1Light.intensity = p1NowBeast ? (match.p1.state === 'transform' ? 4.4 : 2.8) : 0.45;
+      p2Light.color.set(p2Slot.eyeGlowColor || '#ef4444');
       p2Light.position.set(x2, y2 + 1.2, 1.0);
-      p2Light.intensity = match.p2.isBeast ? 2.6 : 0.45;
+      p2Light.intensity = p2NowBeast ? (match.p2.state === 'transform' ? 4.4 : 2.8) : 0.45;
 
       const inSuper = (match.superFreeze || 0) > 0;
       const stageBg =
@@ -979,7 +1077,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
         d.mesh.position.x += d.vx;
         d.mesh.position.y += d.vy;
         d.mesh.position.z += d.vz;
-        d.vy -= 0.008;
+        d.vy -= d.gravity ?? 0.008;
         d.mesh.rotation.x += d.rx;
         d.mesh.rotation.y += d.ry;
         d.life -= 1;
@@ -987,6 +1085,21 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
           scene.remove(d.mesh);
           disposeObject3D(d.mesh);
           debrisPieces.splice(i, 1);
+        }
+      }
+
+      for (let i = beastPillars.length - 1; i >= 0; i -= 1) {
+        const bp = beastPillars[i];
+        bp.life -= 1;
+        const prog = 1 - bp.life / bp.maxLife;
+        bp.group.rotation.y += 0.22;
+        bp.group.scale.set(0.75 + prog * 1.65, 1.0 + prog * 0.35, 0.75 + prog * 1.65);
+        bp.outerMat.opacity = Math.max(0, (1 - prog) * 0.62);
+        bp.coreMat.opacity = Math.max(0, (1 - prog * 1.15) * 0.88);
+        if (bp.life <= 0) {
+          scene.remove(bp.group);
+          disposeObject3D(bp.group);
+          beastPillars.splice(i, 1);
         }
       }
 
@@ -1080,6 +1193,10 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       for (const sw of shockwaves) {
         scene.remove(sw.mesh);
         disposeObject3D(sw.mesh);
+      }
+      for (const bp of beastPillars) {
+        scene.remove(bp.group);
+        disposeObject3D(bp.group);
       }
       floorTex.dispose();
       chainlinkTex.dispose();

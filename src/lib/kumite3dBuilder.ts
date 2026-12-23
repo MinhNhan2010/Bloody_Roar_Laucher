@@ -28,15 +28,31 @@ export interface RigJoints {
   kneeL: THREE.Object3D;
   hipR: THREE.Object3D;
   kneeR: THREE.Object3D;
+  jaw?: THREE.Object3D;
+  earL?: THREE.Object3D;
+  earR?: THREE.Object3D;
   tailRoot?: THREE.Object3D;
+  tailSegs?: THREE.Object3D[];
   wingL?: THREE.Object3D;
   wingR?: THREE.Object3D;
+  wingOuterL?: THREE.Object3D;
+  wingOuterR?: THREE.Object3D;
   hipsBasePos?: { x: number; y: number; z: number };
+}
+
+export interface BeastLivingVfx {
+  breathPuffs: THREE.Mesh[];
+  eyeFlares: THREE.Mesh[];
+  clawTalonsL: THREE.Group;
+  clawTalonsR: THREE.Group;
 }
 
 export interface Fighter3DSlot {
   root: THREE.Group;
   visualGroup: THREE.Group;
+  baseVisualScale?: THREE.Vector3;
+  eyeGlowColor?: string;
+  beastVfx?: BeastLivingVfx | null;
   fighterId: string;
   isBeast: boolean;
   isCustom: boolean;
@@ -100,14 +116,18 @@ export function disposeObject3D(root: THREE.Object3D): void {
   });
 }
 
-function getOrMakeCanvasTexture(key: string, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+function getOrMakeCanvasTexture(
+  key: string,
+  draw: (ctx: CanvasRenderingContext2D, size: number) => void,
+  size = 256
+): THREE.CanvasTexture {
   const existing = textureCache.get(key);
   if (existing) return existing;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d');
-  if (ctx) draw(ctx);
+  if (ctx) draw(ctx, size);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -116,287 +136,383 @@ function getOrMakeCanvasTexture(key: string, draw: (ctx: CanvasRenderingContext2
 }
 
 function makeSurfaceTexture(p: VisualProfileShape, isBeast: boolean): THREE.CanvasTexture {
-  const key = `surf256:${p.id}:${isBeast ? 'b' : 'h'}`;
-  return getOrMakeCanvasTexture(key, (ctx) => {
-    const base = isBeast ? p.furPrimary : p.topColor;
-    const sec = isBeast ? p.furSecondary : p.innerColor;
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 256, 256);
-
-    // Subtle muscle / lighting depth gradient across cylinder/lathe wrap
-    const shadeGrad = ctx.createLinearGradient(0, 0, 256, 256);
-    shadeGrad.addColorStop(0, 'rgba(255,255,255,0.14)');
-    shadeGrad.addColorStop(0.5, 'rgba(0,0,0,0.0)');
-    shadeGrad.addColorStop(1, 'rgba(0,0,0,0.28)');
-    ctx.fillStyle = shadeGrad;
-    ctx.fillRect(0, 0, 256, 256);
-
-    if (isBeast) {
-      // Fine fur strand brush strokes
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 48; i += 1) {
-        const fx = ((i * 53) % 244) + 6;
-        const fy = ((i * 71) % 230) + 8;
-        ctx.beginPath();
-        ctx.moveTo(fx, fy);
-        ctx.lineTo(fx + ((i % 3) - 1) * 4, fy + 16);
-        ctx.stroke();
+  const size = isBeast ? 512 : 256;
+  const key = `surf${size}_v2:${p.id}:${isBeast ? 'b' : 'h'}`;
+  return getOrMakeCanvasTexture(
+    key,
+    (ctx) => {
+      if (isBeast) {
+        // Scale 256 coordinate space cleanly up to 512x512 crisp high-DPI fur & muscle detail
+        ctx.save();
+        ctx.scale(2, 2);
       }
+      const base = isBeast ? p.furPrimary : p.topColor;
+      const sec = isBeast ? p.furSecondary : p.innerColor;
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, 256, 256);
 
-      // Lighter belly/chest fur patch
-      ctx.fillStyle = `${sec}55`;
-      ctx.beginPath();
-      ctx.ellipse(128, 122, 44, 78, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Cylindrical muscle & volume lighting gradient
+      const shadeGrad = ctx.createLinearGradient(0, 0, 256, 256);
+      shadeGrad.addColorStop(0, 'rgba(255,255,255,0.16)');
+      shadeGrad.addColorStop(0.5, 'rgba(0,0,0,0.0)');
+      shadeGrad.addColorStop(1, 'rgba(0,0,0,0.32)');
+      ctx.fillStyle = shadeGrad;
+      ctx.fillRect(0, 0, 256, 256);
 
-      if (p.pattern === 'tigerStripes') {
-        ctx.fillStyle = '#18181b';
-        for (let y = 14; y < 250; y += 28) {
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(96, y + 10);
-          ctx.lineTo(0, y + 20);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(256, y + 6);
-          ctx.lineTo(160, y + 16);
-          ctx.lineTo(256, y + 26);
-          ctx.fill();
-        }
-      } else if (p.pattern === 'leopardRosettes') {
-        ctx.strokeStyle = '#1c1917';
-        ctx.lineWidth = 5;
-        for (let row = 0; row < 5; row += 1) {
-          for (let col = 0; col < 5; col += 1) {
-            const cx = 24 + col * 50 + (row % 2) * 20;
-            const cy = 26 + row * 48;
+      if (isBeast) {
+        // Soft natural counter-shaded underbelly / sternum pelt gradient
+        const bellyGrad = ctx.createRadialGradient(128, 128, 10, 128, 132, 74);
+        bellyGrad.addColorStop(0, `${sec}cc`);
+        bellyGrad.addColorStop(0.58, `${sec}55`);
+        bellyGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = bellyGrad;
+        ctx.beginPath();
+        ctx.ellipse(128, 128, 52, 92, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dense multi-layered directional guard-hair & undercoat fur strokes (420 strands!)
+        if (p.pattern !== 'scales' && p.pattern !== 'carapace' && p.pattern !== 'metallic') {
+          for (let i = 0; i < 420; i += 1) {
+            const fx = ((i * 67 + (i % 7) * 19) % 248) + 4;
+            const fy = ((i * 43 + Math.floor(i / 9) * 11) % 242) + 4;
+            const flowX = ((fx - 128) / 128) * 5.5 + Math.sin(fy * 0.08 + i) * 1.6;
+            const len = 7 + (i % 5) * 2.4;
+            ctx.strokeStyle =
+              i % 3 === 0
+                ? 'rgba(255,255,255,0.16)'
+                : i % 3 === 1
+                ? 'rgba(12,7,6,0.24)'
+                : `${sec}44`;
+            ctx.lineWidth = i % 4 === 0 ? 1.35 : 0.85;
             ctx.beginPath();
-            ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+            ctx.moveTo(fx, fy);
+            ctx.quadraticCurveTo(fx + flowX * 0.5, fy + len * 0.5, fx + flowX, fy + len);
             ctx.stroke();
-            ctx.fillStyle = `${sec}88`;
+          }
+        }
+
+        // Species pelt markings (tapered tiger stripes, jaguar rosettes, reptilian scales, chitin plates)
+        if (p.pattern === 'tigerStripes') {
+          ctx.fillStyle = '#141113';
+          for (let y = 12; y < 248; y += 22) {
+            const jag = (y % 44 === 12 ? 1 : -1) * 5;
             ctx.beginPath();
-            ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+            ctx.moveTo(0, y);
+            ctx.quadraticCurveTo(54, y + 4 + jag, 102, y + 11);
+            ctx.quadraticCurveTo(50, y + 16 + jag, 0, y + 17);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(256, y + 5);
+            ctx.quadraticCurveTo(202, y + 9 - jag, 154, y + 15);
+            ctx.quadraticCurveTo(206, y + 20 - jag, 256, y + 21);
             ctx.fill();
           }
-        }
-      } else if (p.pattern === 'calico') {
-        ctx.fillStyle = sec;
-        ctx.beginPath();
-        ctx.arc(70, 82, 48, 0, Math.PI * 2);
-        ctx.arc(196, 184, 44, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#1f2937';
-        ctx.beginPath();
-        ctx.arc(184, 68, 32, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (p.pattern === 'scales' || p.pattern === 'carapace') {
-        ctx.strokeStyle = sec;
-        ctx.lineWidth = 3;
-        for (let y = 16; y < 256; y += 26) {
-          for (let x = 16; x < 256; x += 30) {
+        } else if (p.pattern === 'leopardRosettes') {
+          for (let row = 0; row < 6; row += 1) {
+            for (let col = 0; col < 6; col += 1) {
+              const cx = 18 + col * 43 + (row % 2) * 19;
+              const cy = 20 + row * 41;
+              ctx.fillStyle = '#5c2d0c88';
+              ctx.beginPath();
+              ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#181311';
+              ctx.lineWidth = 3.4;
+              for (let a = 0; a < 3; a += 1) {
+                const startA = a * 2.09 + (row + col) * 0.4;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 9.5, startA, startA + 1.35);
+                ctx.stroke();
+              }
+            }
+          }
+        } else if (p.pattern === 'calico') {
+          ctx.fillStyle = sec;
+          ctx.beginPath();
+          ctx.arc(68, 78, 50, 0, Math.PI * 2);
+          ctx.arc(194, 182, 46, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#1f2430';
+          ctx.beginPath();
+          ctx.arc(186, 66, 34, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.pattern === 'scales' || p.pattern === 'carapace') {
+          for (let y = 10; y < 256; y += 18) {
+            for (let x = 10; x < 256; x += 22) {
+              const sx = x + ((Math.floor(y / 18) % 2) * 11);
+              ctx.strokeStyle = 'rgba(10, 6, 8, 0.48)';
+              ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.arc(sx, y, 10.5, 0.08 * Math.PI, 0.92 * Math.PI);
+              ctx.stroke();
+              ctx.strokeStyle = `${sec}88`;
+              ctx.lineWidth = 1.1;
+              ctx.beginPath();
+              ctx.arc(sx, y - 1, 9.2, 0.2 * Math.PI, 0.8 * Math.PI);
+              ctx.stroke();
+            }
+          }
+        } else if (p.pattern === 'biolum') {
+          ctx.strokeStyle = p.eyeGlowColor;
+          ctx.lineWidth = 3.6;
+          for (let i = 0; i < 7; i += 1) {
             ctx.beginPath();
-            ctx.arc(x + ((y / 26) % 2) * 15, y, 13, 0, Math.PI);
+            ctx.moveTo(22 + i * 34, 0);
+            ctx.lineTo(44 + i * 34, 128);
+            ctx.lineTo(18 + i * 34, 256);
             ctx.stroke();
           }
         }
-      } else if (p.pattern === 'biolum') {
-        ctx.strokeStyle = p.eyeGlowColor;
-        ctx.lineWidth = 5;
-        for (let i = 0; i < 6; i += 1) {
+
+        // Anatomical Zoanthrope Pectoral, Linea Alba & 6-Pack Muscle Definition
+        ctx.strokeStyle = 'rgba(10, 6, 6, 0.42)';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(101, 72, 25, 0.14, Math.PI - 0.14);
+        ctx.arc(155, 72, 25, 0.14, Math.PI - 0.14);
+        ctx.moveTo(128, 68);
+        ctx.lineTo(128, 194);
+        ctx.stroke();
+
+        ctx.lineWidth = 2.2;
+        for (const ay of [112, 140, 168]) {
           ctx.beginPath();
-          ctx.moveTo(30 + i * 38, 0);
-          ctx.lineTo(54 + i * 38, 128);
-          ctx.lineTo(26 + i * 38, 256);
+          ctx.arc(112, ay, 14, 0.2, Math.PI - 0.2);
+          ctx.arc(144, ay, 14, 0.2, Math.PI - 0.2);
           ctx.stroke();
         }
+        ctx.restore();
+      } else {
+        // Human torso outfit details (vest lapels / martial gi / glowing inner abs / obi belt)
+        ctx.fillStyle = sec;
+        ctx.beginPath();
+        ctx.moveTo(92, 0);
+        ctx.lineTo(164, 0);
+        ctx.lineTo(146, 185);
+        ctx.lineTo(110, 185);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = p.accentColor;
+        ctx.fillRect(86, 0, 8, 186);
+        ctx.fillRect(162, 0, 8, 186);
+
+        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(98, 66);
+        ctx.lineTo(126, 74);
+        ctx.lineTo(158, 66);
+        ctx.stroke();
+
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 198, 256, 30);
+        ctx.fillStyle = p.accentColor;
+        ctx.fillRect(0, 200, 256, 6);
+        ctx.fillRect(108, 196, 40, 32);
+        ctx.fillStyle = '#ffffff44';
+        ctx.fillRect(114, 202, 28, 6);
       }
-
-      // Pectoral & 6-pack ab contour lines in beast form
-      ctx.strokeStyle = 'rgba(0,0,0,0.34)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(102, 74, 24, 0.15, Math.PI - 0.15);
-      ctx.arc(154, 74, 24, 0.15, Math.PI - 0.15);
-      ctx.stroke();
-    } else {
-      // Human torso outfit details (vest lapels / martial gi / glowing inner abs / obi belt)
-      ctx.fillStyle = sec;
-      ctx.beginPath();
-      ctx.moveTo(92, 0);
-      ctx.lineTo(164, 0);
-      ctx.lineTo(146, 185);
-      ctx.lineTo(110, 185);
-      ctx.closePath();
-      ctx.fill();
-
-      // Collar lapels & metallic zipper/trim
-      ctx.fillStyle = p.accentColor;
-      ctx.fillRect(86, 0, 8, 186);
-      ctx.fillRect(162, 0, 8, 186);
-
-      // Pectoral shadow & abs shading on inner core
-      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(98, 66);
-      ctx.lineTo(126, 74);
-      ctx.lineTo(158, 66);
-      ctx.stroke();
-
-      // Waist obi/belt band + buckle highlight
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(0, 198, 256, 30);
-      ctx.fillStyle = p.accentColor;
-      ctx.fillRect(0, 200, 256, 6);
-      ctx.fillRect(108, 196, 40, 32);
-      ctx.fillStyle = '#ffffff44';
-      ctx.fillRect(114, 202, 28, 6);
-    }
-  });
+    },
+    size
+  );
 }
 
 function makeFaceTexture(p: VisualProfileShape, isBeast: boolean): THREE.CanvasTexture {
-  const key = `face256:${p.id}:${isBeast ? 'b' : 'h'}`;
-  return getOrMakeCanvasTexture(key, (ctx) => {
-    ctx.fillStyle = isBeast ? p.furPrimary : p.skinColor;
-    ctx.fillRect(0, 0, 256, 256);
-
-    // Subtle cheek / brow studio shading
-    const fGrad = ctx.createRadialGradient(128, 118, 22, 128, 134, 120);
-    fGrad.addColorStop(0, 'rgba(255,255,255,0.12)');
-    fGrad.addColorStop(1, 'rgba(0,0,0,0.24)');
-    ctx.fillStyle = fGrad;
-    ctx.fillRect(0, 0, 256, 256);
-
-    if (isBeast) {
-      // Intense glowing predator eye sockets
-      ctx.fillStyle = '#09090b';
-      ctx.beginPath();
-      ctx.ellipse(90, 108, 20, 10, -0.26, 0, Math.PI * 2);
-      ctx.ellipse(166, 108, 20, 10, 0.26, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = p.eyeGlowColor;
-      ctx.beginPath();
-      ctx.ellipse(92, 108, 10, 6, -0.2, 0, Math.PI * 2);
-      ctx.ellipse(164, 108, 10, 6, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(95, 106, 2.5, 0, Math.PI * 2);
-      ctx.arc(161, 106, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Fur brow ridges & bared fangs
-      ctx.fillStyle = p.furSecondary;
-      ctx.fillRect(68, 86, 42, 7);
-      ctx.fillRect(146, 86, 42, 7);
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(88, 166, 80, 14);
-      ctx.fillStyle = '#ffffff';
-      for (let i = 0; i < 4; i += 1) {
-        ctx.beginPath();
-        ctx.moveTo(92 + i * 22, 166);
-        ctx.lineTo(100 + i * 22, 188);
-        ctx.lineTo(108 + i * 22, 166);
-        ctx.fill();
+  const size = isBeast ? 512 : 256;
+  const key = `face${size}_v2:${p.id}:${isBeast ? 'b' : 'h'}`;
+  return getOrMakeCanvasTexture(
+    key,
+    (ctx) => {
+      if (isBeast) {
+        ctx.save();
+        ctx.scale(2, 2);
       }
-    } else {
-      // Crisp Anime / Arcade Eyes (sclera, colored iris, pupil, specular catchlight)
-      const irisColor = p.id === 'cronos' ? '#14b8a6' : p.gender === 'female' ? '#2563eb' : '#9a3412';
-      for (const ex of [92, 164]) {
-        ctx.fillStyle = '#18181b';
+      ctx.fillStyle = isBeast ? p.furPrimary : p.skinColor;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const fGrad = ctx.createRadialGradient(128, 118, 22, 128, 134, 122);
+      fGrad.addColorStop(0, 'rgba(255,255,255,0.14)');
+      fGrad.addColorStop(1, 'rgba(0,0,0,0.28)');
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      if (isBeast) {
+        // Radial facial fur strokes radiating from snout bridge
+        for (let i = 0; i < 160; i += 1) {
+          const ang = (i / 160) * Math.PI * 2;
+          const r0 = 26 + (i % 5) * 16;
+          const x0 = 128 + Math.cos(ang) * r0;
+          const y0 = 126 + Math.sin(ang) * r0;
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.13)' : 'rgba(10,6,6,0.22)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x0 + Math.cos(ang) * 11, y0 + Math.sin(ang) * 11);
+          ctx.stroke();
+        }
+
+        // Snarling nasal bridge wrinkles
+        ctx.strokeStyle = 'rgba(12, 6, 6, 0.45)';
+        ctx.lineWidth = 2.4;
+        for (let w = 0; w < 3; w += 1) {
+          ctx.beginPath();
+          ctx.arc(128, 118 + w * 9, 16 - w * 2, Math.PI * 1.15, Math.PI * 1.85);
+          ctx.stroke();
+        }
+
+        // Deep predator eye sockets + glowing tapetum iris + vertical slit pupil + twin catchlights
+        for (const side of [-1, 1]) {
+          const ex = 128 + side * 38;
+          const ey = 106;
+          ctx.fillStyle = '#070506';
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, 22, 12, side * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+
+          const irisGrad = ctx.createRadialGradient(ex, ey, 1.5, ex, ey, 13);
+          irisGrad.addColorStop(0, '#fffef0');
+          irisGrad.addColorStop(0.38, p.eyeGlowColor);
+          irisGrad.addColorStop(1, '#7f1d1d');
+          ctx.fillStyle = irisGrad;
+          ctx.beginPath();
+          ctx.ellipse(ex - side * 1.5, ey, 13, 7.5, side * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Fierce vertical predator slit pupil
+          ctx.fillStyle = '#050203';
+          ctx.beginPath();
+          ctx.ellipse(ex - side * 1.5, ey, 2.2, 6.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Specular cornea catchlight
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex - side * 4.5, ey - 2.5, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Swept fierce predator brow crests
+        ctx.fillStyle = p.furSecondary;
         ctx.beginPath();
-        ctx.ellipse(ex, 110, 20, 11, 0, 0, Math.PI * 2);
+        ctx.moveTo(64, 88);
+        ctx.lineTo(112, 97);
+        ctx.lineTo(110, 89);
+        ctx.closePath();
+        ctx.moveTo(192, 88);
+        ctx.lineTo(144, 97);
+        ctx.lineTo(146, 89);
+        ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = '#f8fafc';
+        // Crimson gumline & bared fangs texture backup
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(84, 165, 88, 18);
+        ctx.fillStyle = '#fefce8';
+        for (let i = 0; i < 5; i += 1) {
+          const tx = 88 + i * 18;
+          const fangLen = i === 0 || i === 4 ? 25 : 15;
+          ctx.beginPath();
+          ctx.moveTo(tx, 166);
+          ctx.lineTo(tx + 6, 166 + fangLen);
+          ctx.lineTo(tx + 12, 166);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else {
+        // Crisp Anime / Arcade Eyes (sclera, colored iris, pupil, specular catchlight)
+        const irisColor = p.id === 'cronos' ? '#14b8a6' : p.gender === 'female' ? '#2563eb' : '#9a3412';
+        for (const ex of [92, 164]) {
+          ctx.fillStyle = '#18181b';
+          ctx.beginPath();
+          ctx.ellipse(ex, 110, 20, 11, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.ellipse(ex, 111, 17, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = irisColor;
+          ctx.beginPath();
+          ctx.arc(ex, 111, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath();
+          ctx.arc(ex, 111, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex - 3, 108, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = p.hairColor;
+        ctx.save();
+        ctx.translate(92, 92);
+        ctx.rotate(0.14);
+        ctx.fillRect(-20, -4, 40, 6);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(164, 92);
+        ctx.rotate(-0.14);
+        ctx.fillRect(-20, -4, 40, 6);
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
         ctx.beginPath();
-        ctx.ellipse(ex, 111, 17, 9, 0, 0, Math.PI * 2);
+        ctx.moveTo(128, 120);
+        ctx.lineTo(133, 142);
+        ctx.lineTo(123, 144);
+        ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = irisColor;
+        ctx.strokeStyle = '#7c2d12';
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(ex, 111, 8, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#09090b';
-        ctx.beginPath();
-        ctx.arc(ex, 111, 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(ex - 3, 108, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Expressive fierce eyebrows
-      ctx.fillStyle = p.hairColor;
-      ctx.save();
-      ctx.translate(92, 92);
-      ctx.rotate(0.14);
-      ctx.fillRect(-20, -4, 40, 6);
-      ctx.restore();
-      ctx.save();
-      ctx.translate(164, 92);
-      ctx.rotate(-0.14);
-      ctx.fillRect(-20, -4, 40, 6);
-      ctx.restore();
-
-      // Nose shadow & determined mouth
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.beginPath();
-      ctx.moveTo(128, 120);
-      ctx.lineTo(133, 142);
-      ctx.lineTo(123, 144);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = '#7c2d12';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(110, 166);
-      ctx.quadraticCurveTo(128, 162, 146, 167);
-      ctx.stroke();
-
-      // Canon facial markers
-      if (p.faceDetail === 'xScar') {
-        ctx.strokeStyle = '#dc2626';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(150, 126);
-        ctx.lineTo(188, 162);
-        ctx.moveTo(188, 126);
-        ctx.lineTo(150, 162);
+        ctx.moveTo(110, 166);
+        ctx.quadraticCurveTo(128, 162, 146, 167);
         ctx.stroke();
-      } else if (p.faceDetail === 'eyepatch') {
-        ctx.fillStyle = '#18181b';
-        ctx.fillRect(70, 96, 46, 30);
-        ctx.strokeStyle = '#18181b';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(40, 88);
-        ctx.lineTo(216, 120);
-        ctx.stroke();
-      } else if (p.faceDetail === 'cyberVisor') {
-        ctx.fillStyle = p.id === 'busuzima' ? '#2dd4bfdd' : '#ef4444ee';
-        ctx.fillRect(64, 96, 128, 28);
-        ctx.fillStyle = '#ffffff66';
-        ctx.fillRect(68, 100, 120, 5);
-      } else if (p.faceDetail === 'mask') {
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(56, 138, 144, 88);
-      } else if (p.faceDetail === 'tattoos') {
-        ctx.fillStyle = '#dc2626';
-        ctx.beginPath();
-        ctx.arc(128, 56, 16, 0, Math.PI * 2);
-        ctx.fill();
+
+        if (p.faceDetail === 'xScar') {
+          ctx.strokeStyle = '#dc2626';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(150, 126);
+          ctx.lineTo(188, 162);
+          ctx.moveTo(188, 126);
+          ctx.lineTo(150, 162);
+          ctx.stroke();
+        } else if (p.faceDetail === 'eyepatch') {
+          ctx.fillStyle = '#18181b';
+          ctx.fillRect(70, 96, 46, 30);
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(40, 88);
+          ctx.lineTo(216, 120);
+          ctx.stroke();
+        } else if (p.faceDetail === 'cyberVisor') {
+          ctx.fillStyle = p.id === 'busuzima' ? '#2dd4bfdd' : '#ef4444ee';
+          ctx.fillRect(64, 96, 128, 28);
+          ctx.fillStyle = '#ffffff66';
+          ctx.fillRect(68, 100, 120, 5);
+        } else if (p.faceDetail === 'mask') {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(56, 138, 144, 88);
+        } else if (p.faceDetail === 'tattoos') {
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(128, 56, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-    }
-  });
+    },
+    size
+  );
 }
 
 function makeStandardMat(
@@ -553,213 +669,653 @@ function buildHumanHeadFeatures(
   }
 }
 
+function makeBeastFurBumpTexture(p: VisualProfileShape): THREE.CanvasTexture {
+  const isReptile =
+    p.pattern === 'scales' || p.beastArchetype === 'dragon' || p.beastArchetype === 'chameleon';
+  const isChitin = p.pattern === 'chitin' || p.beastArchetype === 'beetle';
+  const key = `beast_fur_bump_v1:${isReptile ? 'scale' : isChitin ? 'chitin' : 'fur'}`;
+  const tex = getOrMakeCanvasTexture(
+    key,
+    (ctx, S) => {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, S, S);
+      if (isReptile) {
+        for (let row = 0; row < 20; row += 1) {
+          const py = row * (S / 18);
+          for (let col = 0; col < 18; col += 1) {
+            const px = col * (S / 16) + (row % 2 === 0 ? S / 32 : 0);
+            const g = ctx.createRadialGradient(px, py - 2, 1, px, py, 9);
+            g.addColorStop(0, '#e5e5e5');
+            g.addColorStop(0.75, '#787878');
+            g.addColorStop(1, '#262626');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(px, py, 8.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (isChitin) {
+        ctx.strokeStyle = '#242424';
+        ctx.lineWidth = 4;
+        for (let y = 24; y < S; y += 36) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.quadraticCurveTo(S * 0.5, y + 12, S, y);
+          ctx.stroke();
+          ctx.strokeStyle = '#d8d8d8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, y + 3);
+          ctx.quadraticCurveTo(S * 0.5, y + 15, S, y + 3);
+          ctx.stroke();
+          ctx.strokeStyle = '#242424';
+          ctx.lineWidth = 4;
+        }
+      } else {
+        // Directional layered guard-hair & undercoat heightfield strands
+        for (let i = 0; i < 620; i += 1) {
+          const fx = ((i * 53) % (S - 8)) + 4;
+          const fy = ((i * 89) % (S - 18)) + 6;
+          const sway = (((i * 19) % 11) - 5) * 1.3;
+          const len = 11 + (i % 4) * 4;
+          ctx.strokeStyle = i % 3 === 0 ? 'rgba(242,242,242,0.72)' : i % 3 === 1 ? 'rgba(38,38,38,0.68)' : 'rgba(196,196,196,0.58)';
+          ctx.lineWidth = i % 4 === 0 ? 2.1 : 1.35;
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          ctx.quadraticCurveTo(fx + sway * 0.6, fy + len * 0.5, fx + sway, fy + len);
+          ctx.stroke();
+        }
+      }
+    },
+    256
+  );
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
 function buildBeastHeadAndAnatomy(
-  head: THREE.Group,
+  head: THREE.Object3D,
   joints: RigJoints,
   p: VisualProfileShape,
   furMat: THREE.Material,
   secMat: THREE.Material,
   glowMat: THREE.Material,
   metalMat: THREE.Material,
-  flatShading: boolean
+  fangMat: THREE.Material,
+  mawMat: THREE.Material,
+  flatShading: boolean,
+  isRealisticDcc = false
 ): void {
   const seg = flatShading ? 7 : 12;
+  const eyeX = isRealisticDcc ? 0.041 : 0.056;
+  const eyeY = isRealisticDcc ? 0.042 : 0.036;
+  const eyeZ = isRealisticDcc ? 0.106 : 0.119;
+  const cheekX = isRealisticDcc ? 0.092 : 0.126;
 
-  // Predator glowing eye accents & brow ridges on head
+  // Predator 3D glowing eye orbs + fierce supraorbital brow ridges + lateral cheek fur tufts
   for (const s of [-1, 1]) {
-    const eyeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), glowMat);
-    eyeOrb.scale.set(1.2, 0.75, 0.9);
-    eyeOrb.position.set(s * 0.056, 0.036, 0.118);
+    const eyeOrb = new THREE.Mesh(new THREE.SphereGeometry(isRealisticDcc ? 0.02 : 0.024, 9, 7), glowMat);
+    eyeOrb.name = `${p.id}_beast_eye_orb`;
+    eyeOrb.scale.set(1.22, 0.72, 0.92);
+    eyeOrb.position.set(s * eyeX, eyeY, eyeZ);
     head.add(eyeOrb);
+
+    const brow = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.098, 5), secMat);
+    brow.name = `${p.id}_fur_brow`;
+    brow.position.set(s * (eyeX + 0.004), eyeY + 0.028, eyeZ + 0.002);
+    brow.rotation.z = s * 1.25;
+    brow.rotation.x = 0.35;
+    head.add(brow);
+
+    if (p.beastArchetype !== 'beetle' && p.beastArchetype !== 'chameleon' && p.beastArchetype !== 'avian') {
+      for (let k = 0; k < 2; k += 1) {
+        const cheekTuft = new THREE.Mesh(new THREE.ConeGeometry(0.03 - k * 0.006, 0.115, 5), k === 0 ? furMat : secMat);
+        cheekTuft.name = `${p.id}_fur_cheek`;
+        cheekTuft.position.set(s * (cheekX + k * 0.014), -0.008 - k * 0.026, 0.03 - k * 0.02);
+        cheekTuft.rotation.z = -s * (1.15 + k * 0.22);
+        cheekTuft.rotation.y = -s * 0.35;
+        head.add(cheekTuft);
+      }
+    }
   }
 
-  // Dorsal fur ruff / neck mane around beast shoulders
-  const furRuff = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.052, 8, seg), secMat);
+  // Layered Shoulder Fur Ruff + Cascading Dorsal Spine Hackles along upper back
+  const furRuff = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.056, 8, seg), secMat);
+  furRuff.name = `${p.id}_fur_ruff`;
   furRuff.rotation.x = Math.PI / 2 - 0.18;
   furRuff.position.set(0, 0.45, -0.01);
   joints.torso.add(furRuff);
 
-  // Snout / Two-part Jaw / Beak / Trunk
+  for (let h = 0; h < 4; h += 1) {
+    const dorsalSpike = new THREE.Mesh(
+      new THREE.ConeGeometry(0.038 - h * 0.005, 0.15 - h * 0.018, 5),
+      p.beastArchetype === 'dragon' || p.beastArchetype === 'chameleon' ? glowMat : h % 2 === 0 ? furMat : secMat
+    );
+    dorsalSpike.name = `${p.id}_fur_dorsal`;
+    dorsalSpike.position.set(0, 0.43 - h * 0.095, -0.145 + h * 0.012);
+    dorsalSpike.rotation.x = -0.88;
+    joints.torso.add(dorsalSpike);
+  }
+
+  // Articulated Two-Part Snout / Saber-Fang Hinged Jaw / Beak / Trunk
   if (p.beastArchetype === 'avian') {
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.21, seg), secMat);
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, -0.01, 0.17);
-    head.add(beak);
+    const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.21, seg), secMat);
+    upperBeak.name = `${p.id}_claw_beak`;
+    upperBeak.rotation.x = Math.PI * 0.52;
+    upperBeak.position.set(0, 0.005, 0.18);
+    head.add(upperBeak);
+
+    const jawPivot = new THREE.Group();
+    jawPivot.position.set(0, -0.032, 0.08);
+    const lowerBeak = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.16, seg), secMat);
+    lowerBeak.name = `${p.id}_claw_beak_low`;
+    lowerBeak.rotation.x = Math.PI * 0.55;
+    lowerBeak.position.set(0, -0.008, 0.085);
+    jawPivot.add(lowerBeak);
+    head.add(jawPivot);
+    joints.jaw = jawPivot;
+
     for (let i = -1; i <= 1; i += 1) {
-      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.22, 6), glowMat);
-      crest.position.set(i * 0.052, 0.175, -0.04);
-      crest.rotation.x = -0.5;
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.24, 6), i === 0 ? glowMat : secMat);
+      crest.position.set(i * 0.052, 0.18, -0.04);
+      crest.rotation.x = -0.55;
       head.add(crest);
     }
   } else if (p.beastArchetype === 'elephant') {
     for (const s of [-1, 1]) {
+      const earPivot = new THREE.Group();
+      earPivot.position.set(s * 0.12, 0.04, -0.01);
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.2, seg, 8), furMat);
-      ear.scale.set(0.24, 1.18, 0.88);
-      ear.position.set(s * 0.19, 0.03, -0.02);
-      ear.rotation.y = -s * 0.35;
-      head.add(ear);
+      ear.name = `${p.id}_fur_ear`;
+      ear.scale.set(0.22, 1.2, 0.9);
+      ear.position.set(s * 0.08, -0.01, -0.01);
+      ear.rotation.y = -s * 0.32;
+      earPivot.add(ear);
+      head.add(earPivot);
+      if (s === 1) joints.earL = earPivot;
+      else joints.earR = earPivot;
     }
+    const trunkPivot = new THREE.Group();
+    trunkPivot.position.set(0, 0.02, 0.12);
     const trunk1 = new THREE.Mesh(
-      makeSculptedLimbGeom([[0.06, 0], [0.05, -0.12], [0.042, -0.24]], seg),
+      makeSculptedLimbGeom([[0.062, 0], [0.052, -0.12], [0.042, -0.24]], seg),
       furMat
     );
-    trunk1.position.set(0, 0.02, 0.13);
     trunk1.rotation.x = 0.72;
     const trunk2 = new THREE.Mesh(
-      makeSculptedLimbGeom([[0.042, 0], [0.034, -0.11], [0.024, -0.21]], seg),
+      makeSculptedLimbGeom([[0.042, 0], [0.034, -0.12], [0.024, -0.22]], seg),
       furMat
     );
-    trunk2.position.set(0, -0.13, 0.27);
-    trunk2.rotation.x = 0.15;
-    head.add(trunk1, trunk2);
-    const rightTusk = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.26, 8), secMat);
-    rightTusk.position.set(-0.075, -0.06, 0.21);
-    rightTusk.rotation.x = Math.PI * 0.42;
-    const leftTuskBroken = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.03, 0.11, 8), secMat);
-    leftTuskBroken.position.set(0.075, -0.05, 0.16);
-    leftTuskBroken.rotation.x = Math.PI * 0.42;
+    trunk2.position.set(0, -0.15, 0.15);
+    trunk2.rotation.x = 0.18;
+    trunkPivot.add(trunk1, trunk2);
+    head.add(trunkPivot);
+    joints.jaw = trunkPivot;
+
+    const rightTusk = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.28, 8), fangMat);
+    rightTusk.name = `${p.id}_tusk`;
+    rightTusk.position.set(-0.078, -0.055, 0.21);
+    rightTusk.rotation.x = Math.PI * 0.4;
+    const leftTuskBroken = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.03, 0.12, 8), fangMat);
+    leftTuskBroken.name = `${p.id}_tusk_broken`;
+    leftTuskBroken.position.set(0.078, -0.05, 0.16);
+    leftTuskBroken.rotation.x = Math.PI * 0.4;
     head.add(rightTusk, leftTuskBroken);
   } else {
-    const snoutLen = p.beastArchetype === 'dragon' || p.beastArchetype === 'lupine' ? 0.21 : 0.15;
-    const upperMuzzle = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.068, snoutLen), furMat);
-    upperMuzzle.position.set(0, -0.005, 0.13);
-    const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.042, snoutLen * 0.88), secMat);
-    lowerJaw.position.set(0, -0.06, 0.12);
-    lowerJaw.rotation.x = 0.18;
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.026, 7, 6), glowMat);
-    nose.position.set(0, 0.024, 0.13 + snoutLen * 0.46);
-    head.add(upperMuzzle, lowerJaw, nose);
+    const snoutLen =
+      p.beastArchetype === 'dragon' || p.beastArchetype === 'lupine' ? 0.21 : 0.155;
+    // Sculpted tapered upper muzzle bridge + wet dark rhinarium nose + saber upper canines
+    const upperMuzzle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.044, 0.064, snoutLen, 8),
+      furMat
+    );
+    upperMuzzle.name = `${p.id}_fur_snout`;
+    upperMuzzle.rotation.x = Math.PI / 2;
+    upperMuzzle.scale.set(1.12, 1.0, 0.78);
+    upperMuzzle.position.set(0, -0.004, 0.12 + snoutLen * 0.22);
+
+    const noseLeather = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 7), mawMat);
+    noseLeather.scale.set(1.18, 0.85, 0.9);
+    noseLeather.position.set(0, 0.018, 0.12 + snoutLen * 0.68);
+    head.add(upperMuzzle, noseLeather);
+
+    // Upper curved saber canine fangs + incisors
+    for (const s of [-1, 1]) {
+      const upperFang = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.052, 6), fangMat);
+      upperFang.name = `${p.id}_fang_upper`;
+      upperFang.position.set(s * 0.036, -0.038, 0.115 + snoutLen * 0.45);
+      upperFang.rotation.x = Math.PI * 0.96;
+      upperFang.rotation.z = s * 0.08;
+      head.add(upperFang);
+    }
+
+    // Articulated Hinged Lower Jaw with Crimson Inner Maw, Tongue & Lower Fangs
+    const jawPivot = new THREE.Group();
+    jawPivot.position.set(0, -0.042, 0.065);
+
+    const lowerJaw = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.05, snoutLen * 0.88, 8),
+      secMat
+    );
+    lowerJaw.name = `${p.id}_fur_jaw`;
+    lowerJaw.rotation.x = Math.PI / 2;
+    lowerJaw.scale.set(1.06, 1.0, 0.62);
+    lowerJaw.position.set(0, -0.012, snoutLen * 0.42);
+
+    const innerMaw = new THREE.Mesh(
+      new THREE.BoxGeometry(0.066, 0.016, snoutLen * 0.72),
+      mawMat
+    );
+    innerMaw.position.set(0, 0.004, snoutLen * 0.4);
+
+    const chinTuft = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.075, 5), furMat);
+    chinTuft.name = `${p.id}_fur_chin`;
+    chinTuft.position.set(0, -0.034, snoutLen * 0.55);
+    chinTuft.rotation.x = Math.PI * 0.82;
+
+    jawPivot.add(lowerJaw, innerMaw, chinTuft);
+    for (const s of [-1, 1]) {
+      const lowerFang = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.036, 5), fangMat);
+      lowerFang.name = `${p.id}_fang_lower`;
+      lowerFang.position.set(s * 0.028, 0.014, snoutLen * 0.62);
+      lowerFang.rotation.x = 0.14;
+      jawPivot.add(lowerFang);
+    }
+    jawPivot.rotation.x = 0.14;
+    head.add(jawPivot);
+    joints.jaw = jawPivot;
   }
 
-  // Ears / Horns / Lion Mane / Beetle Y-Horn
+  // Articulated Ears / Horns / Royal Lion Mane / Beetle Y-Horn
   if (p.beastArchetype === 'lagomorph') {
-    for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.3, 4, 8), furMat);
-      ear.position.set(s * 0.078, 0.28, -0.02);
-      ear.rotation.z = s * 0.14;
-      ear.rotation.x = -0.15;
-      head.add(ear);
+    if (!isRealisticDcc) {
+      for (const s of [-1, 1]) {
+        const earPivot = new THREE.Group();
+        earPivot.position.set(s * 0.068, 0.13, -0.01);
+        const earOuter = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.28, 4, 8), furMat);
+        earOuter.name = `${p.id}_fur_ear`;
+        earOuter.scale.set(0.88, 1.0, 0.52);
+        earOuter.position.set(s * 0.012, 0.16, -0.01);
+        const earInner = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.22, 4, 6), secMat);
+        earInner.scale.set(0.85, 1.0, 0.35);
+        earInner.position.set(s * 0.012, 0.16, 0.012);
+        earPivot.add(earOuter, earInner);
+        earPivot.rotation.z = -s * 0.12;
+        earPivot.rotation.x = -0.14;
+        head.add(earPivot);
+        if (s === 1) joints.earL = earPivot;
+        else joints.earR = earPivot;
+      }
     }
   } else if (p.beastArchetype === 'beetle') {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.042, 0.27, 8), secMat);
-    stem.position.set(0, 0.19, 0.11);
-    stem.rotation.x = 0.55;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.044, 0.29, 8), metalMat);
+    stem.name = `${p.id}_claw_horn`;
+    stem.position.set(0, 0.16, 0.11);
+    stem.rotation.x = 0.58;
     head.add(stem);
     for (const s of [-1, 1]) {
-      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.15, 7), glowMat);
-      prong.position.set(s * 0.042, 0.31, 0.18);
-      prong.rotation.z = -s * 0.45;
-      prong.rotation.x = 0.4;
+      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.16, 7), glowMat);
+      prong.position.set(s * 0.046, 0.29, 0.185);
+      prong.rotation.z = -s * 0.48;
+      prong.rotation.x = 0.42;
       head.add(prong);
     }
   } else if (p.id === 'gado') {
-    const mane = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.076, 8, 16), secMat);
-    mane.position.set(0, 0.01, -0.02);
-    head.add(mane);
+    // Royal Multi-Spike Sculpted Lion Mane Crown + Rounded Lion Ears
+    const maneRing = new THREE.Mesh(new THREE.TorusGeometry(isRealisticDcc ? 0.165 : 0.185, 0.072, 9, 16), secMat);
+    maneRing.name = `${p.id}_fur_mane`;
+    maneRing.position.set(0, 0.02, -0.025);
+    head.add(maneRing);
+    for (let m = 0; m < 12; m += 1) {
+      const ang = (m / 12) * Math.PI * 2;
+      const rad = isRealisticDcc ? 0.18 : 0.2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.185, 5), m % 2 === 0 ? secMat : furMat);
+      spike.name = `${p.id}_fur_mane_tuft`;
+      spike.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad + 0.02, -0.038);
+      spike.rotation.z = ang - Math.PI / 2;
+      spike.rotation.x = -0.25;
+      head.add(spike);
+    }
+    if (!isRealisticDcc) {
+      for (const s of [-1, 1]) {
+        const earPivot = new THREE.Group();
+        earPivot.position.set(s * 0.12, 0.13, 0.01);
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), furMat);
+        ear.scale.set(0.9, 1.0, 0.55);
+        earPivot.add(ear);
+        head.add(earPivot);
+        if (s === 1) joints.earL = earPivot;
+        else joints.earR = earPivot;
+      }
+    }
   } else if (p.beastArchetype === 'boar') {
     for (const s of [-1, 1]) {
-      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.17, 8), secMat);
-      tusk.position.set(s * 0.07, -0.02, 0.18);
-      tusk.rotation.z = s * 0.4;
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.19, 8), fangMat);
+      tusk.name = `${p.id}_tusk`;
+      tusk.position.set(s * 0.068, -0.022, 0.178);
+      tusk.rotation.z = -s * 0.36;
+      tusk.rotation.x = 0.28;
       head.add(tusk);
     }
   } else if (p.beastArchetype === 'dragon' || p.beastArchetype === 'chimera' || p.beastArchetype === 'unborn') {
     for (const s of [-1, 1]) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.26, 7), secMat);
-      horn.position.set(s * 0.092, 0.18, -0.06);
-      horn.rotation.x = -0.55;
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.26, 7), fangMat);
+      horn.name = `${p.id}_horn`;
+      horn.position.set(s * 0.086, 0.175, -0.05);
+      horn.rotation.x = -0.58;
       horn.rotation.z = -s * 0.28;
-      head.add(horn);
+      const whisker = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.18, 5), glowMat);
+      whisker.position.set(s * 0.062, -0.01, 0.205);
+      whisker.rotation.z = -s * 0.85;
+      whisker.rotation.x = 0.35;
+      head.add(horn, whisker);
     }
   } else if (p.beastArchetype === 'chameleon') {
-    const casque = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.25, 7), secMat);
-    casque.position.set(0, 0.18, -0.06);
-    casque.rotation.x = -0.45;
+    const casque = new THREE.Mesh(new THREE.ConeGeometry(0.094, 0.26, 7), secMat);
+    casque.name = `${p.id}_scale_casque`;
+    casque.position.set(0, 0.17, -0.058);
+    casque.rotation.x = -0.48;
     head.add(casque);
-  } else if (p.beastArchetype !== 'elephant' && p.beastArchetype !== 'avian') {
-    const earH = p.beastArchetype === 'chiroptera' ? 0.23 : 0.16;
+  }
+
+  // Default Articulated Predator Ears (Wolf, Tiger, Leopard, Cat, Fox, Bat, Mole)
+  if (
+    !isRealisticDcc &&
+    !joints.earL &&
+    p.beastArchetype !== 'elephant' &&
+    p.beastArchetype !== 'avian' &&
+    p.beastArchetype !== 'beetle' &&
+    p.beastArchetype !== 'chameleon'
+  ) {
+    const earH = p.beastArchetype === 'chiroptera' ? 0.24 : 0.175;
     for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.048, earH, 6), furMat);
-      ear.position.set(s * 0.098, 0.165, -0.01);
-      ear.rotation.z = -s * 0.24;
-      head.add(ear);
+      const earPivot = new THREE.Group();
+      earPivot.position.set(s * 0.088, 0.115, -0.01);
+      const earOuter = new THREE.Mesh(new THREE.ConeGeometry(0.048, earH, 6), furMat);
+      earOuter.name = `${p.id}_fur_ear`;
+      earOuter.scale.set(0.92, 1.0, 0.58);
+      earOuter.position.set(s * 0.01, earH * 0.46, 0);
+      const earInner = new THREE.Mesh(new THREE.ConeGeometry(0.028, earH * 0.72, 5), secMat);
+      earInner.scale.set(0.85, 1.0, 0.32);
+      earInner.position.set(s * 0.01, earH * 0.42, 0.014);
+      earPivot.add(earOuter, earInner);
+      earPivot.rotation.z = -s * 0.22;
+      head.add(earPivot);
+      if (s === 1) joints.earL = earPivot;
+      else joints.earR = earPivot;
     }
   }
 
-  // Claws / Mole Drills / Arm Scythes on sculpted beast gauntlets
-  if (p.clawStyle === 'moleBlades' || p.clawStyle === 'armScythes') {
-    const count = p.clawStyle === 'moleBlades' ? 3 : 1;
-    const len = p.clawStyle === 'armScythes' ? 0.44 : 0.24;
-    for (const elbow of [joints.elbowL, joints.elbowR]) {
+  // Forearm Fur Fringes & Curved 4-Talon Beast Claws / Mole Drills / Arm Scythes
+  const bladeOffsetY = isRealisticDcc ? -0.43 : -0.37;
+  for (const [idx, elbow] of [joints.elbowL, joints.elbowR].entries()) {
+    const sideSign = idx === 0 ? 1 : -1;
+    for (let fIdx = 0; fIdx < 2; fIdx += 1) {
+      const fringe = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.11, 5), secMat);
+      fringe.name = `${p.id}_fur_fringe`;
+      fringe.position.set(sideSign * 0.032, -0.08 - fIdx * 0.075, -0.038);
+      fringe.rotation.x = -2.35;
+      elbow.add(fringe);
+    }
+
+    if (p.clawStyle === 'moleBlades' || p.clawStyle === 'armScythes') {
+      const count = p.clawStyle === 'moleBlades' ? 3 : 1;
+      const len = p.clawStyle === 'armScythes' ? 0.45 : 0.25;
       for (let i = 0; i < count; i += 1) {
         const blade = new THREE.Mesh(
           new THREE.ConeGeometry(0.026, len, 6),
           p.clawStyle === 'moleBlades' ? metalMat : glowMat
         );
-        blade.position.set((i - (count - 1) / 2) * 0.034, -0.37, 0.04);
-        blade.rotation.x = Math.PI;
+        blade.name = `${p.id}_claw_blade`;
+        blade.position.set((i - (count - 1) / 2) * 0.034, bladeOffsetY, 0.042);
+        blade.rotation.x = Math.PI * 0.96;
         elbow.add(blade);
       }
-    }
-  } else {
-    for (const elbow of [joints.elbowL, joints.elbowR]) {
-      for (let i = -1; i <= 1; i += 1) {
-        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.125, 5), secMat);
-        claw.position.set(i * 0.026, -0.33, 0.03);
-        claw.rotation.x = Math.PI;
+    } else if (!isRealisticDcc) {
+      for (let i = -1.5; i <= 1.5; i += 1) {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.135, 5), fangMat);
+        claw.name = `${p.id}_claw_talon`;
+        claw.position.set(i * 0.021, -0.335, 0.036);
+        claw.rotation.x = Math.PI * 0.91;
         elbow.add(claw);
       }
     }
   }
 
-  // Wings (Jenny vampire bat, Cronos phoenix, Reiji crow, Uranus chimera)
+  // 2-Joint Biological Ribbed Wings (Jenny vampire bat, Cronos phoenix, Reiji crow, Uranus chimera)
   if (p.hasWings) {
-    const wingMat = p.id === 'cronos' ? glowMat : furMat;
-    const createWing = (dir: number) => {
-      const wg = new THREE.Group();
-      wg.position.set(dir * 0.12, 0.36, -0.14);
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.36, 0.03), wingMat);
-      blade.position.set(dir * 0.38, 0.1, -0.05);
-      blade.rotation.z = dir * 0.25;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.44, 6), secMat);
-      tip.position.set(dir * 0.74, 0.22, -0.05);
-      tip.rotation.z = -dir * Math.PI * 0.42;
-      wg.add(blade, tip);
-      joints.torso.add(wg);
-      return wg;
+    const isFiery = p.id === 'cronos' || p.id === 'uranus';
+    const wingMembraneMat = isFiery ? glowMat : furMat;
+    const wingY = isRealisticDcc ? 0.30 : 0.37;
+    const createArticulatedWing = (dir: number) => {
+      const innerPivot = new THREE.Group();
+      innerPivot.position.set(dir * 0.105, wingY, -0.12);
+
+      // Inner humerus bone spar + inner feather/membrane fan
+      const innerBone = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.42, 7), secMat);
+      innerBone.rotation.z = -dir * Math.PI * 0.38;
+      innerBone.position.set(dir * 0.19, 0.08, -0.02);
+      innerPivot.add(innerBone);
+
+      for (let f = 0; f < 3; f += 1) {
+        const innerFeather = new THREE.Mesh(
+          new THREE.ConeGeometry(0.075, 0.42 - f * 0.05, 5),
+          wingMembraneMat
+        );
+        innerFeather.name = `${p.id}_wing_inner`;
+        innerFeather.scale.set(1.0, 1.0, 0.24);
+        innerFeather.position.set(dir * (0.12 + f * 0.11), -0.08 + f * 0.04, -0.03);
+        innerFeather.rotation.z = Math.PI + dir * 0.18;
+        innerPivot.add(innerFeather);
+      }
+
+      // Outer Wing Wrist Joint + 4 Long Swept Primary Feathers / Bat Wing Fingers
+      const outerPivot = new THREE.Group();
+      outerPivot.position.set(dir * 0.38, 0.16, -0.04);
+      const thumbClaw = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.09, 5), fangMat);
+      thumbClaw.position.set(0, 0.06, 0.02);
+      outerPivot.add(thumbClaw);
+
+      for (let pIdx = 0; pIdx < 4; pIdx += 1) {
+        const primLen = 0.56 - pIdx * 0.07;
+        const primary = new THREE.Mesh(
+          new THREE.ConeGeometry(0.068 - pIdx * 0.008, primLen, 5),
+          pIdx === 0 ? secMat : wingMembraneMat
+        );
+        primary.name = `${p.id}_wing_primary`;
+        primary.scale.set(1.0, 1.0, 0.22);
+        primary.position.set(dir * (0.22 + pIdx * 0.04), 0.04 - pIdx * 0.09, -0.01);
+        primary.rotation.z = -dir * (Math.PI * 0.44 + pIdx * 0.14);
+        outerPivot.add(primary);
+      }
+
+      innerPivot.add(outerPivot);
+      joints.torso.add(innerPivot);
+      return { innerPivot, outerPivot };
     };
-    joints.wingL = createWing(1);
-    joints.wingR = createWing(-1);
+
+    const wL = createArticulatedWing(1);
+    const wR = createArticulatedWing(-1);
+    joints.wingL = wL.innerPivot;
+    joints.wingR = wR.innerPivot;
+    joints.wingOuterL = wL.outerPivot;
+    joints.wingOuterR = wR.outerPivot;
   }
 
-  // Tail(s) (1 standard / dragon serpent / chameleon curl, or 9 for Mana!)
+  // 3-Segment Articulated S-Curve Whip Tail (or 9 Individually Articulated Kitsune Tails for Mana!)
   if (p.tailCount > 0) {
     const tailRoot = new THREE.Group();
-    tailRoot.position.set(0, -0.02, -0.13);
+    tailRoot.position.set(0, isRealisticDcc ? -0.038 : -0.015, -0.118);
+    const tailSegs: THREE.Object3D[] = [];
+
     if (p.tailCount === 9) {
       for (let i = -4; i <= 4; i += 1) {
-        const t = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.66, 7), i % 2 === 0 ? glowMat : furMat);
-        t.position.set(i * 0.095, 0.19 + Math.cos(i * 0.4) * 0.12, -0.29);
-        t.rotation.x = -Math.PI * 0.38;
-        t.rotation.z = -i * 0.22;
-        tailRoot.add(t);
+        const tPivot = new THREE.Group();
+        tPivot.position.set(i * 0.032, 0.02, 0);
+        tPivot.rotation.y = i * 0.18;
+        tPivot.rotation.x = 0.25 + Math.abs(i) * 0.05;
+        const plume = new THREE.Mesh(
+          makeSculptedLimbGeom([[0.026, 0], [0.058, -0.24], [0.044, -0.46], [0.01, -0.64]], 8),
+          Math.abs(i) % 2 === 0 ? furMat : secMat
+        );
+        plume.name = `${p.id}_fur_tail`;
+        plume.rotation.x = -Math.PI * 0.62;
+        const tipGlow = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.15, 6), glowMat);
+        tipGlow.position.set(0, 0.24, -0.58);
+        tipGlow.rotation.x = -Math.PI * 0.62;
+        tPivot.add(plume, tipGlow);
+        tailRoot.add(tPivot);
+        tailSegs.push(tPivot);
       }
     } else {
-      const tLen = p.beastArchetype === 'dragon' ? 0.98 : 0.66;
-      const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.058, tLen, 8), furMat);
-      tailMesh.position.set(0, 0.1, -tLen * 0.42);
-      tailMesh.rotation.x = -Math.PI * 0.35;
-      tailRoot.add(tailMesh);
-      if (p.beastArchetype === 'chameleon') {
-        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.034, 7, 14), secMat);
-        coil.position.set(0, 0.22, -0.44);
-        coil.rotation.y = Math.PI / 2;
-        tailRoot.add(coil);
+      const totalLen = p.beastArchetype === 'dragon' ? 0.96 : p.beastArchetype === 'lagomorph' ? 0.24 : 0.72;
+      if (p.beastArchetype === 'lagomorph') {
+        // Fluffy sculpted bunny cottontail puff
+        const puffPivot = new THREE.Group();
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), furMat);
+        puff.name = `${p.id}_fur_tail`;
+        puff.position.set(0, 0.03, -0.07);
+        puffPivot.add(puff);
+        tailRoot.add(puffPivot);
+        tailSegs.push(puffPivot);
+      } else {
+        const segLen = totalLen / 3;
+        let parentNode: THREE.Object3D = tailRoot;
+        for (let sIdx = 0; sIdx < 3; sIdx += 1) {
+          const segPivot = new THREE.Group();
+          if (sIdx > 0) {
+            segPivot.position.set(0, 0, -segLen * 0.9);
+          }
+          const rad = 0.048 - sIdx * 0.01;
+          const segCap = new THREE.Mesh(
+            new THREE.CapsuleGeometry(rad, segLen * 0.72, 4, 8),
+            sIdx === 2 && (p.id === 'yugo' || p.id === 'gado') ? secMat : furMat
+          );
+          segCap.name = `${p.id}_fur_tail_seg`;
+          segCap.rotation.x = -Math.PI / 2;
+          segCap.position.set(0, 0, -segLen * 0.46);
+          segPivot.add(segCap);
+
+          if (sIdx === 2) {
+            if (p.beastArchetype === 'chameleon') {
+              const coil = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.028, 7, 14), secMat);
+              coil.position.set(0, 0.06, -segLen);
+              coil.rotation.y = Math.PI / 2;
+              segPivot.add(coil);
+            } else if (p.beastArchetype === 'dragon') {
+              const fin = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.2, 5), glowMat);
+              fin.position.set(0, 0.02, -segLen - 0.06);
+              fin.rotation.x = -Math.PI / 2;
+              segPivot.add(fin);
+            } else {
+              // Plush organic teardrop fur brush tuft
+              const tuftCore = new THREE.Mesh(new THREE.SphereGeometry(0.046, 9, 8), secMat);
+              tuftCore.name = `${p.id}_fur_tail_tip`;
+              tuftCore.scale.set(0.95, 0.95, 2.25);
+              tuftCore.position.set(0, 0, -segLen - 0.045);
+              segPivot.add(tuftCore);
+              for (const side of [-1, 0, 1]) {
+                const wisp = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 5), secMat);
+                wisp.name = `${p.id}_fur_tail_wisp`;
+                wisp.position.set(side * 0.018, Math.abs(side) * 0.008, -segLen - 0.095);
+                wisp.rotation.x = -Math.PI / 2 + 0.12;
+                wisp.rotation.y = -side * 0.22;
+                segPivot.add(wisp);
+              }
+            }
+          }
+
+          parentNode.add(segPivot);
+          tailSegs.push(segPivot);
+          parentNode = segPivot;
+        }
       }
     }
     joints.hips.add(tailRoot);
     joints.tailRoot = tailRoot;
+    joints.tailSegs = tailSegs;
   }
+}
+
+function graftZoanthropeBeastAnatomyOnRealisticDcc(
+  joints: RigJoints,
+  p: VisualProfileShape,
+  flatShading: boolean,
+  hitFlashMeshes: EmissiveFlashMaterial[]
+): void {
+  const surfTex = makeSurfaceTexture(p, true);
+  const furBump = makeBeastFurBumpTexture(p);
+  const localFlash: THREE.MeshStandardMaterial[] = [];
+
+  const furMat = makeStandardMat(p.furPrimary, {
+    tex: surfTex,
+    roughness: 0.56,
+    flatShading,
+    trackFlash: localFlash,
+  });
+  furMat.name = `${p.id}_fur_graft`;
+  furMat.bumpMap = furBump;
+  furMat.bumpScale = 0.026;
+
+  const secMat = makeStandardMat(p.furSecondary, {
+    roughness: 0.48,
+    flatShading,
+    trackFlash: localFlash,
+  });
+  secMat.name = `${p.id}_fur_sec_graft`;
+  secMat.bumpMap = furBump;
+  secMat.bumpScale = 0.02;
+
+  const metalMat = makeStandardMat('#cbd5e1', {
+    roughness: 0.2,
+    metalness: 0.88,
+    flatShading,
+    trackFlash: localFlash,
+  });
+  metalMat.name = `${p.id}_metal_graft`;
+
+  const fangMat = makeStandardMat('#fef9e7', {
+    roughness: 0.24,
+    metalness: 0.22,
+    flatShading,
+    trackFlash: localFlash,
+  });
+  fangMat.name = `${p.id}_fang_graft`;
+
+  const mawMat = makeStandardMat('#3f0d16', {
+    roughness: 0.34,
+    metalness: 0.05,
+    flatShading,
+    trackFlash: localFlash,
+  });
+  mawMat.name = `${p.id}_maw_graft`;
+
+  const glowMat = new THREE.MeshStandardMaterial({
+    name: `${p.id}_eyes_glow_graft`,
+    color: new THREE.Color(p.eyeGlowColor),
+    emissive: new THREE.Color(p.eyeGlowColor),
+    emissiveIntensity: 0.85,
+    roughness: 0.15,
+    flatShading,
+  });
+  glowMat.userData = { preserveBeastGlow: true };
+
+  hitFlashMeshes.push(...localFlash);
+
+  buildBeastHeadAndAnatomy(
+    joints.head,
+    joints,
+    p,
+    furMat,
+    secMat,
+    glowMat,
+    metalMat,
+    fangMat,
+    mawMat,
+    flatShading,
+    true
+  );
 }
 
 export function buildProceduralFighterRig(
@@ -773,12 +1329,19 @@ export function buildProceduralFighterRig(
 
   const surfTex = makeSurfaceTexture(p, isBeast);
   const faceTex = makeFaceTexture(p, isBeast);
+  const furBump = isBeast ? makeBeastFurBumpTexture(p) : null;
 
   const skinMat = makeStandardMat(isBeast ? p.furPrimary : p.skinColor, {
     roughness: isBeast ? 0.62 : 0.48,
     flatShading,
     trackFlash: hitFlashMeshes,
   });
+  skinMat.name = isBeast ? `${p.id}_fur_skin` : `${p.id}_skin`;
+  if (furBump) {
+    skinMat.bumpMap = furBump;
+    skinMat.bumpScale = 0.022;
+  }
+
   const torsoMat = makeStandardMat(isBeast ? p.furPrimary : p.topColor, {
     tex: surfTex,
     roughness: isBeast && p.pattern === 'metallic' ? 0.25 : 0.52,
@@ -786,67 +1349,122 @@ export function buildProceduralFighterRig(
     flatShading,
     trackFlash: hitFlashMeshes,
   });
-  const pantsMat = makeStandardMat(isBeast ? p.furPrimary : p.pantsColor, { flatShading, trackFlash: hitFlashMeshes });
+  torsoMat.name = isBeast
+    ? p.pattern === 'metallic'
+      ? `${p.id}_metal_armor`
+      : `${p.id}_fur_torso`
+    : `${p.id}_cloth_top`;
+  if (furBump && p.pattern !== 'metallic') {
+    torsoMat.bumpMap = furBump;
+    torsoMat.bumpScale = 0.026;
+  }
+
+  const pantsMat = makeStandardMat(isBeast ? p.furPrimary : p.pantsColor, {
+    tex: isBeast ? surfTex : null,
+    flatShading,
+    trackFlash: hitFlashMeshes,
+  });
+  pantsMat.name = isBeast ? `${p.id}_fur_legs` : `${p.id}_cloth_pants`;
+  if (furBump && p.pattern !== 'metallic') {
+    pantsMat.bumpMap = furBump;
+    pantsMat.bumpScale = 0.024;
+  }
+
   const gloveMat = makeStandardMat(isBeast ? p.furSecondary : p.gloveColor, {
     roughness: 0.4,
     metalness: 0.18,
     flatShading,
     trackFlash: hitFlashMeshes,
   });
+  gloveMat.name = isBeast ? `${p.id}_fur_paws` : `${p.id}_glove`;
+
   const bootMat = makeStandardMat(isBeast ? p.furPrimary : p.bootColor, {
     roughness: 0.42,
     metalness: 0.2,
     flatShading,
     trackFlash: hitFlashMeshes,
   });
+  bootMat.name = isBeast ? `${p.id}_fur_hindpaw` : `${p.id}_boot`;
+
   const hairMat = makeStandardMat(p.hairColor, { roughness: 0.6, flatShading, trackFlash: hitFlashMeshes });
+  hairMat.name = `${p.id}_hair`;
+
   const accentMat = makeStandardMat(p.accentColor, {
     roughness: 0.35,
     metalness: 0.38,
     flatShading,
     trackFlash: hitFlashMeshes,
   });
-  const furMat = makeStandardMat(p.furPrimary, { tex: surfTex, roughness: 0.56, flatShading, trackFlash: hitFlashMeshes });
+  accentMat.name = `${p.id}_metal_accent`;
+
+  const furMat = makeStandardMat(p.furPrimary, { tex: surfTex, roughness: 0.54, flatShading, trackFlash: hitFlashMeshes });
+  furMat.name = `${p.id}_fur_coat`;
+  if (furBump) {
+    furMat.bumpMap = furBump;
+    furMat.bumpScale = 0.026;
+  }
+
   const secMat = makeStandardMat(p.furSecondary, { roughness: 0.46, flatShading, trackFlash: hitFlashMeshes });
+  secMat.name = `${p.id}_fur_undercoat`;
+  if (furBump) {
+    secMat.bumpMap = furBump;
+    secMat.bumpScale = 0.02;
+  }
+
   const metalMat = makeStandardMat('#cbd5e1', { roughness: 0.2, metalness: 0.88, flatShading, trackFlash: hitFlashMeshes });
+  metalMat.name = `${p.id}_metal_blade`;
+
+  const fangMat = makeStandardMat('#fef9e7', { roughness: 0.26, metalness: 0.22, flatShading, trackFlash: hitFlashMeshes });
+  fangMat.name = `${p.id}_claw_fang`;
+
+  const mawMat = makeStandardMat('#2c070a', { roughness: 0.36, metalness: 0.08, flatShading });
+  mawMat.name = `${p.id}_maw`;
+
+  // Note: Do NOT pass trackFlash to glowMat so glowing Beast eyes & bioluminescent crests stay blazing bright!
   const glowMat = makeStandardMat(p.eyeGlowColor, {
     emissive: p.eyeGlowColor,
-    emissiveIntensity: 0.9,
-    roughness: 0.28,
-    trackFlash: hitFlashMeshes,
+    emissiveIntensity: 0.92,
+    roughness: 0.24,
   });
+  glowMat.name = `${p.id}_eyes_glow`;
+  glowMat.userData.preserveBeastGlow = true;
+
   const headMat = makeStandardMat('#ffffff', { tex: faceTex, flatShading, trackFlash: hitFlashMeshes });
+  headMat.name = isBeast ? `${p.id}_fur_head` : `${p.id}_skin_face`;
 
   const visualGroup = new THREE.Group();
-  const hScale = p.heightScale * (isBeast ? 1.09 : 1.0);
-  const mScale = p.muscleScale * (isBeast ? 1.14 : 1.0);
+  const hScale = p.heightScale * (isBeast ? 1.11 : 1.0);
+  const mScale = p.muscleScale * (isBeast ? 1.16 : 1.0);
   visualGroup.scale.set(hScale * Math.sqrt(mScale), hScale, hScale * Math.sqrt(mScale));
 
   const hips = new THREE.Group();
   hips.position.set(0, 0.88, 0);
   visualGroup.add(hips);
 
-  // Sculpted Pelvis + Belt Buckle
+  // Sculpted Pelvis + Seamless Lower Abdominal Bridge
   const pelvisMesh = new THREE.Mesh(
     makeSculptedLimbGeom(
       [
         [0.132 * mScale, -0.075],
         [0.155 * mScale, 0.0],
-        [0.14 * mScale, 0.08],
+        [0.142 * mScale, 0.085],
+        [0.122 * mScale, 0.125],
       ],
       seg
     ),
     pantsMat
   );
-  pelvisMesh.scale.set(1.05, 1.0, 0.72);
+  pelvisMesh.scale.set(1.05, 1.0, 0.74);
   pelvisMesh.castShadow = true;
   hips.add(pelvisMesh);
 
-  const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.055, 0.045), accentMat);
-  beltBuckle.position.set(0, 0.06, 0.115 * mScale);
-  hips.add(beltBuckle);
+  if (!isBeast) {
+    const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.055, 0.045), accentMat);
+    beltBuckle.position.set(0, 0.06, 0.115 * mScale);
+    hips.add(beltBuckle);
+  }
 
-  // Sculpted Heroic V-Taper Torso via LatheGeometry
+  // Sculpted Heroic V-Taper Torso via LatheGeometry (with -0.06m abdominal ball-socket overlap!)
   const torso = new THREE.Group();
   torso.position.set(0, 0.08, 0);
   hips.add(torso);
@@ -854,28 +1472,28 @@ export function buildProceduralFighterRig(
   const shoulderW = p.gender === 'female' ? 0.19 : 0.255;
   const waistW = p.gender === 'female' ? 0.105 : 0.135;
   const chestPoints = [
+    new THREE.Vector2((waistW * 0.78) * mScale, -0.062),
     new THREE.Vector2(waistW * mScale, 0.0),
-    new THREE.Vector2((waistW + 0.032) * mScale, 0.14),
-    new THREE.Vector2((shoulderW * 0.96) * mScale, 0.31),
-    new THREE.Vector2(shoulderW * mScale, 0.4),
+    new THREE.Vector2((waistW + 0.036) * mScale, 0.14),
+    new THREE.Vector2((shoulderW * 0.98) * mScale, 0.31),
+    new THREE.Vector2((shoulderW * (isBeast ? 1.05 : 1.0)) * mScale, 0.4),
     new THREE.Vector2((shoulderW * 0.68) * mScale, 0.47),
-    new THREE.Vector2(0.062, 0.5),
+    new THREE.Vector2(0.064, 0.5),
   ];
   const torsoGeom = new THREE.LatheGeometry(chestPoints, seg);
-  torsoGeom.scale(1.08, 1.0, 0.68);
+  torsoGeom.scale(1.08, 1.0, isBeast ? 0.75 : 0.68);
   const torsoMesh = new THREE.Mesh(torsoGeom, torsoMat);
   torsoMesh.castShadow = true;
   torso.add(torsoMesh);
 
-  // Pectoral / Vest Collar sculpt plates
+  // Pectoral / Beast Chest Muscle Plates
   for (const s of [-1, 1]) {
-    const pec = new THREE.Mesh(new THREE.SphereGeometry(0.092 * mScale, 10, 8), isBeast ? furMat : torsoMat);
-    pec.scale.set(1.15, 0.85, 0.62);
-    pec.position.set(s * 0.082 * mScale, 0.34, 0.095 * mScale);
+    const pec = new THREE.Mesh(new THREE.SphereGeometry(0.094 * mScale, 10, 8), isBeast ? furMat : torsoMat);
+    pec.scale.set(1.16, 0.86, isBeast ? 0.68 : 0.62);
+    pec.position.set(s * 0.082 * mScale, 0.34, 0.098 * mScale);
     torso.add(pec);
   }
 
-  // Optional Outfit / Beast Shell adornments on torso
   if (!isBeast && p.outfitStyle === 'longCoat') {
     const coatSkirt = new THREE.Mesh(
       new THREE.CylinderGeometry(0.155 * mScale, 0.255 * mScale, 0.5, seg, 1, true, Math.PI * 0.45, Math.PI * 1.1),
@@ -884,29 +1502,30 @@ export function buildProceduralFighterRig(
     coatSkirt.position.set(0, -0.16, -0.02);
     torso.add(coatSkirt);
   } else if (isBeast && p.beastArchetype === 'beetle') {
-    const carapace = new THREE.Mesh(new THREE.SphereGeometry(0.25 * mScale, seg, 10), secMat);
-    carapace.scale.set(0.92, 1.12, 0.56);
-    carapace.position.set(0, 0.24, -0.11);
+    const carapace = new THREE.Mesh(new THREE.SphereGeometry(0.255 * mScale, seg, 10), secMat);
+    carapace.name = `${p.id}_carapace_shell`;
+    carapace.scale.set(0.94, 1.14, 0.6);
+    carapace.position.set(0, 0.24, -0.115);
     torso.add(carapace);
   }
 
-  // Neck & Head
+  // Muscular Neck & Head
   const neck = new THREE.Group();
   neck.position.set(0, 0.49, 0);
   torso.add(neck);
 
+  const neckScale = isBeast ? 1.18 : 1.0;
   const neckMesh = new THREE.Mesh(
-    makeSculptedLimbGeom([[0.068, 0], [0.056, 0.05], [0.054, 0.095]], 10),
+    makeSculptedLimbGeom([[0.068 * neckScale, 0], [0.058 * neckScale, 0.05], [0.055 * neckScale, 0.095]], 10),
     skinMat
   );
   neck.add(neckMesh);
 
   const head = new THREE.Group();
-  head.position.set(0, 0.175, 0.01);
+  head.position.set(0, 0.175, isBeast ? 0.022 : 0.01);
   neck.add(head);
 
   const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.135, seg, seg), headMat);
-  // Rotate so center of canvas texture faces +Z!
   cranium.rotation.y = -Math.PI / 2;
   cranium.castShadow = true;
   head.add(cranium);
@@ -915,27 +1534,35 @@ export function buildProceduralFighterRig(
     buildHumanHeadFeatures(head, p, skinMat, hairMat, accentMat, flatShading);
   }
 
-  // Sculpted Muscular Arms + Articulated Gauntlets
+  // Sculpted Muscular Arms + Beast Shoulder Tufts / Gauntlets
   const makeArm = (side: -1 | 1) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * (shoulderW * mScale + 0.052), 0.39, 0);
+    shoulder.position.set(side * (shoulderW * mScale * 0.96 + 0.018), 0.385, 0);
     torso.add(shoulder);
 
+    const bS = Math.min(1.3, mScale);
     const deltoid = new THREE.Mesh(
-      new THREE.SphereGeometry(0.082 * Math.min(1.28, mScale), 10, 8),
+      new THREE.SphereGeometry(0.084 * bS, 10, 8),
       isBeast ? furMat : torsoMat
     );
-    deltoid.scale.set(1.0, 1.1, 0.95);
+    deltoid.scale.set(1.04, 1.12, 0.96);
     shoulder.add(deltoid);
 
-    const bS = Math.min(1.28, mScale);
+    if (isBeast && p.beastArchetype !== 'beetle') {
+      const shoulderTuft = new THREE.Mesh(new THREE.ConeGeometry(0.036 * bS, 0.13, 5), secMat);
+      shoulderTuft.name = `${p.id}_fur_deltoid`;
+      shoulderTuft.position.set(side * 0.068 * bS, 0.02, -0.02);
+      shoulderTuft.rotation.z = -side * 0.88;
+      shoulder.add(shoulderTuft);
+    }
+
     const upperArm = new THREE.Mesh(
       makeSculptedLimbGeom(
         [
-          [0.066 * bS, 0.0],
-          [0.072 * bS, -0.09],
-          [0.068 * bS, -0.17],
-          [0.048 * bS, -0.27],
+          [0.068 * bS, 0.0],
+          [0.075 * bS, -0.09],
+          [0.07 * bS, -0.17],
+          [0.049 * bS, -0.27],
         ],
         seg
       ),
@@ -945,7 +1572,7 @@ export function buildProceduralFighterRig(
     shoulder.add(upperArm);
 
     const elbowCap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.048 * bS, 9, 8),
+      new THREE.SphereGeometry(0.049 * bS, 9, 8),
       isBeast ? furMat : p.outfitStyle === 'longCoat' || p.outfitStyle === 'gi' ? torsoMat : skinMat
     );
     elbowCap.position.y = -0.27;
@@ -958,10 +1585,10 @@ export function buildProceduralFighterRig(
     const forearm = new THREE.Mesh(
       makeSculptedLimbGeom(
         [
-          [0.049 * bS, 0.0],
-          [0.057 * bS, -0.08],
-          [0.048 * bS, -0.17],
-          [0.036 * bS, -0.24],
+          [0.05 * bS, 0.0],
+          [0.06 * bS, -0.08],
+          [0.05 * bS, -0.17],
+          [0.038 * bS, -0.24],
         ],
         seg
       ),
@@ -970,18 +1597,19 @@ export function buildProceduralFighterRig(
     forearm.castShadow = true;
     elbow.add(forearm);
 
-    const bracer = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.046 * bS, 0.042 * bS, 0.07, seg),
-      gloveMat
-    );
-    bracer.position.y = -0.2;
-    elbow.add(bracer);
+    if (!isBeast) {
+      const bracer = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.046 * bS, 0.042 * bS, 0.07, seg),
+        gloveMat
+      );
+      bracer.position.y = -0.2;
+      elbow.add(bracer);
+    }
 
-    // Sculpted gauntlet / fist (palm + finger curl + thumb)
     const fistGroup = new THREE.Group();
     fistGroup.position.y = -0.27;
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.078, 0.082), gloveMat);
-    const knuckles = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.076, 8), gloveMat);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.078, 0.084), gloveMat);
+    const knuckles = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.078, 8), gloveMat);
     knuckles.rotation.z = Math.PI / 2;
     knuckles.position.set(0, -0.036, 0.012);
     const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.048, 0.035), gloveMat);
@@ -995,20 +1623,20 @@ export function buildProceduralFighterRig(
   const armL = makeArm(1);
   const armR = makeArm(-1);
 
-  // Sculpted Muscular Legs + Kneecaps + Combat Boots / Paws
+  // Sculpted Muscular Legs + Digitigrade Clawed Beast Hind Paws (or Human Combat Boots)
   const makeLeg = (side: -1 | 1) => {
     const hip = new THREE.Group();
     hip.position.set(side * 0.11 * Math.min(1.22, mScale), -0.05, 0);
     hips.add(hip);
 
-    const lS = Math.min(1.26, mScale);
+    const lS = Math.min(1.28, mScale);
     const thigh = new THREE.Mesh(
       makeSculptedLimbGeom(
         [
-          [0.092 * lS, 0.0],
-          [0.104 * lS, -0.14],
-          [0.088 * lS, -0.28],
-          [0.062 * lS, -0.42],
+          [0.094 * lS, 0.0],
+          [0.108 * lS, -0.14],
+          [0.09 * lS, -0.28],
+          [0.063 * lS, -0.42],
         ],
         seg
       ),
@@ -1017,7 +1645,7 @@ export function buildProceduralFighterRig(
     thigh.castShadow = true;
     hip.add(thigh);
 
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.064 * lS, 10, 8), pantsMat);
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.065 * lS, 10, 8), pantsMat);
     kneeCap.position.y = -0.42;
     hip.add(kneeCap);
 
@@ -1027,12 +1655,19 @@ export function buildProceduralFighterRig(
 
     const shin = new THREE.Mesh(
       makeSculptedLimbGeom(
-        [
-          [0.062 * lS, 0.0],
-          [0.072 * lS, -0.13],
-          [0.056 * lS, -0.27],
-          [0.044 * lS, -0.39],
-        ],
+        isBeast
+          ? [
+              [0.064 * lS, 0.0],
+              [0.076 * lS, -0.12],
+              [0.048 * lS, -0.26],
+              [0.042 * lS, -0.39],
+            ]
+          : [
+              [0.062 * lS, 0.0],
+              [0.072 * lS, -0.13],
+              [0.056 * lS, -0.27],
+              [0.044 * lS, -0.39],
+            ],
         seg
       ),
       isBeast ? furMat : bootMat
@@ -1040,22 +1675,48 @@ export function buildProceduralFighterRig(
     shin.castShadow = true;
     knee.add(shin);
 
-    const bootCuff = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.062 * lS, 0.056 * lS, 0.08, seg),
-      isBeast ? secMat : accentMat
-    );
-    bootCuff.position.y = -0.33;
-    knee.add(bootCuff);
-
     const footGroup = new THREE.Group();
     footGroup.position.set(0, -0.4, 0.03);
-    const heel = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.076, 0.14), bootMat);
-    const toeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.09, 10), bootMat);
-    toeCap.rotation.x = Math.PI / 2;
-    toeCap.position.set(0, -0.006, 0.09);
-    footGroup.add(heel, toeCap);
-    knee.add(footGroup);
 
+    if (isBeast) {
+      // Digitigrade Hock Fur Spur + 3-Toe Clawed Predator Hind Paw
+      const hockSpur = new THREE.Mesh(new THREE.ConeGeometry(0.026 * lS, 0.11, 5), secMat);
+      hockSpur.name = `${p.id}_fur_hock`;
+      hockSpur.position.set(0, -0.27, -0.048);
+      hockSpur.rotation.x = -2.35;
+      knee.add(hockSpur);
+
+      const pawBase = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), gloveMat);
+      pawBase.scale.set(0.96, 0.62, 1.35);
+      pawBase.position.set(0, -0.004, 0.035);
+      footGroup.add(pawBase);
+
+      for (const tOff of [-0.032, 0, 0.032]) {
+        const toeDigit = new THREE.Mesh(new THREE.SphereGeometry(0.024, 7, 6), furMat);
+        toeDigit.scale.set(0.85, 0.72, 1.35);
+        toeDigit.position.set(tOff, -0.012, 0.095);
+        const talon = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.065, 5), fangMat);
+        talon.name = `${p.id}_claw_hind`;
+        talon.position.set(tOff, -0.016, 0.135);
+        talon.rotation.x = Math.PI * 0.46;
+        footGroup.add(toeDigit, talon);
+      }
+    } else {
+      const bootCuff = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.062 * lS, 0.056 * lS, 0.08, seg),
+        accentMat
+      );
+      bootCuff.position.y = -0.33;
+      knee.add(bootCuff);
+
+      const heel = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.076, 0.14), bootMat);
+      const toeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.09, 10), bootMat);
+      toeCap.rotation.x = Math.PI / 2;
+      toeCap.position.set(0, -0.006, 0.09);
+      footGroup.add(heel, toeCap);
+    }
+
+    knee.add(footGroup);
     return { hip, knee };
   };
 
@@ -1078,7 +1739,18 @@ export function buildProceduralFighterRig(
   };
 
   if (isBeast) {
-    buildBeastHeadAndAnatomy(head, joints, p, furMat, secMat, glowMat, metalMat, flatShading);
+    buildBeastHeadAndAnatomy(
+      head,
+      joints,
+      p,
+      furMat,
+      secMat,
+      glowMat,
+      metalMat,
+      fangMat,
+      mawMat,
+      flatShading
+    );
   }
 
   return { visualGroup, joints, hitFlashMeshes };
@@ -1297,6 +1969,109 @@ function makeBeastKiRingTexture(auraColor: string): THREE.CanvasTexture {
   });
 }
 
+function makeBreathVaporTexture(auraColor: string): THREE.CanvasTexture {
+  const key = `beast_breath_vapor:${auraColor}`;
+  return getOrMakeCanvasTexture(
+    key,
+    (ctx, S) => {
+      ctx.clearRect(0, 0, S, S);
+      const cx = S / 2;
+      const cy = S / 2;
+      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, S * 0.46);
+      g.addColorStop(0, 'rgba(255, 252, 244, 0.85)');
+      g.addColorStop(0.38, `${auraColor}88`);
+      g.addColorStop(0.72, 'rgba(226, 232, 240, 0.24)');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, S * 0.46, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    128
+  );
+}
+
+function attachBeastLivingVfx(
+  joints: RigJoints,
+  auraColor: string,
+  isRealisticDcc: boolean
+): BeastLivingVfx {
+  const vaporTex = makeBreathVaporTexture(auraColor);
+  const breathPuffs: THREE.Mesh[] = [];
+  for (let i = 0; i < 3; i += 1) {
+    const puff = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.13, 0.095),
+      new THREE.MeshBasicMaterial({
+        map: vaporTex,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    puff.name = `beast_breath_puff_${i}`;
+    puff.position.set((i - 1) * 0.024, -0.014, 0.21 + i * 0.03);
+    joints.head.add(puff);
+    breathPuffs.push(puff);
+  }
+
+  const eyeFlares: THREE.Mesh[] = [];
+  const eyeX = isRealisticDcc ? 0.042 : 0.056;
+  const eyeY = isRealisticDcc ? 0.042 : 0.036;
+  const eyeZ = isRealisticDcc ? 0.122 : 0.136;
+  for (const s of [-1, 1]) {
+    const flare = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.019, 0),
+      new THREE.MeshBasicMaterial({
+        color: auraColor,
+        transparent: true,
+        opacity: 0.78,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    flare.name = 'beast_eye_spirit_flare';
+    flare.scale.set(2.15, 0.48, 0.45);
+    flare.position.set(s * eyeX, eyeY, eyeZ);
+    flare.rotation.z = s * 0.16;
+    joints.head.add(flare);
+    eyeFlares.push(flare);
+  }
+
+  const buildClawEnergyTalons = (elbow: THREE.Object3D): THREE.Group => {
+    const grp = new THREE.Group();
+    const handY = isRealisticDcc ? -0.43 : -0.34;
+    for (let c = -1; c <= 1; c += 1) {
+      const talon = new THREE.Mesh(
+        new THREE.ConeGeometry(0.012, 0.165, 5),
+        new THREE.MeshBasicMaterial({
+          color: c === 0 ? '#fffbeb' : auraColor,
+          transparent: true,
+          opacity: 0.44,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      talon.position.set(c * 0.026, handY, 0.048);
+      talon.rotation.x = Math.PI * 0.9;
+      grp.add(talon);
+    }
+    elbow.add(grp);
+    return grp;
+  };
+
+  const clawTalonsL = buildClawEnergyTalons(joints.elbowL);
+  const clawTalonsR = buildClawEnergyTalons(joints.elbowR);
+
+  return {
+    breathPuffs,
+    eyeFlares,
+    clawTalonsL,
+    clawTalonsR,
+  };
+}
+
 export function createFighterSlot3D(
   fighterId: string,
   isBeast: boolean,
@@ -1316,10 +2091,12 @@ export function createFighterSlot3D(
   let mixer: THREE.AnimationMixer | null = null;
   const hitFlashMeshes: EmissiveFlashMaterial[] = [];
   let isCustom = false;
+  let isRealisticDccBeast = false;
   const animeLook = getHumanoitAnimeLook();
   const headPropTag = animeCel && !flatShading ? `:hp${animeLook.headProportion.toFixed(2)}` : '';
   const shadeTag = `${flatShading ? 'ps1' : animeCel ? 'anime' : 'hd'}${headPropTag}`;
   let sourceVersion = `${cleanId}:${form}:${shadeTag}:proc`;
+  const auraColor = p.eyeGlowColor || p.furSecondary || '#f59e0b';
 
   if (custom) {
     isCustom = true;
@@ -1334,7 +2111,10 @@ export function createFighterSlot3D(
         const cloned = mats.map((mt) => {
           const clonedMat = mt.clone();
           if ((clonedMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-            hitFlashMeshes.push(clonedMat as THREE.MeshStandardMaterial);
+            const std = clonedMat as THREE.MeshStandardMaterial;
+            if (!/eye/i.test(std.name || '') && !std.userData?.preserveBeastGlow) {
+              hitFlashMeshes.push(std);
+            }
           }
           return clonedMat;
         });
@@ -1351,18 +2131,36 @@ export function createFighterSlot3D(
     const hScale = p.heightScale * (isBeast ? 1.09 : 1.0);
     const mScale = p.muscleScale * (isBeast ? 1.14 : 1.0);
     const builtInStyle = dccRoot.userData.builtInStyle === 'realistic' ? 'realistic' : 'stylized';
+    isRealisticDccBeast = isBeast && builtInStyle === 'realistic';
     const accCount = Number(dccRoot.userData.accessories || 0);
-    const widen = builtInStyle === 'realistic' ? 1.0 : Math.sqrt(mScale);
+    const widen = builtInStyle === 'realistic' ? (isBeast ? 1.06 : 1.0) : Math.sqrt(mScale);
     visualGroup = new THREE.Group();
     visualGroup.scale.set(hScale * widen, hScale, hScale * widen);
     visualGroup.add(dccRoot);
-    sourceVersion = `${cleanId}:${form}:${shadeTag}:blender-glb:${builtInStyle}:acc${accCount}`;
+    sourceVersion = `${cleanId}:${form}:${shadeTag}:blender-glb:${builtInStyle}:acc${accCount}:zb2`;
+
+    const furBump = isBeast ? makeBeastFurBumpTexture(p) : null;
+    const meshesToPrune: THREE.Mesh[] = [];
 
     dccRoot.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && m.material) {
-        m.castShadow = true;
         const mats = Array.isArray(m.material) ? m.material : [m.material];
+        if (isRealisticDccBeast) {
+          const isFlatWingPlate =
+            mats.length === 1 && /_wing([._]\d+)?$/i.test(mats[0]?.name || '');
+          const isRigidTailStub =
+            !Array.isArray(m.material) &&
+            /_beast_top[._]\d+$/i.test(m.name || '') &&
+            /_fur$/i.test(mats[0]?.name || '') &&
+            p.tailCount > 0;
+          if (isFlatWingPlate || isRigidTailStub) {
+            meshesToPrune.push(m);
+            return;
+          }
+        }
+
+        m.castShadow = true;
         const cloned = mats.map((mt) => {
           const clonedMat = mt.clone();
           if ((clonedMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
@@ -1371,14 +2169,39 @@ export function createFighterSlot3D(
               std.flatShading = true;
               std.needsUpdate = true;
             }
-            hitFlashMeshes.push(std);
+            const matTag = `${m.name || ''} ${std.name || ''}`.toLowerCase();
+            if (isBeast && /\b(eye|eyes|cornea|iris)\b/.test(matTag)) {
+              std.emissive = new THREE.Color(auraColor);
+              std.emissiveIntensity = 0.72;
+              std.userData = { ...std.userData, preserveBeastGlow: true };
+            } else {
+              if (
+                furBump &&
+                !std.bumpMap &&
+                p.pattern !== 'metallic' &&
+                /\b(fur|skin|torso_chest|beast_head)\b/.test(matTag)
+              ) {
+                std.bumpMap = furBump;
+                std.bumpScale = 0.025;
+                std.needsUpdate = true;
+              }
+              hitFlashMeshes.push(std);
+            }
           }
           return clonedMat;
         });
         m.material = Array.isArray(m.material) ? cloned : cloned[0];
       }
     });
+
+    for (const staleMesh of meshesToPrune) {
+      staleMesh.removeFromParent();
+    }
+
     joints = extractRigJointsFromObject3D(dccRoot);
+    if (isRealisticDccBeast && joints) {
+      graftZoanthropeBeastAnatomyOnRealisticDcc(joints, p, flatShading, hitFlashMeshes);
+    }
   } else {
     const built = buildProceduralFighterRig(cleanId, isBeast, flatShading);
     visualGroup = built.visualGroup;
@@ -1393,7 +2216,7 @@ export function createFighterSlot3D(
       hitFlashMeshes.length = 0;
       const celMats = applyAnimeCelShadingToCharacter(visualGroup, {
         isBeast,
-        rimColor: isBeast ? p.eyeGlowColor || '#ff9e3d' : '#fff0cf',
+        rimColor: isBeast ? auraColor : '#fff0cf',
         outlineScale: isCustom ? 0.85 : 1.0,
       });
       hitFlashMeshes.push(...celMats);
@@ -1405,6 +2228,11 @@ export function createFighterSlot3D(
       joints.head.scale.setScalar(headBoost);
     }
   }
+
+  // Attach additive living Beast VFX AFTER cel-shading so vapor, eye flares & energy claws never get black outlines
+  const beastVfx =
+    isBeast && joints ? attachBeastLivingVfx(joints, auraColor, isRealisticDccBeast) : null;
+  const baseVisualScale = visualGroup.scale.clone();
 
   root.add(visualGroup);
 
@@ -1418,7 +2246,6 @@ export function createFighterSlot3D(
   root.add(shadowMesh);
 
   // Classic Anime Beast Spirit Ki Aura (Jagged Ground Shockwave Ring + Rising Cel Flame Wisps)
-  const auraColor = p.eyeGlowColor || p.furSecondary || '#f59e0b';
   const beastAuraGroup = new THREE.Group();
   const kiRingTex = makeBeastKiRingTexture(auraColor);
   const groundKiDisc = new THREE.Mesh(
@@ -1520,6 +2347,9 @@ export function createFighterSlot3D(
   return {
     root,
     visualGroup,
+    baseVisualScale,
+    eyeGlowColor: auraColor,
+    beastVfx,
     fighterId: cleanId,
     isBeast,
     isCustom,
@@ -1557,12 +2387,14 @@ export function poseFighterSlot3D(
   const targetFaceYaw = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
   const comboProfile = getFighterComboProfile(slot.fighterId);
   const posture = comboProfile?.posture;
+  const isRoarState = f.state === 'roar';
 
   slot.beastAuraMesh.visible = f.isBeast;
   if (f.isBeast) {
-    slot.beastAuraMesh.rotation.y = timeSec * 2.1;
-    const pulse = 1 + Math.sin(timeSec * 9) * 0.08;
-    slot.beastAuraMesh.scale.set(pulse, 0.92 + Math.sin(timeSec * 12) * 0.14, pulse);
+    slot.beastAuraMesh.rotation.y = timeSec * (isRoarState || f.state === 'transform' ? 4.2 : 2.1);
+    const boost = isRoarState || f.state === 'transform' || f.state === 'drive' ? 1.18 : 1.0;
+    const pulse = boost + Math.sin(timeSec * 9) * 0.08;
+    slot.beastAuraMesh.scale.set(pulse, (0.92 + Math.sin(timeSec * 12) * 0.16) * boost, pulse);
   }
 
   slot.guardShieldMesh.visible = f.state === 'guard' || f.state === 'blockstun';
@@ -1570,9 +2402,15 @@ export function poseFighterSlot3D(
   slot.guardShieldMesh.rotation.y = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
 
   const isHitFlash = f.state === 'hitstun' && Math.floor(f.stateFrame / 2) % 2 === 0;
+  const isTransformBioFlash = f.state === 'transform' && f.stateFrame <= 4;
   for (const m of slot.hitFlashMeshes) {
-    m.emissive.set(isHitFlash ? '#fb923c' : slot.isBeast ? '#2a0808' : '#000000');
-    m.emissiveIntensity = isHitFlash ? 0.32 : slot.isBeast ? 0.12 : 0;
+    if (isTransformBioFlash) {
+      m.emissive.set(slot.eyeGlowColor || '#fbbf24');
+      m.emissiveIntensity = 0.72;
+    } else {
+      m.emissive.set(isHitFlash ? '#fb923c' : slot.isBeast ? '#2a0808' : '#000000');
+      m.emissiveIntensity = isHitFlash ? 0.32 : slot.isBeast ? 0.12 : 0;
+    }
   }
 
   const inAttackWindow =
@@ -1630,7 +2468,7 @@ export function poseFighterSlot3D(
         slot.visualGroup.position.x = dir * 0.24;
         slot.visualGroup.rotation.z = -dir * (f.state === 'drive' ? 0.32 : 0.16);
       }
-    } else if (f.state === 'transform') {
+    } else if (f.state === 'transform' || isRoarState) {
       const pScale = 1 + Math.sin(f.stateFrame * 0.4) * 0.14;
       slot.visualGroup.scale.setScalar(pScale);
     } else {
@@ -1647,9 +2485,13 @@ export function poseFighterSlot3D(
   const yUnit = by > 0.01 ? by / 0.88 : 1;
 
   const resetJoints = () => {
+    if (slot.baseVisualScale) {
+      slot.visualGroup.scale.copy(slot.baseVisualScale);
+    }
     j.hips.position.set(bx, by, bz);
     j.hips.rotation.set(0, targetFaceYaw, 0);
     j.torso.rotation.set(0, 0, 0);
+    j.torso.scale.set(1, 1, 1);
     j.neck.rotation.set(0, 0, 0);
     j.head.rotation.set(0, 0, 0);
     j.shoulderL.rotation.set(-0.35, 0, 0.22);
@@ -1660,9 +2502,14 @@ export function poseFighterSlot3D(
     j.kneeL.rotation.set(0.32, 0, 0);
     j.hipR.rotation.set(0.22, 0, -0.08);
     j.kneeR.rotation.set(0.28, 0, 0);
-    if (j.tailRoot) j.tailRoot.rotation.set(0, Math.sin(timeSec * 5) * 0.22, 0);
-    if (j.wingL) j.wingL.rotation.y = Math.sin(timeSec * 6) * 0.25;
-    if (j.wingR) j.wingR.rotation.y = -Math.sin(timeSec * 6) * 0.25;
+    if (j.jaw) j.jaw.rotation.set(0.12, 0, 0);
+    if (j.earL) j.earL.rotation.set(0, 0, -0.2);
+    if (j.earR) j.earR.rotation.set(0, 0, 0.2);
+    if (j.tailRoot) j.tailRoot.rotation.set(0, 0, 0);
+    if (j.wingL) j.wingL.rotation.set(0, 0, 0);
+    if (j.wingR) j.wingR.rotation.set(0, 0, 0);
+    if (j.wingOuterL) j.wingOuterL.rotation.set(0, 0, 0);
+    if (j.wingOuterR) j.wingOuterR.rotation.set(0, 0, 0);
   };
 
   resetJoints();
@@ -1670,9 +2517,227 @@ export function poseFighterSlot3D(
   const move = f.moveClip || f.moveName || '';
   const t = f.stateFrame;
 
+  // 60fps Living Zoanthrope Secondary Biomechanics (runs on BOTH Realistic/Stylized GLBs and Procedural rigs!)
+  const applyBeastLivingKinematics = () => {
+    if (!f.isBeast && !slot.isBeast) return;
+
+    const heavyExertion =
+      f.state === 'attack' || f.state === 'drive' || f.state === 'transform' || isRoarState;
+    const breathRate = heavyExertion ? 7.6 : 4.2;
+    const breath = 0.5 + 0.5 * Math.sin(timeSec * breathRate);
+
+    // 1. Heavy Predator Ribcage Breathing & Broadened Beast Chest
+    j.torso.scale.set(
+      1.0 + breath * 0.048,
+      1.0 + breath * 0.022,
+      1.0 + breath * 0.062
+    );
+
+    // 2. Feral Predator Prowl Offset & Stalking Head Micro-Roll
+    if (f.state === 'idle' || f.state === 'walk') {
+      j.torso.rotation.x += 0.12;
+      j.hips.position.y -= 0.025 * yUnit;
+      j.shoulderL.rotation.z -= 0.13;
+      j.shoulderR.rotation.z += 0.13;
+      j.head.rotation.z += Math.sin(timeSec * 2.35) * 0.048;
+      j.head.rotation.x -= 0.06;
+    }
+
+    // 3. Dedicated Ferocious Beast Roar Showcase ('roar') & 3-Phase Muscular BEASTORIZE! Morph Surge ('transform')
+    if (isRoarState) {
+      const roarOsc = Math.sin(timeSec * 14) * 0.05;
+      j.hips.position.y = (by - 0.05 * yUnit);
+      j.torso.rotation.x = -0.28 + roarOsc * 0.4;
+      j.neck.rotation.x = -0.14;
+      j.head.rotation.x = -0.26 + roarOsc;
+      j.head.rotation.z = Math.sin(timeSec * 9) * 0.05;
+      j.shoulderL.rotation.set(0.18, -0.25, -0.92);
+      j.elbowL.rotation.set(-0.68, 0, -0.22);
+      j.shoulderR.rotation.set(0.18, 0.25, 0.92);
+      j.elbowR.rotation.set(-0.68, 0, 0.22);
+      if (slot.baseVisualScale) {
+        slot.visualGroup.scale.set(
+          slot.baseVisualScale.x * 1.09,
+          slot.baseVisualScale.y * 1.06,
+          slot.baseVisualScale.z * 1.09
+        );
+      }
+    } else if (f.state === 'transform' && slot.baseVisualScale) {
+      if (t <= 3) {
+        // Phase 1: Coiled bio-compression crouch
+        slot.visualGroup.scale.set(
+          slot.baseVisualScale.x * 0.94,
+          slot.baseVisualScale.y * 1.06,
+          slot.baseVisualScale.z * 0.94
+        );
+        j.torso.rotation.x += 0.28;
+      } else if (t <= 14) {
+        // Phase 2: Explosive 1.14x muscular expansion & skyward roar!
+        const surge = Math.sin(((t - 3) / 11) * Math.PI);
+        slot.visualGroup.scale.set(
+          slot.baseVisualScale.x * (1.0 + surge * 0.14),
+          slot.baseVisualScale.y * (1.0 + surge * 0.09),
+          slot.baseVisualScale.z * (1.0 + surge * 0.14)
+        );
+        j.torso.rotation.x = -0.32 * surge;
+        j.head.rotation.x = -0.28 * surge;
+        j.shoulderL.rotation.z = -0.96 * surge;
+        j.shoulderR.rotation.z = 0.96 * surge;
+      }
+    }
+
+    // 4. Articulated Snarling / Panting / Roaring Lower Jaw & Alert Asymmetric Ear Twitches
+    const isRoaringMouth =
+      isRoarState ||
+      f.state === 'drive' ||
+      (f.state === 'transform' && t >= 4 && t <= 16);
+    if (j.jaw) {
+      if (isRoaringMouth) {
+        j.jaw.rotation.x = 0.58 + Math.sin(timeSec * 24) * 0.065;
+      } else if (inAttackWindow) {
+        j.jaw.rotation.x = 0.44;
+      } else if (f.state === 'hitstun') {
+        j.jaw.rotation.x = 0.5;
+      } else {
+        j.jaw.rotation.x = 0.12 + breath * 0.11;
+      }
+    }
+
+    if (j.earL && j.earR) {
+      if (isRoaringMouth || inAttackWindow) {
+        // Predator ears pinned back aggressively during roars & attacks
+        j.earL.rotation.x = -0.38;
+        j.earR.rotation.x = -0.38;
+        j.earL.rotation.z = -0.32;
+        j.earR.rotation.z = 0.32;
+      } else {
+        const twitchL = Math.sin(timeSec * 3.1) > 0.86 ? 0.22 : 0;
+        const twitchR = Math.sin(timeSec * 2.7 + 1.9) > 0.88 ? -0.22 : 0;
+        j.earL.rotation.x = -0.06 + breath * 0.05;
+        j.earR.rotation.x = -0.06 + breath * 0.05;
+        j.earL.rotation.z = -0.2 + twitchL;
+        j.earR.rotation.z = 0.2 + twitchR;
+      }
+    }
+
+    // 5. Traveling-Wave S-Curve Spine Tail (and Mana's 9 Kitsune Spirit Tails!)
+    if (j.tailRoot) {
+      if (move === 'TAIL_SWEEP' || move === 'LOW_SWEEP') {
+        j.tailRoot.rotation.set(0.12, Math.sin(t * 0.55) * 1.15, 0);
+      } else if (isRoaringMouth) {
+        j.tailRoot.rotation.set(-0.18, Math.sin(timeSec * 9) * 0.34, 0);
+      } else if (f.state === 'walk') {
+        j.tailRoot.rotation.set(-0.24, Math.sin(t * 0.34) * 0.42, 0);
+      } else if (inAttackWindow) {
+        j.tailRoot.rotation.set(-0.08, -j.torso.rotation.y * 1.1, 0);
+      } else {
+        j.tailRoot.rotation.set(
+          -0.16 + Math.sin(timeSec * 2.4) * 0.07,
+          Math.sin(timeSec * 3.6) * 0.28,
+          0
+        );
+      }
+
+      if (j.tailSegs && j.tailSegs.length > 0) {
+        if (j.tailSegs.length === 9) {
+          // Mana's 9 Kitsune Spirit Tails fan & ripple hypnotically
+          for (let idx = 0; idx < 9; idx += 1) {
+            const fanIdx = idx - 4;
+            const seg = j.tailSegs[idx];
+            const spread = isRoaringMouth ? 0.24 : 0.17;
+            seg.rotation.y = fanIdx * spread + Math.sin(timeSec * 3.8 + idx * 0.7) * 0.12;
+            seg.rotation.x =
+              0.24 + Math.abs(fanIdx) * 0.05 + Math.cos(timeSec * 3.2 + idx * 0.55) * 0.11;
+          }
+        } else {
+          const waveSpeed = heavyExertion ? 7.8 : 4.1;
+          const waveAmp = heavyExertion ? 0.32 : 0.22;
+          const sCurveLift = [0.28, 0.36, 0.22];
+          for (let idx = 0; idx < j.tailSegs.length; idx += 1) {
+            const seg = j.tailSegs[idx];
+            seg.rotation.y = Math.sin(timeSec * waveSpeed - idx * 0.92) * waveAmp;
+            seg.rotation.x =
+              (sCurveLift[idx] ?? 0.24) +
+              Math.cos(timeSec * (waveSpeed * 0.7) - idx * 0.8) * (waveAmp * 0.42);
+          }
+        }
+      }
+    }
+
+    // 6. 2-Joint Biological Wing Dynamics (Flight Flap, Guard Cloak, Roar/Drive Flare)
+    if (j.wingL && j.wingR) {
+      if (f.state === 'jump' || move === 'WING_ASCENSION' || move === 'AIR_KICK') {
+        const flap = Math.sin(timeSec * 13.5) * 0.64;
+        j.wingL.rotation.set(0.14, flap, -0.18 * flap);
+        j.wingR.rotation.set(0.14, -flap, 0.18 * flap);
+        if (j.wingOuterL) j.wingOuterL.rotation.y = -flap * 0.55;
+        if (j.wingOuterR) j.wingOuterR.rotation.y = flap * 0.55;
+      } else if (f.state === 'guard' || f.state === 'blockstun') {
+        // Protective wing cloak wrap forward
+        j.wingL.rotation.set(0.1, 0.74, -0.15);
+        j.wingR.rotation.set(0.1, -0.74, 0.15);
+        if (j.wingOuterL) j.wingOuterL.rotation.y = 0.52;
+        if (j.wingOuterR) j.wingOuterR.rotation.y = -0.52;
+      } else if (isRoaringMouth || inAttackWindow) {
+        // Wide majestic predator wing flare
+        const flare = 0.72 + Math.sin(timeSec * 10) * 0.12;
+        j.wingL.rotation.set(-0.14, -flare * 0.45, 0.22);
+        j.wingR.rotation.set(-0.14, flare * 0.45, -0.22);
+        if (j.wingOuterL) j.wingOuterL.rotation.y = -0.28;
+        if (j.wingOuterR) j.wingOuterR.rotation.y = 0.28;
+      } else {
+        const breatheWing = Math.sin(timeSec * 4.2) * 0.22;
+        j.wingL.rotation.set(0.05, breatheWing, 0);
+        j.wingR.rotation.set(0.05, -breatheWing, 0);
+        if (j.wingOuterL) j.wingOuterL.rotation.y = -breatheWing * 0.45;
+        if (j.wingOuterR) j.wingOuterR.rotation.y = breatheWing * 0.45;
+      }
+    }
+
+    // 7. Living Beast VFX: Warm Muzzle Breath Vapor, Eye Spirit Flares & Razor Claw Energy Talons
+    if (slot.beastVfx) {
+      const { breathPuffs, eyeFlares, clawTalonsL, clawTalonsR } = slot.beastVfx;
+      const vaporBoost = isRoaringMouth ? 1.85 : inAttackWindow ? 1.35 : 1.0;
+      for (let i = 0; i < breathPuffs.length; i += 1) {
+        const puff = breathPuffs[i];
+        const cyc = (timeSec * (isRoaringMouth ? 2.4 : 1.15) + i * 0.33) % 1;
+        puff.position.set(
+          (i - 1) * (0.025 + cyc * 0.055),
+          -0.016 + cyc * 0.085,
+          0.195 + cyc * (0.18 * vaporBoost)
+        );
+        puff.scale.setScalar((0.55 + cyc * 1.35) * vaporBoost);
+        const mat = puff.material as THREE.MeshBasicMaterial;
+        mat.opacity = Math.sin(cyc * Math.PI) * (isRoaringMouth ? 0.62 : 0.36);
+      }
+
+      const eyePulse =
+        isRoaringMouth || inAttackWindow
+          ? 1.35 + Math.sin(timeSec * 22) * 0.25
+          : 0.88 + breath * 0.28;
+      for (const [idx, flare] of eyeFlares.entries()) {
+        const s = idx === 0 ? -1 : 1;
+        flare.scale.set(2.1 * eyePulse, 0.48 * eyePulse, 0.45);
+        flare.rotation.z = s * 0.16;
+        (flare.material as THREE.MeshBasicMaterial).opacity = Math.min(0.96, 0.56 * eyePulse);
+      }
+
+      const clawIgnited = isRoaringMouth || inAttackWindow;
+      const clawScale = clawIgnited ? 1.28 : 0.88 + breath * 0.12;
+      clawTalonsL.scale.setScalar(clawScale);
+      clawTalonsR.scale.setScalar(clawScale);
+      for (const grp of [clawTalonsL, clawTalonsR]) {
+        for (const child of grp.children) {
+          const mat = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+          if (mat) mat.opacity = clawIgnited ? 0.82 : 0.28;
+        }
+      }
+    }
+  };
+
   // Spec-driven 47-clip motion library (FK + foot planting + per-fighter posture signature)
   ensureMotionLibrary();
-  if (getMotionStyle() === 'library') {
+  if (!isRoarState && getMotionStyle() === 'library') {
     const clipName = resolveMotionClip(f.state, f.moveName, f.moveClip, comboProfile?.idleClip);
     if (
       clipName &&
@@ -1689,12 +2754,13 @@ export function poseFighterSlot3D(
         f.state
       )
     ) {
+      applyBeastLivingKinematics();
       return;
     }
   }
 
   // Distinct Classic / Offline Procedural Kinematics with Per-Fighter Martial-Art Posture
-  if (f.state === 'idle') {
+  if (f.state === 'idle' || isRoarState) {
     const bob = Math.sin(timeSec * 4.5 * (posture?.bobHz ?? 1));
     const flex = posture?.kneeFlex ?? 0.08;
     j.hips.position.y = (0.86 - flex * 0.35 + bob * 0.028) * yUnit;
@@ -1830,4 +2896,6 @@ export function poseFighterSlot3D(
       j.elbowR.rotation.x = -0.16;
     }
   }
+
+  applyBeastLivingKinematics();
 }

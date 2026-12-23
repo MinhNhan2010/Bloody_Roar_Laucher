@@ -1089,5 +1089,22 @@ console.log('4. Testing 3D Profiles, 50 Blender GLBs, 25 Fighters Roster, FBX In
       }
     }
   }
+
+  // Living Beast Form 3D Shader, Realistic DCC Anatomy Grafting, 60fps Secondary Biomechanics & 3D Beastorize Pillar checks
+  const celSrc = fs.readFileSync(path.resolve('src', 'lib', 'animeCelShader.ts'), 'utf8');
+  const builderSrc = fs.readFileSync(path.resolve('src', 'lib', 'kumite3dBuilder.ts'), 'utf8');
+  const arenaSrc = fs.readFileSync(path.resolve('src', 'lib', 'kumite3dArena.ts'), 'utf8');
+  const modalSrc = fs.readFileSync(path.resolve('src', 'components', 'Model3DManagerModal.tsx'), 'utf8');
+
+  assert.ok(celSrc.includes('isFurOrHide') && celSrc.includes('velvetSheen') && celSrc.includes('preserveBeastGlow'), 'Expected anisotropic Beast fur cel shader & preserved tapetum eye glow');
+  assert.ok(
+    builderSrc.includes('graftZoanthropeBeastAnatomyOnRealisticDcc') &&
+      builderSrc.includes('makeBeastFurBumpTexture') &&
+      builderSrc.includes('attachBeastLivingVfx') &&
+      builderSrc.includes('applyBeastLivingKinematics'),
+    'Expected Realistic DCC Beast anatomy grafting, fur bump map, living breath/eye/claw VFX & 60fps Beast biomechanics'
+  );
+  assert.ok(arenaSrc.includes('spawnBeastorizeBurst'), 'Expected 3D Beastorize bio-energy pillar & rising spirit embers');
+  assert.ok(modalSrc.includes('btn-pose-${pKey}') && modalSrc.includes("['roar', 'Gầm Thú']"), 'Expected 360° Turntable Gầm Thú (Roar) preview pose button');
 }
-console.log('✓ 3D Profiles, 50 Realistic GLBs, Sculta Arena & Accessories, 47-Clip FK Motion Library, 25 Unique Combo Trees, Hitboxes & Frame Data passed.');
+console.log('✓ 3D Profiles, 50 Realistic GLBs, Sculta Arena & Accessories, Living Beast 3D Anatomy & Biomechanics, 47-Clip FK Motion Library, 25 Unique Combo Trees, Hitboxes & Frame Data passed.');

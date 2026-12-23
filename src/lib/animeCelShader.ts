@@ -174,6 +174,7 @@ export type EmissiveFlashMaterial = THREE.MeshStandardMaterial | THREE.MeshToonM
 export interface ClassifiedAnimePart {
   isEye: boolean;
   isHairOrBrow: boolean;
+  isFurOrHide: boolean;
   isSkin: boolean;
   isMetalHardware: boolean;
   isAccessoryOrHead: boolean;
@@ -191,31 +192,56 @@ export function classifyMeshPart(
     /\b(eye|eyes|low-poly|high-poly|cornea|iris|sclera)\b/.test(tag) &&
     !/eyebrow|eyepatch|eyewear/.test(tag);
   const isHairOrBrow =
+    !isEye &&
     /\b(hair|brow|eyebrow|eyelash|lash|ponytail|braid|bob|bangs|afro|short0|long0|short_messy|locks|groom)\b/.test(
       tag
     );
-  const isSkin =
-    !isEye &&
-    !isHairOrBrow &&
-    /\b(skin|body|base|face|jaw|neck|cranium|porcelain|hand|foot)\b/.test(tag);
   const isMetalHardware =
     !isEye &&
     !isHairOrBrow &&
-    !isSkin &&
     (metalness >= 0.45 ||
       isAccessoryNode ||
-      /\b(metal|steel|gold|silver|brass|visor|buckle|dogtag|claw|blade|katana|kunai|ring|chain|emblem|armor|helm|collar|glasses)\b/.test(
+      /\b(metal|steel|gold|silver|brass|visor|buckle|dogtag|claw|blade|katana|kunai|ring|chain|emblem|armor|helm|collar|glasses|fang|tusk)\b/.test(
         tag
       ));
+  const isFurOrHide =
+    !isEye &&
+    !isHairOrBrow &&
+    !isMetalHardware &&
+    /\b(fur|pelt|hide|mane|tail|scale|chitin|carapace|wing|feather|snout|muzzle|paw)\b/.test(tag);
+  const isSkin =
+    !isEye &&
+    !isHairOrBrow &&
+    !isMetalHardware &&
+    !isFurOrHide &&
+    /\b(skin|body|base|face|jaw|neck|cranium|porcelain|hand|foot)\b/.test(tag);
   const isAccessoryOrHead =
     isSkin ||
     isAccessoryNode ||
-    /\b(head|band|visor|mask|glasses|ear|horn|dogtag|necklace|collar|buckle|claw|crest|acc_)\b/.test(
+    /\b(head|band|visor|mask|glasses|ear|horn|dogtag|necklace|collar|buckle|claw|crest|acc_|fang|tusk|snout|muzzle)\b/.test(
       tag
     );
 
-  const partCode = isEye ? 4 : isMetalHardware ? 3 : isHairOrBrow ? 2 : isSkin ? 1 : 0;
-  return { isEye, isHairOrBrow, isSkin, isMetalHardware, isAccessoryOrHead, partCode };
+  const partCode = isEye
+    ? 4
+    : isMetalHardware
+    ? 3
+    : isHairOrBrow
+    ? 2
+    : isFurOrHide
+    ? 5
+    : isSkin
+    ? 1
+    : 0;
+  return {
+    isEye,
+    isHairOrBrow,
+    isFurOrHide,
+    isSkin,
+    isMetalHardware,
+    isAccessoryOrHead,
+    partCode,
+  };
 }
 
 /**
@@ -263,10 +289,16 @@ export function convertToAnimeCelMaterial(
       : 0.08;
 
   const rimColor = new THREE.Color(opts.rimColor || (opts.isBeast ? '#ff9e3d' : '#fff2d6'));
-  const rimStrength = partInfo.isEye ? 0.08 : opts.isBeast ? 0.42 : 0.28;
+  const rimStrength = partInfo.isEye ? 0.08 : opts.isBeast ? 0.52 : 0.28;
+
+  if (srcMat.userData?.preserveBeastGlow || (opts.isBeast && partInfo.isEye)) {
+    cel.emissive = new THREE.Color(opts.rimColor || '#ff6b1a');
+    cel.emissiveIntensity = Math.max(0.68, cel.emissiveIntensity || 0.68);
+    cel.userData = { ...cel.userData, preserveBeastGlow: true };
+  }
 
   cel.customProgramCacheKey = () =>
-    `br_humanoit_std_cel_v3_p${partInfo.partCode}_${opts.isBeast ? 'b' : 'h'}`;
+    `br_humanoit_std_cel_v4_p${partInfo.partCode}_${opts.isBeast ? 'b' : 'h'}`;
 
   const fragHeaderAnchor = '#include <clipping_planes_pars_fragment>';
   const fragOutputAnchor = '#include <opaque_fragment>';
@@ -286,6 +318,7 @@ export function convertToAnimeCelMaterial(
     shader.uniforms.uAnimeRimColor = { value: rimColor };
     shader.uniforms.uAnimeRimStrength = { value: rimStrength };
     shader.uniforms.uPartCode = { value: partInfo.partCode };
+    shader.uniforms.uIsBeastForm = { value: opts.isBeast ? 1.0 : 0.0 };
     shader.uniforms.uCelRoughness = { value: roughness };
     shader.uniforms.uCelMetalness = { value: metalness };
 
@@ -300,6 +333,7 @@ export function convertToAnimeCelMaterial(
         uniform vec3 uAnimeRimColor;
         uniform float uAnimeRimStrength;
         uniform float uPartCode;
+        uniform float uIsBeastForm;
         uniform float uCelRoughness;
         uniform float uCelMetalness;
 
@@ -328,61 +362,80 @@ export function convertToAnimeCelMaterial(
         bool isSkin = ( uPartCode > 0.5 && uPartCode < 1.5 );
         bool isHair = ( uPartCode > 1.5 && uPartCode < 2.5 );
         bool isMetal = ( uPartCode > 2.5 && uPartCode < 3.5 );
-        bool isEye = ( uPartCode > 3.5 );
+        bool isEye = ( uPartCode > 3.5 && uPartCode < 4.5 );
+        bool isFur = ( uPartCode > 4.5 );
 
-        vec3 shadeN = normalize( mix( geoN, detailN, isSkin ? 0.16 : 0.30 ) );
+        // Preserve richer surface normal relief on Beast fur/scales/muscles than flat human skin
+        vec3 shadeN = normalize( mix( geoN, detailN, isFur ? 0.52 : ( isSkin ? 0.16 : 0.30 ) ) );
         float mainK = dot( shadeN, keyDir );
         float backK = 0.80 * dot( shadeN, counterDir );
         float deltaK = backK - mainK;
 
-        // Humanoit smooth cylindrical wrap on skin vs crisp panel transition on garments/armor
+        // Smooth cylindrical wrap on skin & muscular Beast pelts vs crisp panel transition on garments/armor
         float skinWrap = 0.5 * ( mainK + backK + sqrt( deltaK * deltaK + 0.12 ) );
         float panelLevel = mix( mainK, backK, smoothstep( -0.12, 0.12, deltaK ) );
-        float level = isSkin ? skinWrap : panelLevel;
+        float level = ( isSkin || isFur ) ? skinWrap : panelLevel;
 
-        // Deterministic cel band width (crisp commercial anime steps at high uHumanoitBands, zero NaN derivative risk)
-        float bandEdge = mix( 0.24, 0.024, clamp( uHumanoitBands, 0.0, 1.0 ) );
-        float midThresh = isSkin ? 0.26 : 0.34;
-        float deepThresh = isSkin ? -0.06 : -0.02;
+        // Micro-fiber directional fur ripple along view-vertical normal tangent so Beast fur reads plush, not plastic
+        if ( isFur ) {
+          float strandWave = sin( shadeN.x * 34.0 + shadeN.y * 52.0 + shadeN.z * 28.0 );
+          level += strandWave * 0.042;
+        }
+
+        // Deterministic cel band width (softer plush transition on fur, crisp steps on cloth/armor)
+        float bandEdge = mix( 0.24, isFur ? 0.068 : 0.024, clamp( uHumanoitBands, 0.0, 1.0 ) );
+        float midThresh = isFur ? 0.22 : ( isSkin ? 0.26 : 0.34 );
+        float deepThresh = isFur ? -0.12 : ( isSkin ? -0.06 : -0.02 );
         float midBand = 1.0 - smoothstep( midThresh - bandEdge, midThresh + bandEdge, level );
         float deepBand = 1.0 - smoothstep( deepThresh - bandEdge, deepThresh + bandEdge, level );
         float softWash = 1.0 - smoothstep( -0.32, 0.85, level );
-        float celShade = mix( softWash, 0.68 * midBand + 0.32 * deepBand, 0.35 + 0.65 * uHumanoitBands );
+        float celShade = mix( softWash, 0.66 * midBand + 0.34 * deepBand, ( isFur ? 0.28 : 0.35 ) + 0.62 * uHumanoitBands );
 
         vec3 basePigment = clamp( diffuseColor.rgb, vec3( 0.0 ), vec3( 1.5 ) );
         float baseLuma = dot( basePigment, vec3( 0.213, 0.715, 0.072 ) );
 
-        // Lift dark black/navy outfits (Yugo shorts/gloves, ShenLong coat) so cel folds stay clearly visible
-        float darkDye = ( isCloth || isMetal ) ? ( 1.0 - smoothstep( 0.01, 0.18, baseLuma ) ) : 0.0;
-        vec3 litColor = basePigment * ( isSkin ? vec3( 1.08, 1.05, 1.03 ) : vec3( 1.12, 1.11, 1.14 ) )
-          + vec3( 0.035, 0.032, 0.045 ) * darkDye;
-        litColor *= 1.0 + 0.18 * darkDye * smoothstep( 0.48, 0.84, level );
+        // Lift dark black/navy pelts & outfits (Crow Reiji, Mole Bakuryu, Wolf Yugo) so muscular folds pop
+        float darkDye = ( isCloth || isMetal || isFur ) ? ( 1.0 - smoothstep( 0.01, 0.20, baseLuma ) ) : 0.0;
+        vec3 litColor = basePigment * ( isSkin ? vec3( 1.08, 1.05, 1.03 ) : vec3( 1.13, 1.11, 1.12 ) )
+          + vec3( 0.038, 0.033, 0.042 ) * darkDye;
+        litColor *= 1.0 + 0.20 * darkDye * smoothstep( 0.44, 0.84, level );
 
         vec3 skinTint = mix( vec3( 0.62, 0.59, 0.64 ), vec3( 0.78, 0.38, 0.32 ), uHumanoitWarmth );
+        vec3 furTint = mix( vec3( 0.44, 0.40, 0.52 ), vec3( 0.66, 0.36, 0.26 ), uHumanoitWarmth );
         vec3 hairTint = mix( vec3( 0.30, 0.33, 0.49 ), vec3( 0.50, 0.34, 0.28 ), uHumanoitWarmth );
         vec3 clothTint = mix( vec3( 0.42, 0.44, 0.66 ), vec3( 0.63, 0.37, 0.43 ), uHumanoitWarmth );
         clothTint *= ( 1.0 - 0.28 * darkDye );
+        furTint *= ( 1.0 - 0.22 * darkDye );
 
-        vec3 activeTint = isSkin ? skinTint : ( isHair ? hairTint : clothTint );
-        vec3 celDay = brAnimePalette( litColor, activeTint, celShade, isSkin ? 0.50 : 0.58 );
+        vec3 activeTint = isFur ? furTint : ( isSkin ? skinTint : ( isHair ? hairTint : clothTint ) );
+        vec3 celDay = brAnimePalette( litColor, activeTint, celShade, isFur ? 0.62 : ( isSkin ? 0.50 : 0.58 ) );
 
-        // Warm subsurface crimson-amber terminator line along skin light-shadow border
-        if ( isSkin ) {
-          float termEdge = 1.0 - smoothstep( 0.01, 0.055 + bandEdge, abs( midThresh - level ) );
-          celDay *= 1.0 - vec3( 0.0, 0.05, 0.06 ) * uHumanoitWarmth * termEdge * 1.15;
+        // Warm subsurface crimson-amber blood-heat terminator along skin & living Beast muscles
+        if ( isSkin || isFur ) {
+          float termEdge = 1.0 - smoothstep( 0.01, 0.065 + bandEdge, abs( midThresh - level ) );
+          celDay *= 1.0 - vec3( 0.0, 0.055, 0.07 ) * uHumanoitWarmth * termEdge * 1.2;
         }
 
-        // Boost cel pigment vibrance so colors pop like commercial 90s/2000s Japanese arcade cel art
+        // Boost cel pigment vibrance
         float dayLuma = dot( celDay, vec3( 0.299, 0.587, 0.114 ) );
-        celDay = max( vec3( 0.0 ), mix( vec3( dayLuma ), celDay, isEye ? 1.26 : ( isSkin ? 1.10 : 1.18 ) ) );
+        celDay = max( vec3( 0.0 ), mix( vec3( dayLuma ), celDay, isEye ? 1.32 : ( isFur ? 1.22 : ( isSkin ? 1.10 : 1.18 ) ) ) );
 
-        // Stepped specular, anisotropic anime hair angel-ring & metallic cel reflection bands
+        // Stepped specular, anisotropic fur guard-hair sheen, hair angel-ring & metallic cel reflection bands
         vec3 halfSum = animeView + keyDir;
         vec3 halfVec = length( halfSum ) > 1e-5 ? normalize( halfSum ) : keyDir;
         float specDot = max( dot( shadeN, halfVec ), 0.0 );
         float specEdge = 0.014 + 0.035 * ( 1.0 - uHumanoitBands );
 
-        if ( isHair ) {
+        if ( isFur ) {
+          // Kajiya-inspired anisotropic guard-hair velvet sheen + muscle ridge catchlight
+          float furViewGrazing = 1.0 - clamp( abs( dot( shadeN, animeView ) ), 0.0, 1.0 );
+          float velvetSheen = pow( furViewGrazing, 2.15 ) * smoothstep( -0.25, 0.55, mainK );
+          vec3 guardHairCol = mix( litColor * 1.35 + vec3( 0.12, 0.10, 0.08 ), uAnimeRimColor, 0.36 );
+          celDay = mix( celDay, guardHairCol, clamp( velvetSheen * ( 0.42 + 0.32 * uHumanoitHighlight ), 0.0, 0.68 ) );
+
+          float ridgeGlint = smoothstep( 0.90 - specEdge, 0.94 + specEdge, specDot ) * ( 1.0 - midBand );
+          celDay += mix( vec3( 1.0, 0.95, 0.86 ), uAnimeRimColor, 0.3 ) * ridgeGlint * uHumanoitHighlight * 0.26;
+        } else if ( isHair ) {
           float rise = dot( shadeN, upView );
           float crestArc = abs( rise - 0.44 + 0.10 * ( mainK - 0.5 ) );
           float hairRibbon = ( 1.0 - smoothstep( 0.05, 0.11, crestArc ) )
@@ -403,7 +456,9 @@ export function convertToAnimeCelMaterial(
           vec3 fillSum = animeView + counterDir;
           vec3 fillHalf = length( fillSum ) > 1e-5 ? normalize( fillSum ) : counterDir;
           float glintSub = smoothstep( 0.97 - specEdge, 0.97 + specEdge, max( dot( shadeN, fillHalf ), 0.0 ) );
-          celDay = basePigment * 1.18 + vec3( 1.0, 0.98, 1.0 ) * max( glintMain, 0.6 * glintSub ) * uHumanoitHighlight * 0.92;
+          vec3 beastTapetum = uIsBeastForm > 0.5 ? uAnimeRimColor * 0.42 : vec3( 0.0 );
+          celDay = basePigment * ( uIsBeastForm > 0.5 ? 1.42 : 1.18 ) + beastTapetum
+            + vec3( 1.0, 0.98, 1.0 ) * max( glintMain, 0.6 * glintSub ) * uHumanoitHighlight * 0.95;
         } else {
           float specCut = isSkin ? 0.95 : ( 0.97 - 0.07 * uCelRoughness );
           float shine = smoothstep( specCut - specEdge, specCut + specEdge, specDot ) * smoothstep( 0.02, 0.40, mainK ) * ( 1.0 - midBand );
@@ -414,21 +469,21 @@ export function convertToAnimeCelMaterial(
           float ndotv = clamp( abs( dot( geoN, animeView ) ), 0.0, 1.0 );
           float fresnel = 1.0 - ndotv;
 
-          // Key-side stepped Fresnel rim light (golden/fiery Beast aura highlight)
+          // Key-side stepped Fresnel rim light (blazing Zoanthrope aura backlight in Beast form)
           float keySideMask = smoothstep( -0.25, 0.35, mainK );
-          float steppedRim = smoothstep( 0.64, 0.73, fresnel ) * keySideMask;
+          float steppedRim = smoothstep( isFur ? 0.56 : 0.64, isFur ? 0.72 : 0.73, fresnel ) * keySideMask;
           celDay += uAnimeRimColor * steppedRim * uAnimeRimStrength;
 
-          // Shadow-side grazing manga crease ink accent (dyed with local pigment, zero NaN division)
+          // Shadow-side grazing manga crease ink accent
           float shadowSideMask = 1.0 - smoothstep( -0.10, 0.45, mainK );
           float creaseInk = smoothstep( 0.78, 0.90, fresnel ) * shadowSideMask * uHumanoitInk;
-          vec3 dyedInk = isSkin
-            ? vec3( 0.14, 0.05, 0.04 )
+          vec3 dyedInk = ( isSkin || isFur )
+            ? vec3( 0.13, 0.045, 0.035 )
             : min( 0.24 * celDay, vec3( 0.085, 0.045, 0.075 ) );
           celDay = mix( celDay, dyedInk, clamp( creaseInk * 0.78, 0.0, 0.82 ) );
         }
 
-        // Safe NaN-proof blend with 14% stage direct lighting + 100% emissive hit-flash / glowing eyes
+        // Safe NaN-proof blend with stage direct lighting + 100% emissive hit-flash / glowing predator eyes
         vec3 stageDirect = clamp( reflectedLight.directDiffuse, vec3( 0.0 ), vec3( 1.8 ) );
         outgoingLight = mix( celDay, celDay * 0.76 + stageDirect * 0.34, 0.14 ) + totalEmissiveRadiance;
 
@@ -557,7 +612,9 @@ export function applyAnimeCelShadingToCharacter(
       }
 
       const celMat = convertToAnimeCelMaterial(mt, part, opts);
-      flashMaterials.push(celMat);
+      if (!part.isEye && !celMat.userData?.preserveBeastGlow) {
+        flashMaterials.push(celMat);
+      }
       return celMat;
     });
 

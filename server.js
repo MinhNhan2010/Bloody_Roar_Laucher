@@ -485,7 +485,7 @@ app.get('/api/desktop/file/:name', (req, res) => {
 
 const SUPPORTED_MODEL_EXTS = new Set(['.zip', '.glb', '.gltf', '.fbx', '.dae', '.obj']);
 
-app.get('/api/models', (_req, res) => {
+app.get(['/api/fighter-vault', '/api/models'], (_req, res) => {
   try {
     const entries = fs.existsSync(MODELS_DIR)
       ? fs.readdirSync(MODELS_DIR, { withFileTypes: true })
@@ -512,7 +512,7 @@ app.get('/api/models', (_req, res) => {
   }
 });
 
-app.get('/api/models/file/:name', (req, res) => {
+app.get(['/api/fighter-vault/file/:name', '/api/models/file/:name'], (req, res) => {
   const rawName = String(req.params.name || '');
   const safeName = path.basename(rawName);
   if (!safeName || safeName !== rawName || !SUPPORTED_MODEL_EXTS.has(path.extname(safeName).toLowerCase())) {
@@ -529,7 +529,7 @@ app.get('/api/models/file/:name', (req, res) => {
 
 const MAX_SKETCHFAB_BYTES = 80 * 1024 * 1024;
 
-app.post('/api/models/sketchfab-import', async (req, res) => {
+app.post(['/api/fighter-vault/sketchfab-import', '/api/models/sketchfab-import'], async (req, res) => {
   try {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const uid = extractSketchfabUid(body.uidOrUrl);
@@ -714,7 +714,7 @@ function detectBloodyRoarModelArchive(fileName, fileBytes) {
 }
 
 app.post(
-  '/api/models/batch-upload',
+  ['/api/fighter-vault/batch-upload', '/api/models/batch-upload'],
   express.raw({ type: 'application/octet-stream', limit: '60mb' }),
   (req, res) => {
     try {
@@ -766,7 +766,7 @@ app.post(
   }
 );
 
-app.post('/api/models/sync-downloads', (req, res) => {
+app.post(['/api/fighter-vault/sync-downloads', '/api/models/sync-downloads'], (req, res) => {
   try {
     const customDir = typeof req.body?.directory === 'string' ? req.body.directory.trim() : '';
     const targetDir = customDir ? path.resolve(customDir) : path.join(os.homedir(), 'Downloads');
@@ -867,7 +867,7 @@ function inferFromPath(fullPath, rootDir) {
   return { fighterId, form };
 }
 
-app.post('/api/models/import-folder', (req, res) => {
+app.post(['/api/fighter-vault/import-folder', '/api/models/import-folder'], (req, res) => {
   try {
     const rawDir = typeof req.body?.directory === 'string' ? req.body.directory.trim() : '';
     if (!rawDir) {
@@ -2002,10 +2002,17 @@ app.get('/api/portable/download', (_req, res) => {
   }
 });
 
+const BUILTIN_3D_ASSETS_DIR = fs.existsSync(path.join(DIST_DIR, 'models'))
+  ? path.join(DIST_DIR, 'models')
+  : path.join(SERVER_DIR, 'public', 'models');
+if (fs.existsSync(BUILTIN_3D_ASSETS_DIR)) {
+  app.use('/br-assets', express.static(BUILTIN_3D_ASSETS_DIR));
+}
+
 if (fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api/') || req.path.startsWith('/ws')) {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/ws') || req.path.startsWith('/br-assets/')) {
       next();
       return;
     }

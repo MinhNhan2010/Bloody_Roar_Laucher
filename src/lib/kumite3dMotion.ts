@@ -48,7 +48,8 @@ export interface MotionJoints {
 
 const ORDER: (keyof MotionJoints)[] = ['torso', 'neck', 'head', 'shoulderL', 'elbowL', 'shoulderR', 'elbowR', 'hipL', 'kneeL', 'hipR', 'kneeR'];
 const STYLE_KEY = 'br.motionStyle';
-const LIBRARY_URL = '/models/motion/br_motion_library.json';
+const LIBRARY_URL = '/br-assets/motion/br_motion_library.json';
+const FALLBACK_LIBRARY_URL = '/models/motion/br_motion_library.json';
 
 let library: MotionLibrary | null = null;
 let loadState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
@@ -57,7 +58,7 @@ export function ensureMotionLibrary(): void {
   if (loadState !== 'idle' || typeof fetch === 'undefined') return;
   loadState = 'loading';
   fetch(LIBRARY_URL)
-    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => (r.ok ? r.json() : fetch(FALLBACK_LIBRARY_URL).then((r2) => (r2.ok ? r2.json() : null))))
     .then((j) => {
       if (j && j.clips) {
         library = j as MotionLibrary;
