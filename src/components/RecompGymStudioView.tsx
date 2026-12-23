@@ -25,6 +25,10 @@ import {
   getGameById,
 } from '../../shared/bloodyRoarCatalog.js';
 import { GameCatalogEntry, GymObservationState, LauncherStatusResponse } from '../types';
+import {
+  InstallableRuntimeTarget,
+  OpenKumiteExtremePanel,
+} from './OpenKumiteExtremePanel';
 import { ScultaStudioPanel } from './ScultaStudioPanel';
 
 interface RecompGymStudioViewProps {
@@ -90,7 +94,7 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
   const [gymObs, setGymObs] = useState<GymObservationState>(DEFAULT_OBS);
   const [gymBusy, setGymBusy] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [studioSubTab, setStudioSubTab] = useState<'recomp' | 'sculta'>('recomp');
+  const [studioSubTab, setStudioSubTab] = useState<'recomp' | 'openkumite' | 'sculta'>('recomp');
 
   const fetchStatus = useCallback(async () => {
     setLoadingStatus(true);
@@ -175,11 +179,18 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
     }
   };
 
-  const handleInstallRuntime = async (target: 'br2Recomp' | 'br2Gym') => {
+  const handleInstallRuntime = async (target: InstallableRuntimeTarget) => {
+    const labelMap: Record<InstallableRuntimeTarget, string> = {
+      br2Recomp: 'BloodyRoar2Recomp v0.7.1',
+      br2Gym: 'BloodyRoar2-gym v0.1.3',
+      okBeast: 'OpenKumiteBeast v0.2.0 (Desktop)',
+      okBeastWeb: 'OpenKumiteBeast v0.2.0 (WebAssembly)',
+      brExtremeRecomp: 'BloodyRoarExtremeRecomp v1.0.5',
+    };
     setInstallingTarget(target);
     setBanner({
       kind: 'warn',
-      text: `Đang tải & kiểm tra SHA-256 gói chính thức ${target === 'br2Recomp' ? 'BloodyRoar2Recomp v0.7.1' : 'BloodyRoar2-gym v0.1.3'} từ GitHub...`,
+      text: `Đang tải & kiểm tra SHA-256 gói chính thức ${labelMap[target]} từ GitHub...`,
     });
     try {
       const resp = await fetch('/api/launcher/install-runtime', {
@@ -194,7 +205,9 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
       }
       if (data.status) setStatus(data.status);
       else await fetchStatus();
-      const msg = `Đã cài xong ${data.fileName} (SHA-256 khớp, giải nén ${data.extractedFiles} file vào ${data.installDir}).`;
+      const msg = data.archiveSavedOnly
+        ? `Đã tải & xác thực SHA-256 thành công ${data.fileName} vào ${data.installDir} (hãy giải nén file .rar bằng 7-Zip/WinRAR trên máy nếu chưa có trình giải nén RAR dòng lệnh).`
+        : `Đã cài xong ${data.fileName} (SHA-256 khớp, giải nén ${data.extractedFiles} mục vào ${data.installDir}).`;
       setBanner({ kind: 'ok', text: msg });
       onStatusMessage?.(msg);
     } catch (err) {
@@ -349,16 +362,16 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* Hero Banner: Portable ZIP Download + 1-Click Installer */}
+      {/* Hero Banner: Portable ZIP Download + 4-Card Classic Open-Source Runtime Shelf */}
       <div className="panel">
         <div className="panel-header" style={{ flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h2 className="panel-title">
               <Zap size={18} style={{ color: 'var(--accent-amber)' }} />
-              Launcher Portable, BloodyRoar2Recomp v0.7.1 &amp; BloodyRoar2-gym v0.1.3
+              Xưởng Mã Nguồn Mở, Static Recomp, OpenKumiteBeast &amp; Sculta 3D Studio
             </h2>
-            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-              Tải bản đóng gói gọn nhẹ zero-npm-install về máy, cài runtime chính thức có kiểm tra SHA-256 chỉ với 1 click, hoặc điều khiển AI/RL Gym HUD.
+            <p style={{ margin: '4px 0 0', fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
+              Cài đặt 1-Click xác thực SHA-256 cho toàn bộ các dự án mã nguồn mở hợp pháp (BYOD), trích xuất model <code>.glTF</code> từ đĩa gốc hoặc điều khiển AI/RL Gym.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -384,40 +397,145 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
           </div>
         </div>
 
-        <div className="grid-2" style={{ gap: '12px', marginTop: '4px' }}>
+        {/* 4-Card Classic Open-Source Runtime Shelf */}
+        <div className="runtime-shelf" style={{ marginBottom: 14 }}>
+          <div className={`runtime-plate ${br2Status?.nativeExecutable ? 'installed' : ''}`}>
+            <div>
+              <div className="runtime-plate-title">I • BloodyRoar2Recomp v0.7.1</div>
+              <div className="runtime-plate-sub">
+                PS1 MIPS Static Recomp (MIT, C) • Widescreen 16:9, PGXP &amp; 7 Mod
+              </div>
+            </div>
+            <div className="btn-row">
+              <span className={`tag ${br2Status?.nativeExecutable ? 'ok' : ''}`}>
+                {br2Status?.nativeExecutable ? 'Đã cài' : 'Chưa cài'}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={installingTarget !== null}
+                onClick={() => void handleInstallRuntime('br2Recomp')}
+              >
+                <ShieldCheck size={12} /> Cài 1-Click
+              </button>
+            </div>
+          </div>
+
           <div
-            style={{
-              padding: '12px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-subtle)',
-              background: 'rgba(15, 23, 42, 0.55)',
-            }}
+            className={`runtime-plate ${
+              status?.runtimes?.okBeast?.installed || status?.runtimes?.okBeast?.webInstalled
+                ? 'installed'
+                : ''
+            }`}
           >
-            <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: '6px' }}>
-              Bên trong gói Portable `.ZIP` (Không chứa ROM bản quyền):
+            <div>
+              <div className="runtime-plate-title">II • OpenKumiteBeast v0.2.0</div>
+              <div className="runtime-plate-sub">
+                Rust + wgpu Engine cho BR2 &amp; BR3 PS2 • F1 3D Viewer &amp; Bản Web WASM
+              </div>
+            </div>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={installingTarget !== null}
+                onClick={() => void handleInstallRuntime('okBeast')}
+              >
+                <ShieldCheck size={12} /> Desktop
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-amber"
+                disabled={installingTarget !== null}
+                onClick={() => void handleInstallRuntime('okBeastWeb')}
+              >
+                WASM Web
+              </button>
+            </div>
+          </div>
+
+          <div
+            className={`runtime-plate ${
+              status?.runtimes?.brExtreme?.installed || status?.runtimes?.brExtreme?.archiveSaved
+                ? 'installed'
+                : ''
+            }`}
+          >
+            <div>
+              <div className="runtime-plate-title">III • ExtremeRecomp v1.0.5</div>
+              <div className="runtime-plate-sub">
+                Xbox XBE Static Recomp (MIT, C++) • USA/EUR/JPN Native PC (F1 Scale)
+              </div>
+            </div>
+            <div className="btn-row">
+              <span
+                className={`tag ${
+                  status?.runtimes?.brExtreme?.installed
+                    ? 'ok'
+                    : status?.runtimes?.brExtreme?.archiveSaved
+                      ? 'warn'
+                      : ''
+                }`}
+              >
+                {status?.runtimes?.brExtreme?.installed
+                  ? 'Đã cài'
+                  : status?.runtimes?.brExtreme?.archiveSaved
+                    ? 'Đã tải RAR'
+                    : 'Chưa cài'}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={installingTarget !== null}
+                onClick={() => void handleInstallRuntime('brExtremeRecomp')}
+              >
+                <ShieldCheck size={12} /> Tải 1-Click
+              </button>
+            </div>
+          </div>
+
+          <div className={`runtime-plate ${gymStatus?.detected ? 'installed' : ''}`}>
+            <div>
+              <div className="runtime-plate-title">IV • BloodyRoar2-gym v0.1.3</div>
+              <div className="runtime-plate-sub">
+                Sony ZN-1 Arcade Rust Runtime • HTTP :8765 RL API &amp; MCP :4370
+              </div>
+            </div>
+            <div className="btn-row">
+              <span className={`tag ${gymStatus?.detected ? 'ok' : ''}`}>
+                {gymStatus?.detected ? 'Đã cài' : 'Chưa cài'}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={installingTarget !== null}
+                onClick={() => void handleInstallRuntime('br2Gym')}
+              >
+                <ShieldCheck size={12} /> Cài Gym
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid-2" style={{ gap: '12px', marginTop: '4px' }}>
+          <div className="spec-box">
+            <div style={{ fontWeight: 700, fontSize: '0.84rem', marginBottom: '6px' }}>
+              Bên trong gói Portable <code>.ZIP</code> (Không chứa ROM/ISO bản quyền):
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
               <span className="tag ok">launcher-core.cjs (Zero npm install)</span>
-              <span className="tag ok">Play-BloodyRoar.bat (App Window)</span>
-              <span className="tag">BloodyRoar-Launcher.vbs (Ẩn CMD)</span>
+              <span className="tag ok">Play-BloodyRoar.bat</span>
               <span className="tag">Install-BR2-Recomp-v0.7.1.bat</span>
-              <span className="tag">play-linux.sh</span>
+              <span className="tag">Install-OpenKumiteBeast-v0.2.0.bat</span>
               <span className="tag">games/ • runtimes/ • models/</span>
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <div style={{ fontSize: '0.79rem', color: 'var(--text-secondary)' }}>
               Thư mục hiện tại: <code>{status?.directories.games || './games'}</code> • Đã quét{' '}
               <strong>{status?.localDiscs?.length || 0}</strong> đĩa/ROM cục bộ.
             </div>
           </div>
 
-          <div
-            style={{
-              padding: '12px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-subtle)',
-              background: 'rgba(15, 23, 42, 0.55)',
-            }}
-          >
+          <div className="spec-box">
             <div
               style={{
                 display: 'flex',
@@ -426,8 +544,8 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
                 marginBottom: '6px',
               }}
             >
-              <span style={{ fontWeight: 700, fontSize: '0.85rem' }}>
-                Hoặc cài đặt &amp; cập nhật nhanh bằng Windows PowerShell:
+              <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>
+                Cài đặt &amp; cập nhật tự động bằng Windows PowerShell:
               </span>
               <button
                 type="button"
@@ -441,11 +559,11 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
               style={{
                 margin: 0,
                 padding: '8px',
-                borderRadius: '6px',
-                background: 'rgba(0,0,0,0.45)',
-                fontSize: '0.75rem',
+                borderRadius: '3px',
+                background: 'rgba(0,0,0,0.48)',
+                fontSize: '0.74rem',
                 overflowX: 'auto',
-                color: '#38bdf8',
+                color: 'hsl(41, 88%, 70%)',
               }}
             >
               {QUICK_INSTALL_CMD}
@@ -459,14 +577,22 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
           </div>
         )}
 
-        <div className="btn-row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
+        <div className="btn-row" style={{ marginTop: 14, gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
             id="tab-recomp-gym"
             className={`btn ${studioSubTab === 'recomp' ? 'btn-primary' : ''}`}
             onClick={() => setStudioSubTab('recomp')}
           >
-            <Cpu size={15} /> BloodyRoar2Recomp &amp; RL Gym Studio
+            <Cpu size={14} /> I • BR2 Recomp v0.7.1 &amp; ZN-1 RL Gym
+          </button>
+          <button
+            type="button"
+            id="tab-openkumite-extreme"
+            className={`btn ${studioSubTab === 'openkumite' ? 'btn-primary' : ''}`}
+            onClick={() => setStudioSubTab('openkumite')}
+          >
+            <Layers size={14} /> II • OpenKumiteBeast (BR2/BR3) &amp; Extreme Recomp + glTF
           </button>
           <button
             type="button"
@@ -474,13 +600,20 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
             className={`btn ${studioSubTab === 'sculta' ? 'btn-primary' : ''}`}
             onClick={() => setStudioSubTab('sculta')}
           >
-            <Box size={15} /> Sculta 3D Studio (Procedural CAD &amp; Phụ Kiện)
+            <Box size={14} /> III • Sculta 3D CAD Studio &amp; Phụ Kiện
           </button>
         </div>
       </div>
 
       {studioSubTab === 'sculta' ? (
         <ScultaStudioPanel onStatusMessage={onStatusMessage} />
+      ) : studioSubTab === 'openkumite' ? (
+        <OpenKumiteExtremePanel
+          status={status}
+          installingTarget={installingTarget}
+          onInstallRuntime={handleInstallRuntime}
+          onStatusMessage={onStatusMessage}
+        />
       ) : (
       /* Main 2-column Studio */
       <div className="grid-2" style={{ alignItems: 'start' }}>

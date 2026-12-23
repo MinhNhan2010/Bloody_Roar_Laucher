@@ -46,6 +46,18 @@ export interface LauncherStatusResponse {
       serverUrl: string | null;
       pid: number | null;
     };
+    okBeast?: {
+      installed: boolean;
+      executable: string | null;
+      webInstalled: boolean;
+      webUrl: string | null;
+    };
+    brExtreme?: {
+      installed: boolean;
+      executable: string | null;
+      archiveSaved: boolean;
+      archivePath: string | null;
+    };
   };
   localDiscs: Array<{
     fileName: string;

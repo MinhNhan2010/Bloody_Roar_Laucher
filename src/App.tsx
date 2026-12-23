@@ -348,13 +348,22 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
+      <div className="arcade-substrip">
+        <div className="arcade-substrip-inner">
+          <span>HUDSON SOFT / EIGHTING HERITAGE (1997–2003) • ZN-1 / PSX / PS2 / NGC / XBOX</span>
+          <span className="arcade-coin-tag">
+            BYOD VERIFIED • FREE PLAY 60HZ • {verifiedDiscs.length > 0 ? `ĐÃ NẠP ${verifiedDiscs.length} ĐĨA` : 'CHẾ ĐỘ KUMITE & MÃ NGUỒN MỞ'}
+          </span>
+        </div>
+      </div>
+
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand-group">
-            <div className="brand-mark">BR5</div>
+            <div className="brand-mark">BR</div>
             <div>
-              <div className="brand-title">Bloody Roar Arena</div>
-              <div className="brand-sub">VS Máy • Challenger • 5-in-1 Netplay</div>
+              <div className="brand-title">Bloody Roar</div>
+              <div className="brand-sub">5-in-1 Classic Arcade &amp; Recomp Launcher</div>
             </div>
           </div>
 
@@ -365,8 +374,9 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'kumite' ? 'active' : ''}`}
               onClick={() => setActiveTab('kumite')}
             >
-              <Flame size={15} />
-              Đấu Trường (VS Máy &amp; Challenger)
+              <span className="nav-tab-roman">I</span>
+              <Flame size={14} />
+              Đấu Trường 3D
             </button>
             <button
               type="button"
@@ -374,8 +384,9 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'catalog' ? 'active' : ''}`}
               onClick={() => setActiveTab('catalog')}
             >
-              <Disc size={15} />
-              Kho Game 5 Phần
+              <span className="nav-tab-roman">II</span>
+              <Disc size={14} />
+              Kho 5 Phần
             </button>
             <button
               type="button"
@@ -383,9 +394,10 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'lobby' ? 'active' : ''}`}
               onClick={() => setActiveTab('lobby')}
             >
-              <Swords size={15} />
+              <span className="nav-tab-roman">III</span>
+              <Swords size={14} />
               {activeRoom && activeRoom.runtimeMode !== 'kumite'
-                ? `Trong Phòng (${activeRoom.roomCode})`
+                ? `Phòng (${activeRoom.roomCode})`
                 : `Sảnh Đấu (${rooms.length})`}
             </button>
             <button
@@ -394,8 +406,9 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'leaderboard' ? 'active' : ''}`}
               onClick={() => setActiveTab('leaderboard')}
             >
-              <Trophy size={15} />
-              Bảng Xếp Hạng
+              <span className="nav-tab-roman">IV</span>
+              <Trophy size={14} />
+              Xếp Hạng
             </button>
             <button
               type="button"
@@ -403,8 +416,9 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'desktop' ? 'active' : ''}`}
               onClick={() => setActiveTab('desktop')}
             >
-              <Monitor size={15} />
-              Desktop 60 FPS
+              <span className="nav-tab-roman">V</span>
+              <Monitor size={14} />
+              Desktop 60Hz
             </button>
             <button
               type="button"
@@ -412,8 +426,9 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'recomp' ? 'active' : ''}`}
               onClick={() => setActiveTab('recomp')}
             >
-              <Cpu size={15} />
-              Recomp v0.7.1 &amp; Gym
+              <span className="nav-tab-roman">VI</span>
+              <Cpu size={14} />
+              Recomp • OpenKumite • Studio
             </button>
           </nav>
 
@@ -427,11 +442,11 @@ export const App: React.FC = () => {
               style={{ textDecoration: 'none' }}
             >
               <Download size={13} />
-              Tải Portable (.ZIP)
+              Portable (.ZIP)
             </a>
             <span className="status-chip">
               <span className={`dot ${wsConnected ? 'online' : 'offline'}`} />
-              {wsConnected ? `Online (${onlinePlayers.length})` : 'Đang nối lại...'}
+              {wsConnected ? `ONLINE (${onlinePlayers.length})` : 'KẾT NỐI LẠI...'}
               <Wifi size={12} style={{ marginLeft: 4 }} />
               {pingMs ?? '--'}ms
             </span>
@@ -443,7 +458,7 @@ export const App: React.FC = () => {
             >
               <span>{profile.callsign}</span>
               <span style={{ color: 'var(--accent-amber)' }}>
-                {fighterObj ? fighterObj.beast : ''} • {profile.elo}
+                {fighterObj ? fighterObj.beast.toUpperCase() : ''} • {profile.elo}
               </span>
             </button>
           </div>
@@ -605,6 +620,17 @@ export const App: React.FC = () => {
 
         {activeTab === 'recomp' && <RecompGymStudioView />}
       </main>
+
+      <footer className="arcade-footer">
+        <div className="arcade-footer-inner">
+          <span className="mono">
+            BLOODY ROAR 5-IN-1 HYBRID LAUNCHER • BYOD ANTI-COPYRIGHT (KHÔNG ĐÓNG GÓI KÈM ROM/ISO BẢN QUYỀN)
+          </span>
+          <span className="mono" style={{ color: 'var(--accent-amber)' }}>
+            RUNTIMES: BR2RECOMP v0.7.1 • OPENKUMITEBEAST v0.2.0 • EXTREMERECOMP v1.0.5 • BR2-GYM v0.1.3 • SCULTA v0.4.7
+          </span>
+        </div>
+      </footer>
     </div>
   );
 };

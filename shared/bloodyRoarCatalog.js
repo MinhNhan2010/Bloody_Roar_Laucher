@@ -47,9 +47,9 @@ export const BLOODY_ROAR_GAMES = [
     defaultSerial: 'SCUS-94199',
     defaultRegion: 'USA',
     recompProject: {
-      name: 'PSXRecomp (Bloody-Roar)',
-      repo: 'omegakatana92/Bloody-Roar',
-      binaryNames: ['psx-runtime', 'psx-runtime.exe', 'BloodyRoar_Recompiled', 'BloodyRoar_Recompiled.exe'],
+      name: 'OpenKumiteBeast / PSXRecomp & ok_br1_converter',
+      repo: 'openkumite/ok_br1_converter',
+      binaryNames: ['okbeast.exe', 'okbeast', 'psx-runtime', 'psx-runtime.exe', 'BloodyRoar_Recompiled', 'BloodyRoar_Recompiled.exe'],
       emulatorFallback: 'duckstation',
     },
     discs: [
@@ -154,9 +154,9 @@ export const BLOODY_ROAR_GAMES = [
     defaultSerial: 'SLUS-20212',
     defaultRegion: 'USA',
     recompProject: {
-      name: 'Bloody Roar 3 PC Port & ok_br3_converter',
-      repo: 'Muttgrine/bloody_roar_3_PC_Port',
-      binaryNames: ['BloodyRoar3.exe', 'BloodyRoar3', 'openkumite_beast', 'openkumite_beast.exe'],
+      name: 'OpenKumiteBeast v0.2.0 (Rust + wgpu) & ok_br3_converter',
+      repo: 'openkumite/open_kumite_beast',
+      binaryNames: ['okbeast.exe', 'okbeast', 'BloodyRoar3.exe', 'BloodyRoar3', 'openkumite_beast', 'openkumite_beast.exe'],
       emulatorFallback: 'pcsx2',
     },
     discs: [
@@ -410,10 +410,21 @@ export const BR2_EXPERIENCE_PRESETS = [
  * @property {number} bytes
  * @property {string} sha256
  * @property {string} installSubdir
- * @property {'zip' | 'tar.gz'} archiveType
+ * @property {'zip' | 'tar.gz' | 'rar'} archiveType
  */
 
-/** @type {{ br2Recomp: { repo: string; tag: string; releaseUrl: string; publishedAt: string; windows: OfficialReleaseAsset; linux: OfficialReleaseAsset }; br2Gym: { repo: string; tag: string; releaseUrl: string; publishedAt: string; windows: OfficialReleaseAsset; linux: OfficialReleaseAsset; macos: OfficialReleaseAsset } }} */
+/**
+ * @typedef {Object} OfficialReleaseGroup
+ * @property {string} repo
+ * @property {string} tag
+ * @property {string} releaseUrl
+ * @property {string} publishedAt
+ * @property {OfficialReleaseAsset} windows
+ * @property {OfficialReleaseAsset} linux
+ * @property {OfficialReleaseAsset} [macos]
+ */
+
+/** @type {{ br2Recomp: OfficialReleaseGroup; br2Gym: OfficialReleaseGroup; okBeast: OfficialReleaseGroup; okBeastWeb: OfficialReleaseGroup; brExtremeRecomp: OfficialReleaseGroup }} */
 export const OFFICIAL_RUNTIME_RELEASES = {
   br2Recomp: {
     repo: 'novapowers0/BloodyRoar2Recomp',
@@ -467,7 +478,128 @@ export const OFFICIAL_RUNTIME_RELEASES = {
       archiveType: 'tar.gz',
     },
   },
+  okBeast: {
+    repo: 'openkumite/open_kumite_beast',
+    tag: 'v0.2.0',
+    releaseUrl: 'https://github.com/openkumite/open_kumite_beast/releases/tag/v0.2.0',
+    publishedAt: '2026-12-13T21:26:52Z',
+    windows: {
+      fileName: 'okbeast-0.2.0-windows-x86_64.zip',
+      url: 'https://github.com/openkumite/open_kumite_beast/releases/download/v0.2.0/okbeast-0.2.0-windows-x86_64.zip',
+      bytes: 12821309,
+      sha256: 'c706007e3391febb3fa16497245c64adc831766ab67c412d4c74577f32bae894',
+      installSubdir: 'okbeast',
+      archiveType: 'zip',
+    },
+    linux: {
+      fileName: 'okbeast-0.2.0-linux-x86_64.tar.gz',
+      url: 'https://github.com/openkumite/open_kumite_beast/releases/download/v0.2.0/okbeast-0.2.0-linux-x86_64.tar.gz',
+      bytes: 15030384,
+      sha256: '28e838689a28790afad961692d69183d19c47bbf48bf8b4ff7c0b54f17b4eb9e',
+      installSubdir: 'okbeast',
+      archiveType: 'tar.gz',
+    },
+    macos: {
+      fileName: 'okbeast-0.2.0-macos-arm64.zip',
+      url: 'https://github.com/openkumite/open_kumite_beast/releases/download/v0.2.0/okbeast-0.2.0-macos-arm64.zip',
+      bytes: 12158066,
+      sha256: 'd5ce8d1c7a6d0f3c652b508b278fb159d4b78881a36d25025c7cd7fcf3bf1426',
+      installSubdir: 'okbeast',
+      archiveType: 'zip',
+    },
+  },
+  okBeastWeb: {
+    repo: 'openkumite/open_kumite_beast',
+    tag: 'v0.2.0',
+    releaseUrl: 'https://github.com/openkumite/open_kumite_beast/releases/tag/v0.2.0',
+    publishedAt: '2026-12-13T21:26:52Z',
+    windows: {
+      fileName: 'okbeast-0.2.0-web.zip',
+      url: 'https://github.com/openkumite/open_kumite_beast/releases/download/v0.2.0/okbeast-0.2.0-web.zip',
+      bytes: 3155629,
+      sha256: 'bfb7612ff331a77a5486c3a4e2d0c31aed55131fa81003705b93b00028d9a70c',
+      installSubdir: 'okbeast-web',
+      archiveType: 'zip',
+    },
+    linux: {
+      fileName: 'okbeast-0.2.0-web.zip',
+      url: 'https://github.com/openkumite/open_kumite_beast/releases/download/v0.2.0/okbeast-0.2.0-web.zip',
+      bytes: 3155629,
+      sha256: 'bfb7612ff331a77a5486c3a4e2d0c31aed55131fa81003705b93b00028d9a70c',
+      installSubdir: 'okbeast-web',
+      archiveType: 'zip',
+    },
+    macos: {
+      fileName: 'okbeast-0.2.0-web.zip',
+      url: 'https://github.com/openkumite/open_kumite_beast/releases/download/v0.2.0/okbeast-0.2.0-web.zip',
+      bytes: 3155629,
+      sha256: 'bfb7612ff331a77a5486c3a4e2d0c31aed55131fa81003705b93b00028d9a70c',
+      installSubdir: 'okbeast-web',
+      archiveType: 'zip',
+    },
+  },
+  brExtremeRecomp: {
+    repo: 'bromurok/BloodyRoarExtremeRecomp',
+    tag: 'v.1.0.5',
+    releaseUrl: 'https://github.com/bromurok/BloodyRoarExtremeRecomp/releases/tag/v.1.0.5',
+    publishedAt: '2026-11-07T02:29:03Z',
+    windows: {
+      fileName: 'bloodyextreme.rar',
+      url: 'https://github.com/bromurok/BloodyRoarExtremeRecomp/releases/download/v.1.0.5/bloodyextreme.rar',
+      bytes: 18292611,
+      sha256: 'f7e41ba9c5d110d08a8ea91d9c81abc19a1934141a25df282e99d4d34cfe7cfc',
+      installSubdir: 'brextreme-recomp',
+      archiveType: 'rar',
+    },
+    linux: {
+      fileName: 'bloodyextreme.rar',
+      url: 'https://github.com/bromurok/BloodyRoarExtremeRecomp/releases/download/v.1.0.5/bloodyextreme.rar',
+      bytes: 18292611,
+      sha256: 'f7e41ba9c5d110d08a8ea91d9c81abc19a1934141a25df282e99d4d34cfe7cfc',
+      installSubdir: 'brextreme-recomp',
+      archiveType: 'rar',
+    },
+  },
 };
+
+export const OPEN_SOURCE_MODEL_CONVERTERS = [
+  {
+    id: 'ok_br1_converter',
+    gameId: 'br1',
+    title: 'ok_br1_converter (Bloody Roar 1 PS1 → Skinned glTF)',
+    repo: 'https://github.com/openkumite/ok_br1_converter',
+    discs: ['SCUS-94199'],
+    outputs: 'Model nhân vật .glTF có sẵn xương skinning, đủ mọi trang phục & animation + sàn đấu 3D + âm thanh FLAC/WAV.',
+    cliExample: 'okconv-br1 convert "games/Bloody Roar (USA)" -o models/okb1_export',
+  },
+  {
+    id: 'ok_br2_converter',
+    gameId: 'br2',
+    title: 'ok_br2_converter (Bloody Roar II PS1 → Skinned glTF + *.ANI/*.ACT)',
+    repo: 'https://github.com/openkumite/ok_br2_converter',
+    discs: ['SCUS-94424'],
+    outputs: 'Model đấu sĩ & sàn đấu .glTF kèm toàn bộ clip chuyển động, bảng frame data tĩnh và Three.js Viewer.',
+    cliExample: 'okconv-br2 convert "games/Bloody Roar II (USA).cue" models/okb2_export --viewer',
+  },
+  {
+    id: 'ok_br3_converter',
+    gameId: 'br3',
+    title: 'ok_br3_converter (Bloody Roar 3 PS2 → glTF & OpenKumiteBeast Pack)',
+    repo: 'https://github.com/openkumite/ok_br3_converter',
+    discs: ['SLUS-20212', 'SLES-50203'],
+    outputs: 'Giải mã IMAGE00.TBL/.DAT (.TTM/.MOT/.TXG) của đĩa PS2 trong ~25 giây sang gallery HTML5/glTF & gói chạy okbeast --game br3.',
+    cliExample: 'okconv-br3 all "games/Bloody Roar 3 (USA).bin"',
+  },
+  {
+    id: 'bloodyroar_native_gc',
+    gameId: 'brextreme',
+    title: 'TreyesD/bloodyroar-native (Primal Fury GameCube DolRecomp)',
+    repo: 'https://github.com/TreyesD/bloodyroar-native',
+    discs: ['GBRJ18'],
+    outputs: 'Dịch tĩnh 535.368 lệnh PowerPC Gekko sang mã C chạy native trên RingOut/ModernGekko (không chứa sẵn asset bản quyền).',
+    cliExample: 'moderngekko-run -e "games/Bloody Roar Extreme (Japan).iso"',
+  },
+];
 
 /** @type {readonly string[]} */
 export const GYM_ROSTER_BR2 = [

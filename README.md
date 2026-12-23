@@ -18,14 +18,14 @@ Hệ thống **Launcher Portable đóng gói sẵn + Web Lobby trực tuyến + 
    - **Arcade Sony ZN-1 (`bldyror2.zip`)**: Nhận diện gói ROM MAME cho **BloodyRoar2-gym**.
    - **GameCube (`.iso`, `.gcm`)**: Nhận diện magic `0xC2339F3D` và mã đĩa `GBRJ18` / `GBRE08` / `GBRP7D`.
    - **Original Xbox (`.xiso`, `default.xbe`)**: Nhận diện cấu trúc XDVDFS / `XBEH` và đối chiếu SHA-1 bản lẻ USA / EUR / JPN.
-2. **Studio `BloodyRoar2Recomp v0.7.1` & `BloodyRoar2-gym v0.1.3` (`#tab-recomp`)**:
-   - **Cài đặt Runtime chính thức 1-Click có kiểm tra SHA-256**: Tải & giải nén trực tiếp `BloodyRoar2Recomp v0.7.1` (`20.65 MB` Win / `19.64 MB` Linux) và `BloodyRoar2-gym v0.1.3` vào `runtimes/`.
-   - **4 Preset Đồ Họa & 7 Mod v0.7.1**: *Authentic 1999*, *Enhanced HD 16:9 + PGXP*, *Tournament Lock-Step Netplay*, *Turbo 120Hz + Full Roster*; chọn OpenGL/Vulkan, `--launcher`, `--no-launcher`, `--verify-disc`, `--debug-port 4370`.
-   - **Gym RL Telemetry HUD**: Khung hình quan sát trực tiếp 14 trường (`frame`, `player_health`, `opponent_health`, `beast_meter`, `rendered_frame_checksum`, `screenshot_b64`, ...), 11 đấu sĩ ZN-1, 18 macro `NAMED_ACTIONS`, bảng phím ZN-1 và cấu hình JSON MCP.
-3. **Nạp Hàng Loạt & Đồng Bộ 1-Click Model 3D từ The Models Resource (`models/`)**:
-   - Chọn **nhiều file `.zip/.dae/.glb/.obj` cùng lúc** trong *Tủ Model 3D* hoặc tải bằng trình duyệt đã đăng nhập trên máy Windows từ `models.spriters-resource.com`, sau đó nhấn **"Quét Thư Mục Downloads → Nạp Tự Động Vào Game"** (hoặc chạy `Open-And-Sync-ModelsResource.bat`).
-4. **Sảnh Đấu Online kiểu Fightcade (`server.js` + `src/components/OnlineLobbyView.tsx`)**:
-   - Tạo phòng công khai hoặc phòng riêng tư vào bằng **Mã Mời 6 ký tự**, Netplay Gate tự tắt mod offline, kết nối **WebRTC P2P + WebSocket NAT Relay**, bảng xếp hạng Elo (`K = 32`).
+2. **Xưởng Mã Nguồn Mở 4-trong-1 & Sculta 3D Studio (`#tab-recomp`)**:
+   - **Cài đặt 1-Click xác thực SHA-256** cho 4 runtime mã nguồn mở hợp pháp (BYOD): **`BloodyRoar2Recomp v0.7.1`** (PS1 MIPS Static Recomp C/Vulkan/OpenGL), **`OpenKumiteBeast v0.2.0`** (Rust + `wgpu` Desktop & WebAssembly cho *BR2* + *BR3 PS2*, phím `F1` mở 3D Model Viewer), **`BloodyRoarExtremeRecomp v1.0.5`** (Xbox XBE Static Recomp C++ cho USA/EUR/JPN), và **`BloodyRoar2-gym v0.1.3`** (Sony ZN-1 Arcade + HTTP `:8765` RL/MCP).
+   - **Cầu nối trích xuất Model `.glTF` gốc từ đĩa game**: Tích hợp hướng dẫn & ô nạp trực tiếp thư mục xuất `.glTF` từ `ok_br1_converter`, `ok_br2_converter`, `ok_br3_converter` vào *Tủ Model 3D*.
+   - **Sculta 3D CAD Studio (`v0.4.7`)**: Tải on-demand GPL-3.0 có xác thực SHA-256, biên dịch ngôn ngữ hình học `Sculta-Pipe` (`--no-fs`, kiểm định manifold nghiêm ngặt) và kiểm tra mesh BYOD.
+3. **50 Model Thực Tế + 50 Bộ Phụ Kiện Cá Nhân Sculta + 18 Clip Chuyển Động FK (`public/models/`)**:
+   - Trang bị sẵn 50 model Người/Thú dựng bằng Blender 4.2 + MPFB, 50 bộ phụ kiện đặc trưng gắn cứng theo xương `BR_*` và thư viện 18 clip chuyển động FK có kiểm định chân trụ để chiến ngay khi chưa bỏ đĩa; hỗ trợ nạp đè hàng loạt `.zip/.dae/.glb/.fbx/.obj` từ đĩa gốc hoặc The Models Resource.
+4. **Giao Diện Cổ Điển Máy Thùng Arcade ZN-1 / PS1 & Sảnh Đấu Online kiểu Fightcade (`server.js`)**:
+   - Thiết kế tông sắt rèn, sơn đỏ thẫm và viền đồng thau cổ điển (1997–2003); tạo phòng công khai hoặc mã mời 6 ký tự, Netplay Gate, WebRTC P2P + WebSocket NAT Relay và bảng xếp hạng Elo (`K = 32`).
 
 ## Cài đặt & Chạy trên Windows 10/11
 

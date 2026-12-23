@@ -129,6 +129,16 @@ pause
 `;
 fs.writeFileSync(path.join(STAGE_DIR, 'Install-BR2-Recomp-v0.7.1.bat'), installBr2Bat.replace(/\n/g, '\r\n'), 'utf8');
 
+const okbWin = OFFICIAL_RUNTIME_RELEASES.okBeast.windows;
+const installOkBeastBat = `@echo off
+cd /d "%~dp0"
+title Cai dat OpenKumiteBeast v0.2.0 (BR2 + BR3 Rust wgpu - Verified SHA-256)
+echo Dang tai ${okbWin.fileName} tu GitHub Releases...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $url='${okbWin.url}'; $zip='runtimes\\${okbWin.fileName}'; New-Item -ItemType Directory -Force -Path 'runtimes\\okbeast' | Out-Null; Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip; $h=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(); if($h -ne '${okbWin.sha256}'){ Remove-Item $zip -Force; throw 'SHA-256 mismatch!' }; Expand-Archive -Force -Path $zip -DestinationPath 'runtimes\\okbeast'; Remove-Item $zip -Force; Write-Host 'Thanh cong! OpenKumiteBeast v0.2.0 (BR2 & BR3 + F1 3D Model Viewer) da san sang trong runtimes\\okbeast' -ForegroundColor Green"
+pause
+`;
+fs.writeFileSync(path.join(STAGE_DIR, 'Install-OpenKumiteBeast-v0.2.0.bat'), installOkBeastBat.replace(/\n/g, '\r\n'), 'utf8');
+
 const openAndSyncModelsBat = `@echo off
 cd /d "%~dp0"
 title Mo The Models Resource & Dong Bo Vao Bloody Roar 5-in-1
@@ -188,10 +198,14 @@ fs.writeFileSync(
 fs.writeFileSync(
   path.join(STAGE_DIR, 'runtimes', 'README.txt'),
   [
-    'Thu muc chua cac Runtime chinh thuc hoac gia lap:',
-    '1. runtimes/br2-recomp/ -> BloodyRoar2Recomp v0.7.1 (tai 1-click trong tab Recomp v0.7.1 & Gym)',
-    '2. runtimes/br2-gym/    -> BloodyRoar2-gym v0.1.3 (Rust Sony ZN-1 runtime + HTTP :8765 + MCP)',
-    '3. DuckStation / PCSX2 / Dolphin / xemu (neu muon chay gia lap truyen thong).',
+    'Thu muc chua cac Runtime ma nguon mo chinh thuc (tai theo yeu cau co kiem tra SHA-256):',
+    '1. runtimes/br2-recomp/       -> BloodyRoar2Recomp v0.7.1 (PS1 Static Recomp C/Vulkan/OpenGL)',
+    '2. runtimes/okbeast/          -> OpenKumiteBeast v0.2.0 (Rust + wgpu cho BR2 & BR3 + F1 3D Model Viewer)',
+    '3. runtimes/okbeast-web/      -> OpenKumiteBeast v0.2.0 WebAssembly + WebRTC Netplay',
+    '4. runtimes/brextreme-recomp/ -> BloodyRoarExtremeRecomp v1.0.5 (Xbox XBE Static Recomp C++)',
+    '5. runtimes/br2-gym/          -> BloodyRoar2-gym v0.1.3 (Rust Sony ZN-1 runtime + HTTP :8765 + MCP)',
+    '6. runtimes/sculta/           -> Sculta v0.4.7 Procedural 3D CAD (GPL-3.0, tai on-demand)',
+    '7. DuckStation / PCSX2 / Dolphin / xemu (gia lap du phong neu can).',
     '',
   ].join('\n'),
   'utf8'

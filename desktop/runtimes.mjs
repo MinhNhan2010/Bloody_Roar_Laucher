@@ -112,6 +112,11 @@ export function resolveRuntimePlan({
     ...getWindowsStandardInstallDirs(),
   ];
 
+  const isOkBeastMode =
+    launcherMode === 'okbeast' ||
+    launcherMode === 'okbeast-fight' ||
+    launcherMode === 'okbeast-br3';
+  const okBeastBins = ['okbeast.exe', 'okbeast', 'openkumite_beast.exe', 'openkumite_beast'];
   const br2ExtraBins =
     game.id === 'br2'
       ? [
@@ -122,9 +127,21 @@ export function resolveRuntimePlan({
           'bloodyroar2-recomp',
           'recomp-ui.exe',
           'recomp-ui',
+          'okbeast.exe',
+          'okbeast',
         ]
       : [];
-  const candidateNativeBins = [...new Set([...(game.recompProject.binaryNames || []), ...br2ExtraBins])];
+  const extremeRegionalBins =
+    game.id === 'brextreme'
+      ? String(discRegion).toUpperCase() === 'EUR'
+        ? ['BloodyRoarExtreme_EUR.exe']
+        : String(discRegion).toUpperCase() === 'JPN'
+          ? ['BloodyRoarExtreme_JPN.exe']
+          : ['BloodyRoarExtreme.exe']
+      : [];
+  const candidateNativeBins = isOkBeastMode
+    ? [...new Set([...okBeastBins, ...(game.recompProject.binaryNames || [])])]
+    : [...new Set([...extremeRegionalBins, ...(game.recompProject.binaryNames || []), ...br2ExtraBins])];
   const nativeBin = overrideBinary || findExecutableOnPath(candidateNativeBins, searchDirs);
 
   // Pick emulator fallback family (Extreme uses Dolphin for GC or Xemu for Xbox)
@@ -213,9 +230,21 @@ export function resolveRuntimePlan({
     }
   }
 
-  // Separate CLI flags cleanly between Native Recomp ports and Emulator Fallbacks
+  const exeBase = path.basename(String(executable || '')).toLowerCase();
+  const isOkBeastExe = exeBase.startsWith('okbeast') || exeBase.startsWith('openkumite_beast');
+
+  // Separate CLI flags cleanly between Native Recomp / OpenKumiteBeast ports and Emulator Fallbacks
   if (useNative) {
-    if (game.id === 'br2') {
+    if (isOkBeastExe) {
+      const targetOkGame = game.id === 'br3' || launcherMode === 'okbeast-br3' ? 'br3' : 'br2';
+      args.push('--game', targetOkGame);
+      if (launcherMode === 'okbeast-fight') {
+        args.push('--fight', '--p1', 'YUG', '--p2', 'ALI', '--stage', 'ST0');
+      }
+      if (netplay) {
+        args.push('--host', String(netplay.localUdpPort || 7000));
+      }
+    } else if (game.id === 'br2') {
       env.RECOMP_VIDEO_BACKEND = normalizedBackend;
       if (launcherMode === 'direct') {
         args.push('--no-launcher');
@@ -259,7 +288,7 @@ export function resolveRuntimePlan({
     gameId: game.id,
     gameTitle: game.title,
     selectedEngine,
-    recompName: game.recompProject.name,
+    recompName: isOkBeastExe ? 'OpenKumiteBeast v0.2.0 (Rust + wgpu)' : game.recompProject.name,
     fallbackEmulator: emuKey,
     executable,
     installed,
@@ -283,6 +312,20 @@ const GYM_BINARY_CANDIDATES = [
   'br2-gym',
 ];
 
+const OKBEAST_BINARY_CANDIDATES = [
+  'okbeast.exe',
+  'okbeast',
+  'openkumite_beast.exe',
+  'openkumite_beast',
+];
+
+const EXTREME_RECOMP_CANDIDATES = [
+  'BloodyRoarExtreme.exe',
+  'BloodyRoarExtreme_EUR.exe',
+  'BloodyRoarExtreme_JPN.exe',
+  'BloodyRoarExtreme',
+];
+
 export function detectGymRuntime(runtimesRoot = './runtimes') {
   const searchDirs = [
     ...collectSubdirs(path.resolve(runtimesRoot), 3),
@@ -293,6 +336,52 @@ export function detectGymRuntime(runtimesRoot = './runtimes') {
     installed: Boolean(exe),
     executable: exe,
     binaryCandidates: GYM_BINARY_CANDIDATES,
+  };
+}
+
+export function detectOpenKumiteRuntime(runtimesRoot = './runtimes') {
+  const resolvedRoot = path.resolve(runtimesRoot);
+  const searchDirs = [
+    ...collectSubdirs(resolvedRoot, 3),
+    ...getWindowsStandardInstallDirs(),
+  ];
+  const exe = findExecutableOnPath(OKBEAST_BINARY_CANDIDATES, searchDirs);
+  const webDir = path.join(resolvedRoot, 'okbeast-web');
+  let webIndexRel = null;
+  if (fs.existsSync(webDir)) {
+    if (fs.existsSync(path.join(webDir, 'index.html'))) {
+      webIndexRel = '/okbeast-web/index.html';
+    } else {
+      for (const sub of collectSubdirs(webDir, 2)) {
+        if (fs.existsSync(path.join(sub, 'index.html'))) {
+          const rel = path.relative(webDir, path.join(sub, 'index.html')).replace(/\\/g, '/');
+          webIndexRel = `/okbeast-web/${rel}`;
+          break;
+        }
+      }
+    }
+  }
+  return {
+    installed: Boolean(exe),
+    executable: exe,
+    webInstalled: Boolean(webIndexRel),
+    webUrl: webIndexRel,
+  };
+}
+
+export function detectExtremeRecompRuntime(runtimesRoot = './runtimes') {
+  const resolvedRoot = path.resolve(runtimesRoot);
+  const searchDirs = [
+    ...collectSubdirs(resolvedRoot, 3),
+    ...getWindowsStandardInstallDirs(),
+  ];
+  const exe = findExecutableOnPath(EXTREME_RECOMP_CANDIDATES, searchDirs);
+  const rarPath = path.join(resolvedRoot, 'brextreme-recomp', 'bloodyextreme.rar');
+  return {
+    installed: Boolean(exe),
+    executable: exe,
+    archiveSaved: fs.existsSync(rarPath),
+    archivePath: fs.existsSync(rarPath) ? rarPath : null,
   };
 }
 

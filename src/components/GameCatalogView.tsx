@@ -84,11 +84,13 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
         />
         <div className="hero-scrim" />
         <div className="hero-content">
-          <h1>Bloody Roar Arena — 5 Phần Đối Kháng &amp; Netplay</h1>
+          <div className="hero-kicker">HUDSON SOFT / EIGHTING ARCHIVE • 1997–2003 • BYOD EDITION</div>
+          <h1>Bloody Roar — Tuyển Tập 5 Phần Đối Kháng Cổ Điển</h1>
           <p>
-            Hệ thống sảnh đấu trực tuyến kiểu Fightcade và trình khởi chạy kép cho toàn bộ 5 phần{' '}
-            <strong>Bloody Roar</strong> (1997–2003). Kiểm tra mã đĩa BYOD tức thì, chơi PS1 trên
-            trình duyệt hoặc chiến đủ 5 phần 60 FPS xuyên NAT qua Desktop Companion.
+            Hệ thống sảnh đấu trực tuyến kiểu Fightcade và trình khởi chạy đa runtime cho trọn bộ 5 phần{' '}
+            <strong>Bloody Roar</strong>: tích hợp <strong>BloodyRoar2Recomp</strong>,{' '}
+            <strong>OpenKumiteBeast (BR2 &amp; BR3)</strong>, <strong>ExtremeRecomp</strong> và bộ trích xuất model{' '}
+            <code>.glTF</code> trực tiếp từ đĩa hợp pháp của bạn.
           </p>
           <div className="btn-row">
             <button
@@ -101,7 +103,7 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
             </button>
             <button
               type="button"
-              className="btn"
+              className="btn btn-amber"
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload size={16} />
@@ -115,6 +117,7 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
       <div className="game-strip" role="tablist" aria-label="Chọn phần game Bloody Roar">
         {games.map((g) => {
           const hasDisc = verifiedDiscs.some((d) => d.gameId === g.id);
+          const romans = ['I', 'II', 'III', 'IV', 'V'];
           return (
             <button
               key={g.id}
@@ -127,7 +130,7 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="game-order">PHẦN 0{g.order} • {g.year}</span>
+                <span className="game-order">EPISODE {romans[g.order - 1] || g.order} • {g.year}</span>
                 {hasDisc && <span className="tag ok">Đã có đĩa</span>}
               </div>
               <div className="game-card-name">{g.title}</div>

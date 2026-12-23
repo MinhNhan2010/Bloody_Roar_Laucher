@@ -87,8 +87,10 @@ export const DesktopBridgeView: React.FC<DesktopBridgeViewProps> = ({
               <div className="spec-value mono">UDP 127.0.0.1:7777 ↔ WSS /ws</div>
             </div>
             <div className="spec-box">
-              <div className="spec-label">Native Recomp hỗ trợ</div>
-              <div className="spec-value">PSXRecomp, BR2Recomp, BR3 PC, ExtremeRecomp, ModernGekko, BR4Recomp</div>
+              <div className="spec-label">Native Recomp &amp; Open Engine</div>
+              <div className="spec-value">
+                OpenKumiteBeast v0.2.0, BR2Recomp v0.7.1, ExtremeRecomp v1.0.5, DolRecomp (GC), BR4Recomp
+              </div>
             </div>
             <div className="spec-box">
               <div className="spec-label">Fallback Giả lập tự động</div>
@@ -114,11 +116,12 @@ export const DesktopBridgeView: React.FC<DesktopBridgeViewProps> = ({
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: 10,
-            padding: '10px 12px',
+            padding: '11px 13px',
             marginBottom: 14,
             borderRadius: 'var(--radius-sm)',
-            border: '1px solid var(--accent-crimson)',
-            background: 'rgba(225, 29, 72, 0.1)',
+            border: '1px solid var(--brass-trim)',
+            borderLeft: '3px solid var(--accent-crimson-hover)',
+            background: 'var(--accent-crimson-soft)',
           }}
         >
           <div>
@@ -126,7 +129,7 @@ export const DesktopBridgeView: React.FC<DesktopBridgeViewProps> = ({
               Gói Portable All-in-One (.ZIP) — Khuyên Dùng
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              Gồm sẵn frontend, server đóng gói zero-npm-install, Play-BloodyRoar.bat (App Window) &amp; Installer BR2 v0.7.1.
+              Gồm sẵn giao diện cổ điển, server zero-npm-install, Play-BloodyRoar.bat, Installer BR2Recomp v0.7.1 &amp; OpenKumiteBeast v0.2.0.
             </div>
           </div>
           <a

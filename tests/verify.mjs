@@ -823,9 +823,43 @@ try {
   });
   assert.equal(scEval412.status, 412);
 
+  // Verify OpenKumiteBeast v0.2.0 & BloodyRoarExtremeRecomp v1.0.5 runtime integration
+  const stResp2 = await fetch(`http://127.0.0.1:${testPort}/api/launcher/status`);
+  const stJson2 = await stResp2.json();
+  assert.equal(stJson2.officialReleases.okBeast.tag, 'v0.2.0');
+  assert.equal(stJson2.officialReleases.okBeastWeb.tag, 'v0.2.0');
+  assert.equal(stJson2.officialReleases.brExtremeRecomp.tag, 'v.1.0.5');
+  assert.equal(typeof stJson2.runtimes.okBeast.installed, 'boolean');
+  assert.equal(typeof stJson2.runtimes.brExtreme.installed, 'boolean');
+
+  const okDryResp = await fetch(`http://127.0.0.1:${testPort}/api/launcher/play`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gameId: 'br3', launcherMode: 'okbeast-br3', dryRun: true }),
+  });
+  assert.equal(okDryResp.status, 200);
+  const okDry = await okDryResp.json();
+  assert.equal(okDry.ok, true);
+  assert.ok(
+    okDry.plan.commandPreview.includes('okbeast') && okDry.plan.commandPreview.includes('--game br3'),
+    `Expected okbeast --game br3 preview, got: ${okDry.plan.commandPreview}`
+  );
+
+  const exDryResp = await fetch(`http://127.0.0.1:${testPort}/api/launcher/play`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gameId: 'brextreme', launcherMode: 'direct', discRegion: 'EUR', dryRun: true }),
+  });
+  assert.equal(exDryResp.status, 200);
+  const exDry = await exDryResp.json();
+  assert.ok(
+    exDry.plan.executable.includes('BloodyRoarExtreme_EUR.exe'),
+    `Expected EUR regional ExtremeRecomp binary, got: ${exDry.plan.executable}`
+  );
+
   host.ws.close();
   guest.ws.close();
-  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace, Launcher/Gym/Sculta APIs, Batch Models, DCC Scripts & Portable ZIP passed.');
+  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, OpenKumiteBeast/ExtremeRecomp/Gym/Sculta APIs, Batch Models, DCC Scripts & Portable ZIP passed.');
 } finally {
   serverProc.kill('SIGTERM');
   fs.rmSync(tmpDataDir, { recursive: true, force: true });

@@ -25,7 +25,9 @@ import {
 import { scanDiscDirectory } from './desktop/discScanner.mjs';
 import {
   detectAllRuntimes,
+  detectExtremeRecompRuntime,
   detectGymRuntime,
+  detectOpenKumiteRuntime,
   resolveRuntimePlan,
 } from './desktop/runtimes.mjs';
 
@@ -1113,6 +1115,8 @@ async function buildLauncherStatus() {
   const scan = await scanDiscDirectory(GAMES_DIR, 4);
   const allRuntimes = detectAllRuntimes(RUNTIMES_DIR);
   const gymRt = detectGymRuntime(RUNTIMES_DIR);
+  const okBeastRt = detectOpenKumiteRuntime(RUNTIMES_DIR);
+  const brExtremeRt = detectExtremeRecompRuntime(RUNTIMES_DIR);
   const gamesRecord = {};
   for (const rt of allRuntimes) {
     gamesRecord[rt.gameId] = {
@@ -1163,6 +1167,8 @@ async function buildLauncherStatus() {
         serverUrl: gymSession.serverUrl,
         pid: gymChildProcess ? gymChildProcess.pid || null : null,
       },
+      okBeast: okBeastRt,
+      brExtreme: brExtremeRt,
     },
     localDiscs: scan.discs.map((d) => ({
       fileName: d.fileName,
@@ -1221,9 +1227,27 @@ app.post('/api/launcher/scan-discs', async (req, res) => {
   }
 });
 
+const VALID_INSTALL_TARGETS = new Set([
+  'br2Recomp',
+  'br2Gym',
+  'okBeast',
+  'okBeastWeb',
+  'brExtremeRecomp',
+]);
+
+app.use('/okbeast-web', (req, res, next) => {
+  const webRoot = path.join(RUNTIMES_DIR, 'okbeast-web');
+  if (!fs.existsSync(webRoot)) {
+    res.status(404).send('Chưa cài OpenKumiteBeast Web (WASM). Hãy bấm "Cài OpenKumiteBeast Web" trong Studio.');
+    return;
+  }
+  express.static(webRoot)(req, res, next);
+});
+
 app.post('/api/launcher/install-runtime', async (req, res) => {
   try {
-    const target = req.body?.target === 'br2Gym' ? 'br2Gym' : 'br2Recomp';
+    const rawTarget = String(req.body?.target || 'br2Recomp');
+    const target = VALID_INSTALL_TARGETS.has(rawTarget) ? rawTarget : 'br2Recomp';
     const platKey =
       process.platform === 'win32'
         ? 'windows'
@@ -1235,14 +1259,14 @@ app.post('/api/launcher/install-runtime', async (req, res) => {
     if (!asset) {
       res.status(400).json({
         ok: false,
-        error: `Phiên bản chính thức ${target} (${releaseGroup?.tag || ''}) chưa có gói binary cho hệ điều hành ${process.platform}. Hãy dùng Windows/Linux hoặc cài trình giả lập DuckStation dự phòng.`,
+        error: `Phiên bản chính thức ${target} (${releaseGroup?.tag || ''}) chưa có gói binary cho hệ điều hành ${process.platform}. Hãy dùng Windows/Linux hoặc cài trình giả lập dự phòng.`,
       });
       return;
     }
 
     const downloadResp = await fetch(asset.url, {
       redirect: 'follow',
-      headers: { 'User-Agent': 'BloodyRoar5in1Launcher/1.0.0' },
+      headers: { 'User-Agent': 'BloodyRoar5in1Launcher/1.1.0' },
     });
     if (!downloadResp.ok) {
       res.status(502).json({
@@ -1269,6 +1293,7 @@ app.post('/api/launcher/install-runtime', async (req, res) => {
     const installDir = path.resolve(RUNTIMES_DIR, asset.installSubdir);
     fs.mkdirSync(installDir, { recursive: true });
     let extractedFiles = 0;
+    let archiveSavedOnly = false;
 
     if (asset.archiveType === 'zip') {
       const files = unzipSync(new Uint8Array(buf));
@@ -1294,6 +1319,26 @@ app.post('/api/launcher/install-runtime', async (req, res) => {
           }
         }
       }
+    } else if (asset.archiveType === 'rar') {
+      const savedRar = path.join(installDir, asset.fileName);
+      fs.writeFileSync(savedRar, buf);
+      let unpacked = false;
+      for (const [tool, toolArgs] of [
+        ['7z', ['x', '-y', savedRar, `-o${installDir}`]],
+        ['unrar', ['x', '-o+', savedRar, `${installDir}${path.sep}`]],
+        ['unar', ['-f', '-o', installDir, savedRar]],
+        ['bsdtar', ['-xf', savedRar, '-C', installDir]],
+      ]) {
+        try {
+          execFileSync(tool, toolArgs, { stdio: 'ignore', timeout: 30000 });
+          unpacked = true;
+          break;
+        } catch {
+          // try next extractor if available
+        }
+      }
+      extractedFiles = fs.readdirSync(installDir).length;
+      archiveSavedOnly = !unpacked || extractedFiles <= 1;
     } else {
       const tmpArchive = path.join(RUNTIMES_DIR, `_tmp_${Date.now()}_${asset.fileName}`);
       fs.writeFileSync(tmpArchive, buf);
@@ -1301,6 +1346,12 @@ app.post('/api/launcher/install-runtime', async (req, res) => {
         execFileSync('tar', ['-xzf', tmpArchive, '-C', installDir], { stdio: 'ignore' });
       } finally {
         if (fs.existsSync(tmpArchive)) fs.unlinkSync(tmpArchive);
+      }
+      for (const binName of ['okbeast', 'bloodyroar2-gym']) {
+        const binCand = path.join(installDir, binName);
+        if (fs.existsSync(binCand) && process.platform !== 'win32') {
+          fs.chmodSync(binCand, 0o755);
+        }
       }
       extractedFiles = fs.readdirSync(installDir).length;
     }
@@ -1315,6 +1366,7 @@ app.post('/api/launcher/install-runtime', async (req, res) => {
       sha256Verified: true,
       installDir,
       extractedFiles,
+      archiveSavedOnly,
       status: updatedStatus,
     });
   } catch (err) {
