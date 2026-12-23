@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Camera, Layers, Sparkles } from 'lucide-react';
+import { Camera, Crosshair, Layers, Sparkles } from 'lucide-react';
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
@@ -22,6 +22,8 @@ export interface Kumite3DArenaHandle {
 
 interface Kumite3DArenaCanvasProps {
   canvasId: string;
+  showFrameData?: boolean;
+  onToggleFrameData?: () => void;
   onOpenModelManager: () => void;
 }
 
@@ -34,12 +36,8 @@ const HUD_PALETTE = {
   ok: '#2f9e66',
 };
 
-const HUD_OPTIONS = {
-  getPortraitCanvas: getAnimePortraitCanvas,
-};
-
 export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3DArenaCanvasProps>(
-  ({ canvasId, onOpenModelManager }, ref) => {
+  ({ canvasId, showFrameData = false, onToggleFrameData, onOpenModelManager }, ref) => {
     const stackRef = useRef<HTMLDivElement | null>(null);
     const webglCanvasRef = useRef<HTMLCanvasElement | null>(null);
     const hudCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -115,15 +113,23 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
           if (!hudCtx) return;
 
           if (renderMode === '2d' || webglFailed || !controllerRef.current) {
-            renderMatchCanvas(hudCtx, match, HUD_PALETTE, HUD_OPTIONS);
+            renderMatchCanvas(hudCtx, match, HUD_PALETTE, {
+              getPortraitCanvas: getAnimePortraitCanvas,
+              showFrameData,
+            });
           } else {
-            controllerRef.current.renderFrame(match);
+            const ctrl = controllerRef.current;
+            ctrl.renderFrame(match);
             hudCtx.clearRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
-            renderMatchHud(hudCtx, match, HUD_PALETTE, HUD_OPTIONS);
+            renderMatchHud(hudCtx, match, HUD_PALETTE, {
+              getPortraitCanvas: getAnimePortraitCanvas,
+              showFrameData,
+              projectBox: ctrl.projectBox,
+            });
           }
         },
       }),
-      [renderMode, webglFailed]
+      [renderMode, webglFailed, showFrameData]
     );
 
     const cycleCamera = () => {
@@ -211,6 +217,19 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
                 </button>
               </>
             )}
+
+            {onToggleFrameData && (
+              <button
+                type="button"
+                id={`${canvasId}-btn-hitbox`}
+                className={`btn btn-sm ${showFrameData ? 'btn-emerald' : ''}`}
+                onClick={onToggleFrameData}
+                title="Bật/Tắt Hitbox, Hurtbox & 60fps Frame Data (F3 / Nút Select tay cầm)"
+              >
+                <Crosshair size={12} />
+                Hitbox &amp; Frame
+              </button>
+            )}
           </div>
 
           <button
@@ -246,3 +265,4 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
     );
   }
 );
+

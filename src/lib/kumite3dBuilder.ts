@@ -5,6 +5,7 @@ import {
   getHumanoitAnimeLook,
 } from './animeCelShader';
 import { applyMotionLibrary, ensureMotionLibrary, getMotionStyle, resolveMotionClip } from './kumite3dMotion';
+import { getFighterComboProfile } from '../../shared/fighterCombos.js';
 import { getFighterVisualProfile } from '../../shared/fighterVisualProfiles.js';
 import {
   ModelCalibration,
@@ -1539,6 +1540,8 @@ export interface FighterPoseInput {
   state: string;
   stateFrame: number;
   moveName?: string;
+  moveClip?: string;
+  moveHitLevel?: string;
   moveStartup?: number;
   moveActive?: number;
   isBeast: boolean;
@@ -1552,6 +1555,8 @@ export function poseFighterSlot3D(
 ): void {
   const dir = f.facing >= 0 ? 1 : -1;
   const targetFaceYaw = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+  const comboProfile = getFighterComboProfile(slot.fighterId);
+  const posture = comboProfile?.posture;
 
   slot.beastAuraMesh.visible = f.isBeast;
   if (f.isBeast) {
@@ -1560,7 +1565,7 @@ export function poseFighterSlot3D(
     slot.beastAuraMesh.scale.set(pulse, 0.92 + Math.sin(timeSec * 12) * 0.14, pulse);
   }
 
-  slot.guardShieldMesh.visible = f.state === 'guard';
+  slot.guardShieldMesh.visible = f.state === 'guard' || f.state === 'blockstun';
   slot.guardShieldMesh.position.x = dir * 0.36;
   slot.guardShieldMesh.rotation.y = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
 
@@ -1576,17 +1581,20 @@ export function poseFighterSlot3D(
     f.stateFrame <= (f.moveStartup || 0) + (f.moveActive || 8);
   slot.slashArcMesh.visible = inAttackWindow;
   if (inAttackWindow) {
-    const move = f.moveName || '';
-    const isLow = move.includes('LOW');
-    const isKick = move.includes('KICK');
+    const move = f.moveClip || f.moveName || '';
+    const isLow = f.moveHitLevel === 'LOW' || move.includes('LOW') || move.includes('SWEEP') || move.includes('QUAKE');
+    const isHigh = f.moveHitLevel === 'HIGH' || move.includes('UPPER') || move.includes('ASCENSION') || move.includes('DRILL') || move.includes('FLIP');
+    const isKick = move.includes('KICK') || move.includes('SCYTHE') || move.includes('HEEL') || move.includes('CRESCENT');
     slot.slashArcMesh.position.set(
-      dir * 0.32,
-      isLow ? 0.3 : isKick ? 0.96 : 1.15,
+      dir * 0.34,
+      isLow ? 0.3 : isHigh ? 1.28 : isKick ? 0.98 : 1.12,
       0.1
     );
     const sweepPhase = ((f.stateFrame - (f.moveStartup || 0)) % 12) * 0.07;
     if (isLow) {
       slot.slashArcMesh.rotation.set(Math.PI / 2, 0, dir === 1 ? sweepPhase : Math.PI - sweepPhase);
+    } else if (move.includes('UPPER') || move.includes('DRILL') || move.includes('ASCENSION') || move.includes('HEEL')) {
+      slot.slashArcMesh.rotation.set(0.05, dir === 1 ? 0 : Math.PI, Math.PI * 0.42 + sweepPhase);
     } else {
       slot.slashArcMesh.rotation.set(0.16, dir === 1 ? 0 : Math.PI, -0.22 + sweepPhase);
     }
@@ -1614,10 +1622,10 @@ export function poseFighterSlot3D(
     } else if (f.state === 'hitstun') {
       slot.visualGroup.rotation.z = dir * 0.22;
     } else if (f.state === 'attack' || f.state === 'drive') {
-      const m = f.moveName || '';
-      if (m === 'LOW_SWEEP') {
+      const m = f.moveClip || f.moveName || '';
+      if (m === 'LOW_SWEEP' || m === 'TAIL_SWEEP' || m === 'SPIN_SCYTHE' || m === 'RISING_DRILL') {
         slot.visualGroup.rotation.y += dir * f.stateFrame * 0.36;
-        slot.visualGroup.scale.set(1.05, 0.75, 1.05);
+        if (m.includes('SWEEP')) slot.visualGroup.scale.set(1.05, 0.75, 1.05);
       } else {
         slot.visualGroup.position.x = dir * 0.24;
         slot.visualGroup.rotation.z = -dir * (f.state === 'drive' ? 0.32 : 0.16);
@@ -1626,7 +1634,7 @@ export function poseFighterSlot3D(
       const pScale = 1 + Math.sin(f.stateFrame * 0.4) * 0.14;
       slot.visualGroup.scale.setScalar(pScale);
     } else {
-      slot.visualGroup.position.y = Math.sin(timeSec * 3.8) * 0.025;
+      slot.visualGroup.position.y = Math.sin(timeSec * 3.8 * (posture?.bobHz ?? 1)) * 0.025;
     }
     return;
   }
@@ -1659,31 +1667,47 @@ export function poseFighterSlot3D(
 
   resetJoints();
 
-  const move = f.moveName || '';
+  const move = f.moveClip || f.moveName || '';
   const t = f.stateFrame;
 
-  // Spec-driven motion library (FK + foot planting + QA gate, see scripts/build-motion-library.mjs)
+  // Spec-driven 47-clip motion library (FK + foot planting + per-fighter posture signature)
   ensureMotionLibrary();
   if (getMotionStyle() === 'library') {
-    const clipName = resolveMotionClip(f.state, move);
+    const clipName = resolveMotionClip(f.state, f.moveName, f.moveClip, comboProfile?.idleClip);
     if (
       clipName &&
-      applyMotionLibrary(j, clipName, t, timeSec, f.moveStartup, targetFaceYaw, { x: bx, y: by, z: bz }, yUnit)
+      applyMotionLibrary(
+        j,
+        clipName,
+        t,
+        timeSec,
+        f.moveStartup,
+        targetFaceYaw,
+        { x: bx, y: by, z: bz },
+        yUnit,
+        posture,
+        f.state
+      )
     ) {
       return;
     }
   }
 
+  // Distinct Classic / Offline Procedural Kinematics with Per-Fighter Martial-Art Posture
   if (f.state === 'idle') {
-    const bob = Math.sin(timeSec * 4.5);
-    j.hips.position.y = (0.86 + bob * 0.03) * yUnit;
-    j.torso.rotation.x = 0.14 + bob * 0.03;
-    j.shoulderL.rotation.x = -0.85 + bob * 0.08;
-    j.shoulderR.rotation.x = -1.05 - bob * 0.08;
+    const bob = Math.sin(timeSec * 4.5 * (posture?.bobHz ?? 1));
+    const flex = posture?.kneeFlex ?? 0.08;
+    j.hips.position.y = (0.86 - flex * 0.35 + bob * 0.028) * yUnit;
+    j.torso.rotation.x = (posture?.torsoPitch ?? 0.14) + bob * 0.03;
+    j.torso.rotation.y = posture?.torsoYaw ?? 0;
+    j.shoulderL.rotation.set(-0.9 - (posture?.guardLift ?? 0) + bob * 0.07, 0.18, -0.22 - (posture?.armSpread ?? 0));
+    j.shoulderR.rotation.set(-1.02 - (posture?.guardLift ?? 0) - bob * 0.07, -0.18, 0.22 + (posture?.armSpread ?? 0));
+    j.kneeL.rotation.x = 0.32 + flex * 1.4;
+    j.kneeR.rotation.x = 0.34 + flex * 1.4;
   } else if (f.state === 'walk') {
     const cyc = Math.sin(t * 0.34);
     j.hips.position.y = (0.84 + Math.abs(cyc) * 0.05) * yUnit;
-    j.torso.rotation.x = 0.22;
+    j.torso.rotation.x = 0.22 + (posture?.torsoPitch ?? 0) * 0.4;
     j.hipL.rotation.x = cyc * 0.58;
     j.hipR.rotation.x = -cyc * 0.58;
     j.kneeL.rotation.x = cyc > 0 ? 0.65 : 0.25;
@@ -1704,7 +1728,7 @@ export function poseFighterSlot3D(
     j.kneeL.rotation.x = 1.4;
     j.hipR.rotation.x = -0.65;
     j.kneeR.rotation.x = 1.25;
-  } else if (f.state === 'guard') {
+  } else if (f.state === 'guard' || f.state === 'blockstun') {
     j.hips.position.y = 0.82 * yUnit;
     j.torso.rotation.x = -0.05;
     j.shoulderL.rotation.set(-1.35, 0.3, -0.35);
@@ -1740,33 +1764,70 @@ export function poseFighterSlot3D(
     if (j.wingL) j.wingL.rotation.y = 0.7;
     if (j.wingR) j.wingR.rotation.y = -0.7;
   } else if (f.state === 'attack') {
-    if (move === 'PUNCH_1' || move === 'PUNCH_3') {
-      j.torso.rotation.y = 0.48;
-      j.torso.rotation.x = 0.2;
-      j.shoulderL.rotation.set(-1.55, 0, 0.05);
-      j.elbowL.rotation.x = -0.1;
-    } else if (move === 'PUNCH_2') {
-      j.torso.rotation.y = -0.52;
+    if (move === 'PUNCH_1' || move === 'KENPO_PALM') {
+      j.torso.rotation.y = move === 'KENPO_PALM' ? -0.38 : 0.48;
       j.torso.rotation.x = 0.22;
-      j.shoulderR.rotation.set(-1.55, 0, -0.05);
-      j.elbowR.rotation.x = -0.1;
-    } else if (move === 'HEAVY_KICK' || move === 'AIR_KICK') {
-      j.torso.rotation.x = -0.25;
-      j.torso.rotation.z = -0.22;
-      j.hipL.rotation.set(-1.68, 0, 0.25);
+      j.shoulderL.rotation.set(-1.56, 0, -0.04);
+      j.elbowL.rotation.x = -0.08;
+    } else if (move === 'PUNCH_2' || move === 'BOX_HOOK' || move === 'GRAPPLER_LARIAT') {
+      j.torso.rotation.y = 0.5;
+      j.torso.rotation.x = 0.25;
+      j.shoulderR.rotation.set(-1.52, 0.35, 0.25);
+      j.elbowR.rotation.x = move === 'BOX_HOOK' ? -1.05 : -0.15;
+    } else if (move === 'PUNCH_3' || move === 'UPPER_FANG') {
+      j.hips.position.y = 0.95 * yUnit;
+      j.torso.rotation.x = -0.22;
+      j.torso.rotation.y = 0.35;
+      j.shoulderR.rotation.set(-2.35, 0, 0.12);
+      j.elbowR.rotation.x = -0.45;
+    } else if (move === 'BAJI_SHOULDER' || move === 'BOAR_STAMPEDE' || move === 'HORN_GORE') {
+      j.torso.rotation.x = move === 'HORN_GORE' ? -0.26 : 0.48;
+      j.torso.rotation.y = move === 'BAJI_SHOULDER' ? -0.52 : 0;
+      j.shoulderL.rotation.set(-1.1, 0.55, -0.2);
+      j.elbowL.rotation.x = -1.9;
+    } else if (move === 'RISING_DRILL' || move === 'WING_ASCENSION') {
+      j.hips.position.y = 1.02 * yUnit;
+      if (move === 'RISING_DRILL') j.hips.rotation.y = targetFaceYaw + dir * t * 0.42;
+      j.shoulderL.rotation.set(-2.2, 0.25, move === 'WING_ASCENSION' ? -0.78 : -0.15);
+      j.shoulderR.rotation.set(-2.2, -0.25, move === 'WING_ASCENSION' ? 0.78 : 0.15);
+      j.elbowL.rotation.x = -0.22;
+      j.elbowR.rotation.x = -0.22;
+    } else if (move === 'HEAVY_KICK' || move === 'AIR_KICK' || move === 'SAVATE_CRESCENT' || move === 'AXE_HEEL') {
+      j.torso.rotation.x = move === 'AXE_HEEL' ? 0.18 : -0.25;
+      j.torso.rotation.z = -0.24;
+      j.hipL.rotation.set(move === 'AXE_HEEL' ? -1.85 : -1.68, 0, 0.32);
       j.kneeL.rotation.x = 0.08;
-    } else if (move === 'LOW_SWEEP') {
-      j.hips.position.y = 0.44 * yUnit;
+    } else if (move === 'ACROBAT_FLIP_KICK') {
+      j.hips.position.y = 1.04 * yUnit;
+      j.hips.rotation.x = -0.48;
+      j.torso.rotation.x = -0.36;
+      j.hipL.rotation.set(-1.92, 0, 0.18);
+      j.kneeL.rotation.x = 0.08;
+    } else if (move === 'LOW_SWEEP' || move === 'TAIL_SWEEP' || move === 'SPIN_SCYTHE') {
+      j.hips.position.y = (move === 'SPIN_SCYTHE' ? 0.84 : 0.46) * yUnit;
       j.hips.rotation.y = targetFaceYaw + dir * t * 0.35;
-      j.hipR.rotation.set(-1.35, 0, -0.45);
-      j.kneeR.rotation.x = 0.05;
+      j.hipR.rotation.set(-1.45, 0, -0.48);
+      j.kneeR.rotation.x = 0.06;
+    } else if (move === 'GROUND_QUAKE') {
+      j.hips.position.y = 0.52 * yUnit;
+      j.torso.rotation.x = 0.6;
+      j.shoulderL.rotation.set(-1.35, 0, -0.15);
+      j.shoulderR.rotation.set(-1.35, 0, 0.15);
+      j.elbowL.rotation.x = -0.18;
+      j.elbowR.rotation.x = -0.18;
+    } else if (move === 'TONGUE_SNATCH' || move === 'SHINOBI_SLASH') {
+      j.torso.rotation.x = 0.4;
+      j.torso.rotation.y = 0.35;
+      j.shoulderR.rotation.set(-1.6, 0.25, 0.08);
+      j.elbowR.rotation.x = -0.08;
+      j.shoulderL.rotation.set(0.42, 0.15, -0.4);
     } else {
-      // BEAST_CLAW / HEAVY_STRIKE / THROW
+      // TIGER_REND / DRAGON_TWIN_PALM / CAT_FLURRY / DIVE_CLAW / BEAST_CLAW / HEAVY_STRIKE / THROW
       j.torso.rotation.x = 0.38;
-      j.shoulderL.rotation.set(-1.45, 0, 0.2);
-      j.elbowL.rotation.x = -0.2;
-      j.shoulderR.rotation.set(-1.45, 0, -0.2);
-      j.elbowR.rotation.x = -0.2;
+      j.shoulderL.rotation.set(-1.52, 0.15, -0.15);
+      j.elbowL.rotation.x = -0.16;
+      j.shoulderR.rotation.set(-1.52, -0.15, 0.15);
+      j.elbowR.rotation.x = -0.16;
     }
   }
 }

@@ -27,9 +27,16 @@ import {
   createMatchState,
   stepMatch,
   computeCpuInput,
+  boxesOverlap,
+  computeFighterBoxes,
   KUMITE_FIGHTERS,
   getFightersForGame,
 } from '../shared/kumiteEngine.js';
+import {
+  FIGHTER_COMBO_PROFILES,
+  formatChainForDevice,
+  getFighterComboProfile,
+} from '../shared/fighterCombos.js';
 
 function makeSyntheticIso({ stride, dataOffset, cnfText, volumeId = 'BLOODY_ROAR' }) {
   const totalSectors = 25;
@@ -985,12 +992,83 @@ console.log('4. Testing 3D Profiles, 50 Blender GLBs, 25 Fighters Roster, FBX In
     assert.equal(fs.readFileSync(p).toString('ascii', 0, 4), 'glTF');
   }
 
-  // Spec-driven 18-clip FK Motion Library + QA Gate
+  // Spec-driven 47-clip FK Motion Library + QA Gate
   const motionLib = JSON.parse(fs.readFileSync(path.resolve('public', 'models', 'motion', 'br_motion_library.json'), 'utf8'));
-  assert.equal(Object.keys(motionLib.clips || {}).length, 18, 'Expected 18 clips in motion library');
+  const clipSet = new Set(Object.keys(motionLib.clips || {}));
+  assert.equal(clipSet.size, 47, `Expected 47 clips in motion library, got ${clipSet.size}`);
   const qaReport = JSON.parse(fs.readFileSync(path.resolve('public', 'models', 'motion', 'qa_report.json'), 'utf8'));
   const bakeFailures = (qaReport.results || []).filter((r) => r.rig === 'yugo_human' && !r.ok).length;
   assert.equal(bakeFailures, 0, 'Expected 0 bake-rig failures in motion QA report');
+
+  // Verify 25 Strictly Unique Fighter Combo Trees, 47 FK Clips Coverage, Controller Glyphs & Competitive Frame Data
+  assert.equal(Object.keys(FIGHTER_COMBO_PROFILES).length, 25, 'Expected 25 fighter combo profiles');
+  const seenPrimaryRoutes = new Set();
+  const seenQcfIds = new Set();
+  for (const f of KUMITE_FIGHTERS) {
+    const prof = getFighterComboProfile(f.id);
+    assert.equal(prof.fighterId, f.id);
+    assert.ok(clipSet.has(prof.idleClip), `Missing idleClip ${prof.idleClip} for ${f.id}`);
+    const primarySig = prof.primaryChain.map((s) => s.input).join('>');
+    assert.equal(
+      seenPrimaryRoutes.has(primarySig),
+      false,
+      `Duplicate primaryChain route ${primarySig} on ${f.id}`
+    );
+    seenPrimaryRoutes.add(primarySig);
+    assert.equal(seenQcfIds.has(prof.qcfSpecial.id), false, `Duplicate qcfSpecial ${prof.qcfSpecial.id}`);
+    seenQcfIds.add(prof.qcfSpecial.id);
+
+    const allMoves = [
+      ...Object.values(prof.openers),
+      ...prof.primaryChain,
+      ...prof.altChain,
+      prof.qcfSpecial,
+      prof.cmdSpecial,
+    ];
+    for (const mv of allMoves) {
+      assert.ok(clipSet.has(mv.clip), `Move ${mv.id} (${f.id}) references missing clip ${mv.clip}`);
+      assert.ok(mv.startup >= 3 && mv.active >= 2 && mv.total > mv.startup + mv.active, `Invalid frame timing on ${mv.id}`);
+      assert.ok(['HIGH', 'MID', 'LOW', 'THROW'].includes(mv.hitLevel), `Invalid hitLevel on ${mv.id}`);
+      assert.ok(mv.hitbox && mv.hitbox.w > 0 && mv.hitbox.h > 0, `Invalid hitbox geometry on ${mv.id}`);
+    }
+  }
+  assert.equal(seenPrimaryRoutes.size, 25, 'All 25 fighters must have 25 distinct primary combo chains');
+  assert.ok(formatChainForDevice(FIGHTER_COMBO_PROFILES.yugo.primaryChain, 'playstation').includes('□'));
+  assert.ok(formatChainForDevice(FIGHTER_COMBO_PROFILES.yugo.primaryChain, 'xbox').includes('X'));
+
+  // Test Geometric AABB Hitbox Collision, High-Crush Crouch Ducking, QCF Motion & Frame Data Advantage
+  {
+    const tm = createMatchState({ mode: 'local2p', p1FighterId: 'yugo', p2FighterId: 'alice' });
+    tm.phase = 'fight';
+    tm.phaseFrames = 0;
+    tm.p1.x = 400;
+    tm.p2.x = 446;
+
+    // 1) HIGH jab whiffs cleanly over crouching defender (authentic 3D fighter high-crush!)
+    const hpBeforeHigh = tm.p2.hp;
+    stepMatch(tm, { punch: true }, { down: true });
+    for (let k = 0; k < 14; k += 1) stepMatch(tm, {}, { down: true });
+    assert.equal(tm.p2.hp, hpBeforeHigh, 'HIGH jab must whiff over crouching hurtbox');
+
+    // 2) Quarter-Circle Forward (↓ -> ↘ -> → + P) triggers Yugo's unique MID Spiral Fang & hits crouching defender!
+    stepMatch(tm, { down: true }, { down: true });
+    stepMatch(tm, { down: true, right: true }, { down: true });
+    stepMatch(tm, { right: true, punch: true }, { down: true });
+    assert.equal(tm.p1.moveName, 'YUGO_SPIRAL_FANG');
+    let sawActiveHitbox = false;
+    for (let k = 0; k < 12; k += 1) {
+      const b1 = computeFighterBoxes(tm.p1);
+      const b2 = computeFighterBoxes(tm.p2);
+      if (b1.hitbox && b2.hurtboxes.some((hb) => boxesOverlap(b1.hitbox, hb))) {
+        sawActiveHitbox = true;
+      }
+      stepMatch(tm, {}, { down: true });
+    }
+    assert.equal(sawActiveHitbox, true, 'Expected geometric AABB hitbox overlap during active frames');
+    assert.ok(tm.p2.hp < hpBeforeHigh, 'MID QCF special must hit crouching opponent');
+    assert.ok(tm.lastAdvantage && tm.lastAdvantage.kind === 'HIT', 'Expected live Frame Data advantage record');
+    assert.ok(tm.p1.frameHistory.includes('S') && tm.p1.frameHistory.includes('A'), 'Expected 60fps Frame Meter S/A cells');
+  }
 
   // 50 Sculta Signature Accessory GLBs with top-level BR_* bone nodes
   const accManifest = JSON.parse(fs.readFileSync(path.resolve('public', 'models', 'accessories', 'manifest.json'), 'utf8'));
@@ -1011,4 +1089,4 @@ console.log('4. Testing 3D Profiles, 50 Blender GLBs, 25 Fighters Roster, FBX In
     }
   }
 }
-console.log('✓ 3D Profiles, 50 Realistic GLBs, Sculta Arena & Accessories, 18-Clip FK Motion Library & 60Hz Kumite Engine passed.');
+console.log('✓ 3D Profiles, 50 Realistic GLBs, Sculta Arena & Accessories, 47-Clip FK Motion Library, 25 Unique Combo Trees, Hitboxes & Frame Data passed.');

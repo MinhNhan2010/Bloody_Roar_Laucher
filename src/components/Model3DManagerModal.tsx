@@ -15,6 +15,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { KUMITE_FIGHTERS } from '../../shared/kumiteEngine.js';
+import { getFighterComboProfile } from '../../shared/fighterCombos.js';
 import {
   EXTERNAL_MODEL_CATALOG,
   WIKI_ROSTER_BREAKDOWN,
@@ -299,15 +300,18 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
       );
       camera.lookAt(0, 0.96, 0);
 
+      const fCombo = getFighterComboProfile(cleanFighterId);
+      const uniquePunchClip = fCombo?.qcfSpecial?.clip || 'PUNCH_2';
+      const uniqueKickClip = fCombo?.openers?.K?.clip || 'HEAVY_KICK';
       const poseState =
         poseMode === 'punch'
-          ? { facing: 1, state: 'attack', stateFrame: (frame % 20) + 4, moveName: 'PUNCH_2', moveStartup: 4, moveActive: 8, isBeast: selectedForm === 'beast' }
+          ? { facing: 1, state: 'attack', stateFrame: frame % 22, moveName: uniquePunchClip, moveClip: uniquePunchClip, moveStartup: 5, moveActive: 7, isBeast: selectedForm === 'beast' }
           : poseMode === 'kick'
-          ? { facing: 1, state: 'attack', stateFrame: (frame % 22) + 5, moveName: 'HEAVY_KICK', moveStartup: 4, moveActive: 9, isBeast: selectedForm === 'beast' }
+          ? { facing: 1, state: 'attack', stateFrame: frame % 22, moveName: uniqueKickClip, moveClip: uniqueKickClip, moveStartup: 5, moveActive: 7, isBeast: selectedForm === 'beast' }
           : poseMode === 'beastorize'
-          ? { facing: 1, state: 'transform', stateFrame: (frame % 24) + 3, moveName: 'BEAST_SHOCKWAVE', moveStartup: 2, moveActive: 10, isBeast: true }
+          ? { facing: 1, state: 'transform', stateFrame: (frame % 24) + 3, moveName: 'BEAST_SHOCKWAVE', moveClip: 'transform', moveStartup: 2, moveActive: 10, isBeast: true }
           : poseMode === 'drive'
-          ? { facing: 1, state: 'drive', stateFrame: (frame % 28) + 4, moveName: 'BEAST_DRIVE', moveStartup: 4, moveActive: 14, isBeast: true }
+          ? { facing: 1, state: 'drive', stateFrame: (frame % 28) + 4, moveName: 'BEAST_DRIVE', moveClip: 'BEAST_DRIVE', moveStartup: 4, moveActive: 14, isBeast: true }
           : { facing: 1, state: 'idle', stateFrame: frame, moveName: '', moveStartup: 0, moveActive: 0, isBeast: selectedForm === 'beast' };
 
       poseFighterSlot3D(slot, poseState, now / 1000, dt);
@@ -794,7 +798,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                         void ensureMotionLibrary();
                       }}
                     >
-                      18 Clip FK
+                      47 Clip FK
                     </button>
                     <button
                       type="button"

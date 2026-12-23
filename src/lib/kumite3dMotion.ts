@@ -95,16 +95,49 @@ export function setMotionStyle(style: MotionStyle): void {
   }
 }
 
-export function resolveMotionClip(state: string, moveName?: string): string | null {
+export interface FighterPostureSignature {
+  torsoPitch?: number;
+  torsoYaw?: number;
+  guardLift?: number;
+  armSpread?: number;
+  kneeFlex?: number;
+  bobHz?: number;
+}
+
+export function resolveMotionClip(
+  state: string,
+  moveName?: string,
+  moveClip?: string,
+  idleClip?: string
+): string | null {
   if (!library) return null;
   const has = (n: string) => Boolean(library && library.clips[n]);
-  if (state === 'attack') return moveName && has(moveName) ? moveName : null;
-  if (state === 'drive') return has('BEAST_DRIVE') ? 'BEAST_DRIVE' : null;
+  if (state === 'idle') {
+    if (idleClip && has(idleClip)) return idleClip;
+    return has('idle') ? 'idle' : null;
+  }
+  if (state === 'blockstun') return has('guard') ? 'guard' : null;
+  if (state === 'attack') {
+    if (moveClip && has(moveClip)) return moveClip;
+    if (moveName && has(moveName)) return moveName;
+    return has('PUNCH_1') ? 'PUNCH_1' : null;
+  }
+  if (state === 'drive') {
+    if (moveClip && has(moveClip)) return moveClip;
+    return has('BEAST_DRIVE') ? 'BEAST_DRIVE' : null;
+  }
   return has(state) ? state : null;
 }
 
-function clipFrame(clip: MotionClip, fps: number, stateFrame: number, timeSec: number, moveStartup?: number): number {
-  if (clip.clock === 'time') return (timeSec * fps) % clip.length;
+function clipFrame(
+  clip: MotionClip,
+  fps: number,
+  stateFrame: number,
+  timeSec: number,
+  moveStartup?: number,
+  bobHz = 1.0
+): number {
+  if (clip.clock === 'time') return (timeSec * bobHz * fps) % clip.length;
   if (clip.loop) return stateFrame % clip.length;
   let f = stateFrame;
   if (clip.contact !== null && moveStartup && moveStartup > 0) {
@@ -166,14 +199,16 @@ export function applyMotionLibrary(
   moveStartup: number | undefined,
   faceYaw: number,
   base: { x: number; y: number; z: number },
-  yUnit: number
+  yUnit: number,
+  posture?: FighterPostureSignature,
+  state?: string
 ): boolean {
   if (!library) return false;
   const clip = library.clips[clipName];
   if (!clip || clip.frames.length === 0) return false;
   const calib = getCalib(j, base);
 
-  const f = clipFrame(clip, library.fps, stateFrame, timeSec, moveStartup);
+  const f = clipFrame(clip, library.fps, stateFrame, timeSec, moveStartup, posture?.bobHz ?? 1.0);
   const i0 = Math.floor(f);
   const i1 = Math.min(clip.frames.length - 1, i0 + 1);
   const w = f - i0;
@@ -191,6 +226,17 @@ export function applyMotionLibrary(
   ORDER.forEach((k, n) => {
     j[k].rotation.set(v(6 + n * 3), v(7 + n * 3), v(8 + n * 3));
   });
+
+  // Apply per-fighter biomechanical posture signature so no two fighters share identical stance silhouettes
+  if (posture && (state === 'idle' || state === 'walk' || state === 'guard' || !state)) {
+    const wStance = state === 'walk' ? 0.55 : 0.85;
+    j.torso.rotation.x += (posture.torsoPitch ?? 0) * 0.35 * wStance;
+    j.torso.rotation.y += (posture.torsoYaw ?? 0) * 0.42 * wStance;
+    j.shoulderL.rotation.x -= (posture.guardLift ?? 0) * 0.45 * wStance;
+    j.shoulderR.rotation.x -= (posture.guardLift ?? 0) * 0.45 * wStance;
+    j.shoulderL.rotation.z -= (posture.armSpread ?? 0) * 0.42 * wStance;
+    j.shoulderR.rotation.z += (posture.armSpread ?? 0) * 0.42 * wStance;
+  }
 
   if (calib) {
     j.hips.updateMatrixWorld(true);

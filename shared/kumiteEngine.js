@@ -3,6 +3,8 @@
  * Zero external dependencies; shared across Web UI, Node.js tests, and interactive artifacts.
  */
 
+import { getFighterComboProfile } from './fighterCombos.js';
+
 export const ARENA_WIDTH = 860;
 export const ARENA_HEIGHT = 330;
 export const ARENA_LEFT = 46;
@@ -342,10 +344,12 @@ export function getFightersForGame(gameId) {
 }
 
 function createFighterState(slot, fighterId, label, x, facing) {
+  const cleanId = getKumiteFighter(fighterId).id;
+  const profile = getFighterComboProfile(cleanId);
   return {
     slot,
-    fighterId: getKumiteFighter(fighterId).id,
-    label: label || getKumiteFighter(fighterId).name,
+    fighterId: cleanId,
+    label: label || getKumiteFighter(cleanId).name,
     x,
     y: GROUND_Y,
     vx: 0,
@@ -355,21 +359,149 @@ function createFighterState(slot, fighterId, label, x, facing) {
     recoverableHp: MAX_HP,
     beastGauge: 55, // Start with half beast gauge like Arcade BR2/3
     isBeast: false,
-    state: 'idle', // idle | walk | crouch | jump | attack | guard | hitstun | knockdown | transform | drive
+    state: 'idle', // idle | walk | crouch | jump | attack | guard | blockstun | hitstun | knockdown | transform | drive
     stateFrame: 0,
+    stunFramesTotal: 17,
+    crouchingGuard: false,
+    idleClip: profile.idleClip || 'idle',
     moveName: '',
+    moveLabel: '',
+    moveClip: '',
+    moveHitLevel: 'MID', // HIGH | MID | LOW | THROW
     moveHitChecked: false,
     moveStartup: 0,
     moveActive: 0,
     moveTotal: 0,
+    moveRecovery: 0,
+    moveOnBlockAdv: 0,
+    moveOnHitAdv: 0,
     moveDamage: 0,
     moveReach: 0,
     movePush: 0,
     moveKnockdown: false,
+    moveLaunch: false,
+    moveLaunchVy: -5.6,
+    moveHitboxSpec: null,
+    activeChain: '', // 'primary' | 'alt' | ''
     comboStep: 0,
+    comboRouteBanner: '',
     comboReceived: 0,
     invulnFrames: 0,
+    dirHistory: [], // Ring buffer of relative numpad directions (1..9) over last 18 frames
+    inputLog: [], // Recent display tokens for training HUD
+    frameHistory: [], // 24-slot ring buffer: 'I' | 'S' | 'A' | 'R' | 'H' | 'B' | 'V'
     prevButtons: {},
+  };
+}
+
+export function boxesOverlap(a, b) {
+  if (!a || !b) return false;
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+/**
+ * Computes true geometric AABB Pushbox, Multi-Zone Hurtboxes (Head + Body/Legs),
+ * Startup Preview Box, and Active Hitbox in arena coordinates (860x330, GROUND_Y = 266).
+ */
+export function computeFighterBoxes(f) {
+  const profile = getFighterComboProfile(f.fighterId);
+  const hbCfg = profile.hurtboxProfile || { standW: 36, standH: 88, crouchH: 56 };
+  const beastScale = f.isBeast ? 1.09 : 1.0;
+  const w = Math.round(hbCfg.standW * beastScale);
+  const isLowProfile =
+    f.state === 'crouch' ||
+    (f.state === 'guard' && f.crouchingGuard) ||
+    (f.state === 'blockstun' && f.crouchingGuard) ||
+    (f.state === 'attack' && (f.moveHitLevel === 'LOW' || f.moveClip === 'LOW_SWEEP' || f.moveClip === 'TAIL_SWEEP'));
+  const isDowned =
+    f.state === 'knockdown' && f.y >= GROUND_Y - 2 && f.vy >= 0 && f.stateFrame >= 10;
+  const airborneLift = f.y < GROUND_Y - 8 ? 10 : 0; // Lifts ankle hurtbox so aerials crush low sweeps
+
+  const pushbox = {
+    x: Math.round(f.x - w * 0.42),
+    y: Math.round(f.y - (isLowProfile ? hbCfg.crouchH : hbCfg.standH * 0.78)),
+    w: Math.round(w * 0.84),
+    h: Math.round(isLowProfile ? hbCfg.crouchH : hbCfg.standH * 0.78),
+  };
+
+  const hurtboxes = [];
+  if (isDowned) {
+    hurtboxes.push({
+      zone: 'downed',
+      x: Math.round(f.x - w * 0.8),
+      y: Math.round(f.y - 24),
+      w: Math.round(w * 1.6),
+      h: 24,
+    });
+  } else if (isLowProfile) {
+    const ch = Math.round(hbCfg.crouchH * beastScale);
+    hurtboxes.push({
+      zone: 'crouch',
+      x: Math.round(f.x - w * 0.52),
+      y: Math.round(f.y - ch),
+      w: Math.round(w * 1.04),
+      h: ch,
+    });
+  } else {
+    const totalH = Math.round(hbCfg.standH * beastScale);
+    const headH = Math.round(totalH * 0.25);
+    const bodyH = Math.max(24, totalH - headH - airborneLift);
+    // Head hurtbox (ducks away when crouching; vulnerable to HIGH/MID)
+    hurtboxes.push({
+      zone: 'head',
+      x: Math.round(f.x - w * 0.34 + f.facing * 3),
+      y: Math.round(f.y - totalH),
+      w: Math.round(w * 0.68),
+      h: headH,
+    });
+    // Torso & legs hurtbox
+    hurtboxes.push({
+      zone: 'body',
+      x: Math.round(f.x - w * 0.5),
+      y: Math.round(f.y - totalH + headH),
+      w,
+      h: bodyH,
+    });
+  }
+
+  let hitbox = null;
+  let startupBox = null;
+  const inAttackState = f.state === 'attack' || f.state === 'transform' || f.state === 'drive';
+  if (inAttackState) {
+    const spec = f.moveHitboxSpec || {
+      ox: 8,
+      oy: -72,
+      w: Math.max(44, (f.moveReach || 68) - 8),
+      h: 36,
+    };
+    const bw = Math.round(spec.w * (f.isBeast ? 1.12 : 1.0));
+    const bh = Math.round(spec.h * (f.isBeast ? 1.08 : 1.0));
+    const bx = f.facing === 1 ? Math.round(f.x + spec.ox) : Math.round(f.x - spec.ox - bw);
+    const by = Math.round(f.y + spec.oy);
+    const candidate = {
+      x: bx,
+      y: by,
+      w: bw,
+      h: bh,
+      hitLevel: f.moveHitLevel || 'MID',
+    };
+
+    if (f.stateFrame >= f.moveStartup && f.stateFrame <= f.moveStartup + f.moveActive) {
+      hitbox = candidate;
+    } else if (f.stateFrame < f.moveStartup) {
+      startupBox = candidate;
+    }
+  }
+
+  return {
+    pushbox,
+    hurtboxes,
+    hitbox,
+    startupBox,
+    invulnerable: f.invulnFrames > 0,
+    guarding: f.state === 'guard' || f.state === 'blockstun',
+    inRecovery:
+      inAttackState && f.stateFrame > f.moveStartup + f.moveActive && f.stateFrame < f.moveTotal,
   };
 }
 
@@ -404,6 +536,7 @@ export function createMatchState({
     rightWallBroken: false,
     winnerSlot: 0, // 0 none, 1 p1, 2 p2
     endReason: '',
+    lastAdvantage: null, // { slot, adv, kind: 'HIT'|'BLOCK'|'COUNTER', moveLabel, hitLevel, damage, timer }
     p1: createFighterState(1, p1FighterId, p1Name, 250, 1),
     p2: createFighterState(2, p2FighterId, p2Name, 610, -1),
     sparks: [],
@@ -437,6 +570,7 @@ export function resetRoundState(match) {
   match.hitStop = 0;
   match.shakeFrames = 0;
   match.sparks = [];
+  match.lastAdvantage = null;
   match.endReason = '';
 }
 
@@ -459,53 +593,219 @@ function justPressed(fighter, input, key) {
   return Boolean(input[key]) && !Boolean(fighter.prevButtons[key]);
 }
 
+function getRelativeNumpadDir(facing, input) {
+  const fwd = facing === 1 ? Boolean(input.right) : Boolean(input.left);
+  const back = facing === 1 ? Boolean(input.left) : Boolean(input.right);
+  const up = Boolean(input.up);
+  const down = Boolean(input.down);
+  if (down && fwd) return 3;
+  if (down && back) return 1;
+  if (down) return 2;
+  if (up && fwd) return 9;
+  if (up && back) return 7;
+  if (up) return 8;
+  if (fwd) return 6;
+  if (back) return 4;
+  return 5;
+}
+
+function hasQuarterCircleForward(dirHistory) {
+  // Recognizes 2 -> 3 -> 6 or lenient gamepad D-pad 2 -> 6 within last 16 frames
+  let sawDown = false;
+  for (let i = Math.max(0, dirHistory.length - 16); i < dirHistory.length; i += 1) {
+    const d = dirHistory[i];
+    if (d === 2 || d === 1 || d === 3) sawDown = true;
+    else if (sawDown && (d === 6 || d === 3)) {
+      if (d === 6) return true;
+    }
+  }
+  return false;
+}
+
+function buildInputStepToken(facing, input, btnToken) {
+  const fwd = facing === 1 ? Boolean(input.right) : Boolean(input.left);
+  const back = facing === 1 ? Boolean(input.left) : Boolean(input.right);
+  if (input.down) return `D+${btnToken}`;
+  if (input.up) return `U+${btnToken}`;
+  if (fwd) return `F+${btnToken}`;
+  if (back) return `B+${btnToken}`;
+  return btnToken;
+}
+
+function matchesChainInput(expectedToken, actualDirToken, bareBtn) {
+  if (expectedToken === actualDirToken) return 'exact';
+  // Allow neutral button press only when expectedToken is bare ('P', 'K', 'B'), or exact directional match
+  if (expectedToken === bareBtn && actualDirToken === `F+${bareBtn}`) return 'lenient';
+  return '';
+}
+
 function startAttack(fighter, def, config) {
-  const dmgScale = (fighter.isBeast ? 1.24 : 1.0) * def.power;
+  const dmgScale = (fighter.isBeast ? 1.24 : 1.0) * def.power * (config.bonusScale || 1.0);
   fighter.state = config.state || 'attack';
   fighter.stateFrame = 0;
-  fighter.moveName = config.name;
+  fighter.moveName = config.id || config.name;
+  fighter.moveLabel = config.label || config.name;
+  fighter.moveClip = config.clip || config.name;
+  fighter.moveHitLevel = config.hitLevel || 'MID';
   fighter.moveHitChecked = false;
   fighter.moveStartup = config.startup;
   fighter.moveActive = config.active;
   fighter.moveTotal = config.total;
-  fighter.moveDamage = Math.round(config.damage * dmgScale);
-  fighter.moveReach = Math.round(def.reach + (config.reachBonus || 0) + (fighter.isBeast ? 10 : 0));
-  fighter.movePush = config.push;
+  fighter.moveRecovery = Math.max(3, config.total - config.startup - config.active);
+  fighter.moveOnBlockAdv = config.onBlockAdv ?? -2;
+  fighter.moveOnHitAdv = config.onHitAdv ?? 4;
+  fighter.moveDamage = Math.max(4, Math.round(config.damage * dmgScale));
+  const boxSpec = config.hitbox || null;
+  fighter.moveHitboxSpec = boxSpec;
+  const specReach = boxSpec ? boxSpec.ox + boxSpec.w : def.reach + (config.reachBonus || 0);
+  fighter.moveReach = Math.round(specReach + (fighter.isBeast ? 8 : 0));
+  fighter.movePush = config.push ?? 6;
   fighter.moveKnockdown = Boolean(config.knockdown);
+  fighter.moveLaunch = Boolean(config.launch);
+  fighter.moveLaunchVy = config.launchVy ?? (config.launch ? -8.6 : -5.6);
   if (config.vx) fighter.vx = fighter.facing * config.vx;
   if (config.vy) fighter.vy = config.vy;
 }
 
+function pushInputTokenLog(fighter, token) {
+  if (!token) return;
+  const prev = fighter.inputLog[fighter.inputLog.length - 1];
+  if (prev === token && (token === '→' || token === '←' || token === '↓' || token === '↑' || token === '↘')) {
+    return;
+  }
+  fighter.inputLog.push(token);
+  if (fighter.inputLog.length > 10) fighter.inputLog.shift();
+}
+
 function handleFighterInput(match, f, opp, input) {
   const def = getKumiteFighter(f.fighterId);
+  const comboProfile = getFighterComboProfile(f.fighterId);
   const onGround = f.y >= GROUND_Y;
 
-  if (f.state === 'hitstun' || f.state === 'knockdown') {
+  // Record 8-way numpad direction for Quarter-Circle motion detection & HUD input stream
+  const numDir = getRelativeNumpadDir(f.facing, input);
+  f.dirHistory.push(numDir);
+  if (f.dirHistory.length > 20) f.dirHistory.shift();
+  const dirArrowMap = { 2: '↓', 3: '↘', 6: '→', 4: '←', 8: '↑', 1: '↙', 9: '↗', 7: '↖' };
+  if (dirArrowMap[numDir]) pushInputTokenLog(f, dirArrowMap[numDir]);
+
+  const pressedP = justPressed(f, input, 'punch');
+  const pressedK = justPressed(f, input, 'kick');
+  const pressedB = justPressed(f, input, 'beast');
+  const pressedSpecial = justPressed(f, input, 'special');
+  const pressedThrow = justPressed(f, input, 'throwMacro');
+  const bareBtn = pressedB ? 'B' : pressedK ? 'K' : pressedP ? 'P' : '';
+  const dirToken = bareBtn ? buildInputStepToken(f.facing, input, bareBtn) : '';
+  if (bareBtn) pushInputTokenLog(f, dirToken);
+
+  if (f.state === 'hitstun' || f.state === 'knockdown' || f.state === 'blockstun') {
     return;
   }
 
-  // Allow 3-hit Punch chain cancel during recovery or late active
-  const canChainPunch =
+  // === 1. Character-Specific Multi-Route Gatling / Dial-a-Combo Cancel Window ===
+  if (
     f.state === 'attack' &&
-    f.moveName.startsWith('PUNCH') &&
-    f.stateFrame >= f.moveStartup + 2 &&
-    f.comboStep < 3 &&
-    justPressed(f, input, 'punch');
+    f.stateFrame >= Math.max(2, f.moveStartup) &&
+    f.stateFrame <= f.moveTotal - 1
+  ) {
+    // Allow Special Cancel into QCF Signature Special or Beast Drive!
+    if (
+      onGround &&
+      f.isBeast &&
+      f.beastGauge >= 25 &&
+      justPressed(f, input, 'drive')
+    ) {
+      f.beastGauge = 0;
+      f.invulnFrames = 26;
+      match.superFreeze = 22;
+      match.callout = `${def.driveName.toUpperCase()}!`;
+      match.calloutTimer = 46;
+      match.events.push('beast');
+      startAttack(f, def, {
+        state: 'drive',
+        name: 'BEAST_DRIVE',
+        label: def.driveName,
+        clip: 'BEAST_DRIVE',
+        hitLevel: 'MID',
+        startup: 7,
+        active: 14,
+        total: 32,
+        damage: 48,
+        onBlockAdv: -8,
+        onHitAdv: 30,
+        hitbox: { ox: 8, oy: -86, w: 96, h: 58 },
+        push: 22,
+        knockdown: true,
+        vx: 10.5,
+      });
+      return;
+    }
 
-  if (canChainPunch) {
-    f.comboStep += 1;
-    startAttack(f, def, {
-      name: `PUNCH_${f.comboStep}`,
-      startup: 4,
-      active: 4,
-      total: 15,
-      damage: f.comboStep === 3 ? 20 : 12,
-      reachBonus: f.comboStep === 3 ? 12 : 2,
-      push: f.comboStep === 3 ? 12 : 4,
-      knockdown: f.comboStep === 3,
-      vx: 3.2,
-    });
-    return;
+    if (onGround && (pressedSpecial || (bareBtn && hasQuarterCircleForward(f.dirHistory)))) {
+      const qcf = comboProfile.qcfSpecial;
+      if (pressedSpecial || qcf.button === bareBtn || bareBtn === 'B') {
+        f.activeChain = '';
+        f.comboStep = 0;
+        f.dirHistory.length = 0;
+        f.comboRouteBanner = `${qcf.label.toUpperCase()}!`;
+        match.events.push('heavy');
+        startAttack(f, def, { ...qcf, bonusScale: 1.08 });
+        return;
+      }
+    }
+
+    if (bareBtn) {
+      const pChain = comboProfile.primaryChain;
+      const aChain = comboProfile.altChain;
+
+      // Check active primary chain continuation
+      if ((f.activeChain === 'primary' || f.activeChain === 'any') && f.comboStep < pChain.length) {
+        const nextStep = pChain[f.comboStep];
+        if (matchesChainInput(nextStep.input, dirToken, bareBtn)) {
+          f.activeChain = 'primary';
+          f.comboStep += 1;
+          const isFinisher = f.comboStep === pChain.length;
+          if (isFinisher) {
+            f.comboRouteBanner = `${comboProfile.primaryChainName.toUpperCase()}!`;
+          }
+          startAttack(f, def, { ...nextStep, bonusScale: isFinisher ? 1.15 : 1.0 });
+          return;
+        }
+      }
+
+      // Check active alt chain continuation (or branch from step 1 into alt chain step 2!)
+      if ((f.activeChain === 'alt' || f.activeChain === 'any' || f.comboStep === 1) && f.comboStep < aChain.length) {
+        const nextAlt = aChain[f.comboStep];
+        if (matchesChainInput(nextAlt.input, dirToken, bareBtn)) {
+          f.activeChain = 'alt';
+          f.comboStep += 1;
+          const isFinisher = f.comboStep === aChain.length;
+          if (isFinisher) {
+            f.comboRouteBanner = `${comboProfile.altChainName.toUpperCase()}!`;
+          }
+          startAttack(f, def, { ...nextAlt, bonusScale: isFinisher ? 1.12 : 1.0 });
+          return;
+        }
+      }
+
+      // Accessible Gatling Fallback: pressing P->P->P or P->K->B still plays this fighter's unique moves!
+      if (f.comboStep < Math.min(3, pChain.length) && bareBtn === 'P') {
+        const stepCfg = pChain[f.comboStep];
+        f.comboStep += 1;
+        startAttack(f, def, stepCfg);
+        return;
+      }
+      if (f.comboStep === 1 && bareBtn === 'K') {
+        f.comboStep = 2;
+        startAttack(f, def, input.down ? comboProfile.openers.lowK : comboProfile.openers.K);
+        return;
+      }
+      if (f.comboStep === 2 && bareBtn === 'B') {
+        f.comboStep = 3;
+        startAttack(f, def, comboProfile.openers.beast);
+        return;
+      }
+    }
   }
 
   if (f.state === 'attack' || f.state === 'transform' || f.state === 'drive') {
@@ -517,7 +817,7 @@ function handleFighterInput(match, f, opp, input) {
     f.facing = opp.x >= f.x ? 1 : -1;
   }
 
-  // Beast Drive Super (V)
+  // === 2. Beast Drive Super (V / RB / R1) ===
   if (onGround && f.isBeast && f.beastGauge >= 25 && justPressed(f, input, 'drive')) {
     f.beastGauge = 0;
     f.invulnFrames = 26;
@@ -528,11 +828,16 @@ function handleFighterInput(match, f, opp, input) {
     startAttack(f, def, {
       state: 'drive',
       name: 'BEAST_DRIVE',
+      label: def.driveName,
+      clip: 'BEAST_DRIVE',
+      hitLevel: 'MID',
       startup: 7,
       active: 14,
       total: 32,
       damage: 48,
-      reachBonus: 36,
+      onBlockAdv: -8,
+      onHitAdv: 30,
+      hitbox: { ox: 8, oy: -86, w: 96, h: 58 },
       push: 22,
       knockdown: true,
       vx: 10.5,
@@ -540,9 +845,49 @@ function handleFighterInput(match, f, opp, input) {
     return;
   }
 
-  // Beastorize Transform / Beast Claw (C)
-  if (onGround && justPressed(f, input, 'beast')) {
-    if (!f.isBeast && f.beastGauge >= 50) {
+  // === 3. Modern 1-Touch Special Trigger (RT / R2 / ZR) or Classic Quarter-Circle Forward (↓↘→ + Btn) ===
+  if (onGround && (pressedSpecial || (bareBtn && hasQuarterCircleForward(f.dirHistory)))) {
+    // Do not steal neutral Beastorize transform when pressing neutral B without QCF!
+    const qcf = comboProfile.qcfSpecial;
+    if (pressedSpecial || qcf.button === bareBtn || bareBtn === 'P' || bareBtn === 'K' || f.isBeast) {
+      f.dirHistory.length = 0;
+      f.activeChain = '';
+      f.comboStep = 0;
+      f.comboRouteBanner = `${qcf.label.toUpperCase()}!`;
+      startAttack(f, def, qcf);
+      return;
+    }
+  }
+
+  // === 4. Modern Throw / Command Macro (Y / △ / X) ===
+  if (onGround && pressedThrow) {
+    if (Math.abs(opp.x - f.x) <= 74 && opp.y >= GROUND_Y - 14) {
+      startAttack(f, def, {
+        name: 'THROW',
+        label: 'Guard-Break Throw',
+        clip: 'THROW',
+        hitLevel: 'THROW',
+        startup: 4,
+        active: 4,
+        total: 22,
+        damage: 28,
+        onBlockAdv: 0,
+        onHitAdv: 26,
+        hitbox: { ox: 4, oy: -76, w: 58, h: 54 },
+        push: 22,
+        knockdown: true,
+      });
+    } else {
+      f.comboRouteBanner = `${comboProfile.cmdSpecial.label.toUpperCase()}!`;
+      startAttack(f, def, comboProfile.cmdSpecial);
+    }
+    return;
+  }
+
+  // === 5. Beastorize Transform / Unique Character Command & Beast Attacks (C / B / ○) ===
+  if (onGround && pressedB) {
+    const neutralDir = !input.left && !input.right && !input.up && !input.down;
+    if (!f.isBeast && f.beastGauge >= 50 && neutralDir) {
       f.isBeast = true;
       f.hp = Math.min(MAX_HP, Math.max(f.hp, f.recoverableHp));
       f.invulnFrames = 20;
@@ -553,108 +898,140 @@ function handleFighterInput(match, f, opp, input) {
       startAttack(f, def, {
         state: 'transform',
         name: 'BEAST_SHOCKWAVE',
+        label: 'Zoanthrope Burst',
+        clip: 'transform',
+        hitLevel: 'MID',
         startup: 3,
         active: 8,
         total: 18,
         damage: 10,
-        reachBonus: 32,
+        onBlockAdv: 4,
+        onHitAdv: 22,
+        hitbox: { ox: -34, oy: -88, w: 128, h: 82 },
         push: 16,
         knockdown: true,
       });
       return;
     }
-    startAttack(f, def, {
-      name: f.isBeast ? 'BEAST_CLAW' : 'HEAVY_STRIKE',
-      startup: 6,
-      active: 5,
-      total: 21,
-      damage: f.isBeast ? 24 : 17,
-      reachBonus: 16,
-      push: 12,
-      knockdown: true,
-      vx: 4.5,
-    });
+
+    // Check if fighter's primaryChain starts with B (e.g. Uranus!)
+    if (matchesChainInput(comboProfile.primaryChain[0].input, dirToken, 'B')) {
+      f.activeChain = 'primary';
+      f.comboStep = 1;
+      startAttack(f, def, comboProfile.primaryChain[0]);
+      return;
+    }
+
+    // Directional Command Special (F+B / D+B / U+B) vs Character-Specific Beast Strike
+    if (dirToken === comboProfile.cmdSpecial.input || dirToken !== 'B') {
+      f.comboRouteBanner = `${comboProfile.cmdSpecial.label.toUpperCase()}!`;
+      startAttack(f, def, comboProfile.cmdSpecial);
+    } else {
+      startAttack(f, def, comboProfile.openers.beast);
+    }
     return;
   }
 
-  // Guard or Close Throw (Q)
+  // === 6. Standing / Crouching Guard or Forward+Guard Throw (Q / LB / L1) ===
   if (onGround && input.guard) {
     const pressingForward = (f.facing === 1 && input.right) || (f.facing === -1 && input.left);
-    if (pressingForward && Math.abs(opp.x - f.x) <= 72 && opp.y >= GROUND_Y - 12 && justPressed(f, input, 'guard')) {
+    if (
+      pressingForward &&
+      Math.abs(opp.x - f.x) <= 74 &&
+      opp.y >= GROUND_Y - 12 &&
+      justPressed(f, input, 'guard')
+    ) {
       startAttack(f, def, {
         name: 'THROW',
+        label: 'Guard-Break Throw',
+        clip: 'THROW',
+        hitLevel: 'THROW',
         startup: 4,
         active: 4,
         total: 22,
         damage: 28,
-        reachBonus: 6,
+        onBlockAdv: 0,
+        onHitAdv: 26,
+        hitbox: { ox: 4, oy: -76, w: 58, h: 54 },
         push: 22,
         knockdown: true,
       });
       return;
     }
     f.state = 'guard';
+    f.crouchingGuard = Boolean(input.down);
     f.vx = 0;
     return;
   }
+  f.crouchingGuard = false;
 
-  // Attacks (Punch Z / Kick X)
-  if (justPressed(f, input, 'punch')) {
-    f.comboStep = 1;
-    startAttack(f, def, {
-      name: 'PUNCH_1',
-      startup: 4,
-      active: 4,
-      total: 14,
-      damage: 11,
-      reachBonus: 0,
-      push: 4,
-      knockdown: false,
-      vx: onGround ? 2.0 : 0,
-    });
-    return;
-  }
-
-  if (justPressed(f, input, 'kick')) {
+  // === 7. Character-Unique Punch & Kick Openers / Chain Starters ===
+  if (pressedP || pressedK) {
     if (!onGround) {
       startAttack(f, def, {
         name: 'AIR_KICK',
+        label: pressedP ? 'Jumping Claw Chop' : 'Aerial Drop Kick',
+        clip: 'AIR_KICK',
+        hitLevel: 'MID',
         startup: 4,
         active: 9,
         total: 18,
         damage: 18,
-        reachBonus: 10,
+        onBlockAdv: 2,
+        onHitAdv: 10,
+        hitbox: { ox: 8, oy: -56, w: 62, h: 40 },
         push: 9,
         knockdown: false,
       });
+      return;
+    }
+
+    const p0 = comboProfile.primaryChain[0];
+    const a0 = comboProfile.altChain[0];
+    const matchP = matchesChainInput(p0.input, dirToken, bareBtn);
+    const matchA = matchesChainInput(a0.input, dirToken, bareBtn);
+
+    if (matchP === 'exact' && matchA === 'exact') {
+      f.activeChain = 'any';
+      f.comboStep = 1;
+      startAttack(f, def, p0);
+      return;
+    }
+    if (matchP === 'exact') {
+      f.activeChain = 'primary';
+      f.comboStep = 1;
+      startAttack(f, def, p0);
+      return;
+    }
+    if (matchA === 'exact') {
+      f.activeChain = 'alt';
+      f.comboStep = 1;
+      startAttack(f, def, a0);
+      return;
+    }
+    if (dirToken === comboProfile.cmdSpecial.input) {
+      f.comboRouteBanner = `${comboProfile.cmdSpecial.label.toUpperCase()}!`;
+      startAttack(f, def, comboProfile.cmdSpecial);
+      return;
+    }
+
+    if (pressedP) {
+      f.activeChain = 'primary';
+      f.comboStep = 1;
+      startAttack(f, def, comboProfile.openers.P);
     } else if (input.down) {
-      startAttack(f, def, {
-        name: 'LOW_SWEEP',
-        startup: 6,
-        active: 5,
-        total: 22,
-        damage: 18,
-        reachBonus: 14,
-        push: 8,
-        knockdown: true,
-      });
+      f.activeChain = 'alt';
+      f.comboStep = 1;
+      startAttack(f, def, comboProfile.openers.lowK);
     } else {
-      startAttack(f, def, {
-        name: 'HEAVY_KICK',
-        startup: 6,
-        active: 5,
-        total: 20,
-        damage: 20,
-        reachBonus: 16,
-        push: 12,
-        knockdown: false,
-        vx: 3.0,
-      });
+      f.activeChain = 'alt';
+      f.comboStep = 1;
+      startAttack(f, def, comboProfile.openers.K);
     }
     return;
   }
 
-  // Movement
+  // === 8. Ground Movement ===
   if (onGround) {
     if (input.up) {
       f.vy = -12.6;
@@ -675,6 +1052,20 @@ function handleFighterInput(match, f, opp, input) {
       f.vx = 0;
     }
   }
+}
+
+function recordFighterFrameMeter(f) {
+  let code = 'I';
+  if (f.invulnFrames > 0) code = 'V';
+  else if (f.state === 'hitstun' || f.state === 'knockdown') code = 'H';
+  else if (f.state === 'blockstun' || f.state === 'guard') code = 'B';
+  else if (f.state === 'attack' || f.state === 'transform' || f.state === 'drive') {
+    if (f.stateFrame < f.moveStartup) code = 'S';
+    else if (f.stateFrame <= f.moveStartup + f.moveActive) code = 'A';
+    else code = 'R';
+  }
+  f.frameHistory.push(code);
+  if (f.frameHistory.length > 24) f.frameHistory.shift();
 }
 
 function advanceFighterPhysics(match, f) {
@@ -698,6 +1089,8 @@ function advanceFighterPhysics(match, f) {
       if (f.state === 'jump' || f.state === 'attack') {
         f.state = 'idle';
         f.vx = 0;
+        f.comboStep = 0;
+        f.activeChain = '';
       }
     }
   } else {
@@ -756,7 +1149,7 @@ function advanceFighterPhysics(match, f) {
     }
   }
 
-  // State completion transitions
+  // State completion transitions using true moveTotal / stunFramesTotal
   if (
     (f.state === 'attack' || f.state === 'transform' || f.state === 'drive') &&
     f.stateFrame >= f.moveTotal
@@ -764,16 +1157,23 @@ function advanceFighterPhysics(match, f) {
     f.state = 'idle';
     f.stateFrame = 0;
     f.comboStep = 0;
-  } else if (f.state === 'hitstun' && f.stateFrame >= 17) {
+    f.activeChain = '';
+    f.comboRouteBanner = '';
+  } else if (f.state === 'blockstun' && f.stateFrame >= (f.stunFramesTotal || 10)) {
+    f.state = 'idle';
+    f.stateFrame = 0;
+  } else if (f.state === 'hitstun' && f.stateFrame >= (f.stunFramesTotal || 17) && f.y >= GROUND_Y) {
     f.state = 'idle';
     f.stateFrame = 0;
     f.comboReceived = 0;
-  } else if (f.state === 'knockdown' && f.stateFrame >= 32) {
+  } else if (f.state === 'knockdown' && f.stateFrame >= 32 && f.y >= GROUND_Y) {
     f.state = 'idle';
     f.stateFrame = 0;
     f.invulnFrames = 14;
     f.comboReceived = 0;
   }
+
+  recordFighterFrameMeter(f);
 }
 
 function resolveHitCheck(match, attacker, defender) {
@@ -793,31 +1193,60 @@ function resolveHitCheck(match, attacker, defender) {
   }
   if (defender.invulnFrames > 0 || defender.hp <= 0) return;
 
-  const dx = defender.x - attacker.x;
-  const inFront = attacker.facing === 1 ? dx >= -16 && dx <= attacker.moveReach : dx <= 16 && dx >= -attacker.moveReach;
-  const dy = Math.abs(defender.y - attacker.y);
-  if (!inFront || dy > 78) return;
+  // True Geometric AABB Hitbox vs Multi-Zone Hurtbox Intersection!
+  const atkBoxes = computeFighterBoxes(attacker);
+  const defBoxes = computeFighterBoxes(defender);
+  if (!atkBoxes.hitbox) return;
+
+  // HIGH attacks whiff cleanly over crouching opponents (authentic 3D fighter high-crush!)
+  const hitZone = defBoxes.hurtboxes.find((hb) => {
+    if (attacker.moveHitLevel === 'HIGH' && hb.zone === 'crouch') return false;
+    if (hb.zone === 'downed' && attacker.moveHitLevel !== 'LOW') return false;
+    return boxesOverlap(atkBoxes.hitbox, hb);
+  });
+  if (!hitZone) return;
 
   attacker.moveHitChecked = true;
-  const isThrow = attacker.moveName === 'THROW';
-  const isLow = attacker.moveName === 'LOW_SWEEP';
+  const hitLevel = attacker.moveHitLevel || 'MID';
+  const isThrow = hitLevel === 'THROW' || attacker.moveName === 'THROW';
+  const isLow = hitLevel === 'LOW';
+  const defenderGuarding = defender.state === 'guard' || defender.state === 'blockstun';
   const blocking =
     !isThrow &&
-    defender.state === 'guard' &&
-    (!isLow || defender.y < GROUND_Y);
+    defenderGuarding &&
+    (isLow ? defender.crouchingGuard : !defender.crouchingGuard || hitLevel === 'HIGH');
+
+  const attackerRemaining = Math.max(2, attacker.moveTotal - attacker.stateFrame);
 
   if (blocking) {
     const chip = attacker.isBeast ? Math.max(2, Math.round(attacker.moveDamage * 0.16)) : 0;
     defender.hp = Math.max(1, defender.hp - chip);
+    defender.state = 'blockstun';
+    defender.stateFrame = 0;
+    defender.stunFramesTotal = Math.max(4, attackerRemaining + (attacker.moveOnBlockAdv ?? -2));
     defender.vx = attacker.facing * (attacker.movePush * 0.55);
     attacker.beastGauge = Math.min(100, attacker.beastGauge + 4);
     match.hitStop = 3;
+    match.lastAdvantage = {
+      slot: attacker.slot,
+      adv: attacker.moveOnBlockAdv ?? -2,
+      kind: 'BLOCK',
+      moveLabel: attacker.moveLabel || attacker.moveName,
+      hitLevel,
+      damage: chip,
+      timer: 85,
+    };
     match.events.push('block');
-    addSpark(match, (attacker.x + defender.x) / 2, defender.y - 52, '#38bdf8', 5);
+    addSpark(match, (attacker.x + defender.x) / 2, hitZone.y + hitZone.h * 0.4, '#38bdf8', 5);
     return;
   }
 
-  const dmg = attacker.moveDamage;
+  // Detect Counter-Hit (hitting opponent during their startup frames!)
+  const isCounterHit =
+    (defender.state === 'attack' || defender.state === 'drive') &&
+    defender.stateFrame < defender.moveStartup;
+
+  const dmg = Math.round(attacker.moveDamage * (isCounterHit ? 1.15 : 1.0));
   defender.hp = Math.max(0, defender.hp - dmg);
   defender.recoverableHp = Math.min(
     MAX_HP,
@@ -838,31 +1267,62 @@ function resolveHitCheck(match, attacker, defender) {
   }
   attacker.beastGauge = Math.min(100, attacker.beastGauge + (attacker.isBeast ? 0 : 8));
 
-  defender.state = attacker.moveKnockdown ? 'knockdown' : 'hitstun';
-  defender.stateFrame = 0;
-  defender.vx = attacker.facing * attacker.movePush;
-  if (attacker.moveKnockdown) {
+  const effHitAdv = (attacker.moveOnHitAdv ?? 5) + (isCounterHit ? 3 : 0);
+  if (attacker.moveLaunch) {
+    defender.state = 'hitstun';
+    defender.stateFrame = 0;
+    defender.stunFramesTotal = Math.max(20, attackerRemaining + effHitAdv);
+    defender.vx = attacker.facing * Math.max(2.6, attacker.movePush * 0.6);
+    defender.vy = attacker.moveLaunchVy || -8.6;
+  } else if (attacker.moveKnockdown) {
+    defender.state = 'knockdown';
+    defender.stateFrame = 0;
+    defender.stunFramesTotal = 32;
+    defender.vx = attacker.facing * attacker.movePush;
     defender.vy = -5.6;
+  } else {
+    defender.state = 'hitstun';
+    defender.stateFrame = 0;
+    defender.stunFramesTotal = Math.max(11, attackerRemaining + effHitAdv);
+    defender.vx = attacker.facing * attacker.movePush;
   }
 
-  match.hitStop = attacker.moveKnockdown ? 6 : 3;
-  match.shakeFrames = attacker.moveKnockdown ? 8 : 3;
-  match.events.push(attacker.moveKnockdown ? 'heavy' : 'hit');
+  match.lastAdvantage = {
+    slot: attacker.slot,
+    adv: effHitAdv,
+    kind: isCounterHit ? 'COUNTER' : 'HIT',
+    moveLabel: attacker.moveLabel || attacker.moveName,
+    hitLevel,
+    damage: dmg,
+    timer: 90,
+  };
+
+  if (attacker.comboRouteBanner) {
+    match.callout = attacker.comboRouteBanner;
+    match.calloutTimer = 32;
+    attacker.comboRouteBanner = '';
+  }
+
+  const heavyImpact = attacker.moveKnockdown || attacker.moveLaunch || isCounterHit;
+  match.hitStop = heavyImpact ? 6 : 3;
+  match.shakeFrames = heavyImpact ? 8 : 3;
+  match.events.push(heavyImpact ? 'heavy' : 'hit');
   addSpark(
     match,
     (attacker.x + defender.x) / 2,
-    defender.y - 50,
-    attacker.isBeast ? '#f59e0b' : '#ef4444',
-    attacker.moveKnockdown ? 12 : 7
+    hitZone.y + hitZone.h * 0.4,
+    isCounterHit ? '#fde047' : attacker.isBeast ? '#f59e0b' : '#ef4444',
+    heavyImpact ? 13 : 7
   );
 }
 
 /**
- * Generates CPU AI input based on match state and difficulty ('easy' | 'normal' | 'hard').
+ * Generates CPU AI input using each CPU fighter's own unique primary/alt combo chains & specials!
  */
 export function computeCpuInput(match, difficulty = 'normal') {
   const cpu = match.p2;
   const opp = match.p1;
+  const profile = getFighterComboProfile(cpu.fighterId);
   const input = {
     left: false,
     right: false,
@@ -873,6 +1333,7 @@ export function computeCpuInput(match, difficulty = 'normal') {
     beast: false,
     guard: false,
     drive: false,
+    special: false,
   };
 
   if (match.phase !== 'fight') return input;
@@ -883,30 +1344,65 @@ export function computeCpuInput(match, difficulty = 'normal') {
   const aggro = difficulty === 'hard' ? 0.88 : difficulty === 'normal' ? 0.58 : 0.28;
   const guardChance = difficulty === 'hard' ? 0.82 : difficulty === 'normal' ? 0.48 : 0.16;
 
+  const applyStepToken = (token) => {
+    if (token.startsWith('F+')) {
+      if (towardLeft) input.left = true;
+      else input.right = true;
+    } else if (token.startsWith('D+')) {
+      input.down = true;
+    } else if (token.startsWith('U+')) {
+      input.up = true;
+    }
+    const btn = token.split('+').pop();
+    if (btn === 'P') input.punch = true;
+    else if (btn === 'K') input.kick = true;
+    else if (btn === 'B') input.beast = true;
+  };
+
+  // Continue CPU's own character-specific combo chain during cancel window!
+  if (
+    cpu.state === 'attack' &&
+    cpu.stateFrame >= cpu.moveStartup + 1 &&
+    dist < 110 &&
+    Math.random() < aggro * 0.65
+  ) {
+    const chain = cpu.activeChain === 'alt' ? profile.altChain : profile.primaryChain;
+    if (cpu.comboStep > 0 && cpu.comboStep < chain.length) {
+      applyStepToken(chain[cpu.comboStep].input);
+      return input;
+    }
+  }
+
   // Transform to Beast when gauge >= 65
-  if (!cpu.isBeast && cpu.beastGauge >= 65 && (match.frameCount % 15 === 0)) {
+  if (!cpu.isBeast && cpu.beastGauge >= 65 && match.frameCount % 15 === 0) {
     input.beast = true;
     return input;
   }
 
   // Unleash Beast Drive finisher when in Beast & in range
-  if (cpu.isBeast && cpu.beastGauge >= 30 && dist < 130 && Math.random() < (difficulty === 'hard' ? 0.14 : 0.05)) {
+  if (
+    cpu.isBeast &&
+    cpu.beastGauge >= 30 &&
+    dist < 130 &&
+    Math.random() < (difficulty === 'hard' ? 0.14 : 0.05)
+  ) {
     input.drive = true;
     return input;
   }
 
-  // Defensive Guard if P1 is attacking nearby
+  // Defensive Standing / Crouching Guard if P1 is attacking nearby
   if (
     (opp.state === 'attack' || opp.state === 'drive') &&
-    dist < 105 &&
+    dist < 108 &&
     Math.random() < guardChance
   ) {
     input.guard = true;
+    if (opp.moveHitLevel === 'LOW') input.down = true;
     return input;
   }
 
   // Keep pressure or move in
-  if (dist > 82) {
+  if (dist > 84) {
     if (towardLeft) input.left = true;
     else input.right = true;
     if (dist > 220 && Math.random() < 0.025 * aggro) {
@@ -916,24 +1412,24 @@ export function computeCpuInput(match, difficulty = 'normal') {
   }
 
   // Anti-air if P1 jumped
-  if (opp.y < GROUND_Y - 26 && Math.random() < 0.15 * aggro) {
-    input.kick = true;
+  if (opp.y < GROUND_Y - 26 && Math.random() < 0.16 * aggro) {
+    applyStepToken(profile.cmdSpecial.input);
     return input;
   }
 
-  // Close-range mixups: punch chain, sweep, guard-break throw, beast claw
+  // Character-unique combo opener, command special, low mixup, or throw!
   const roll = Math.random();
-  if (roll < 0.14 * aggro) {
-    input.punch = true;
-  } else if (roll < 0.22 * aggro) {
-    input.kick = true;
-    if (opp.state === 'guard') input.down = true;
-  } else if (roll < 0.26 * aggro && dist < 68 && opp.state === 'guard') {
+  if (roll < 0.15 * aggro) {
+    applyStepToken(profile.primaryChain[0].input);
+  } else if (roll < 0.23 * aggro) {
+    if (opp.state === 'guard') applyStepToken('D+K');
+    else applyStepToken(profile.altChain[0].input);
+  } else if (roll < 0.27 * aggro && dist < 70 && opp.state === 'guard') {
     if (towardLeft) input.left = true;
     else input.right = true;
     input.guard = true;
-  } else if (roll < 0.30 * aggro && cpu.isBeast) {
-    input.beast = true;
+  } else if (roll < 0.31 * aggro) {
+    input.special = true;
   } else if (dist > 56) {
     if (towardLeft) input.left = true;
     else input.right = true;
@@ -951,6 +1447,7 @@ export function stepMatch(match, p1Input = {}, p2Input = {}) {
 
   if (match.calloutTimer > 0) match.calloutTimer -= 1;
   if (match.shakeFrames > 0) match.shakeFrames -= 1;
+  if (match.lastAdvantage && match.lastAdvantage.timer > 0) match.lastAdvantage.timer -= 1;
 
   // Update sparks even during freeze
   match.sparks = match.sparks.filter((s) => {
@@ -1012,11 +1509,14 @@ export function stepMatch(match, p1Input = {}, p2Input = {}) {
   advanceFighterPhysics(match, match.p1);
   advanceFighterPhysics(match, match.p2);
 
-  // Body pushbox separation
+  // Body pushbox separation (uses per-fighter geometric pushboxes)
+  const p1Push = computeFighterBoxes(match.p1).pushbox;
+  const p2Push = computeFighterBoxes(match.p2).pushbox;
+  const minSep = Math.max(34, Math.round((p1Push.w + p2Push.w) * 0.56));
   const sep = Math.abs(match.p1.x - match.p2.x);
   const dyBody = Math.abs(match.p1.y - match.p2.y);
-  if (sep < 38 && dyBody < 56) {
-    const pushHalf = (38 - sep) / 2;
+  if (sep < minSep && dyBody < 56) {
+    const pushHalf = (minSep - sep) / 2;
     if (match.p1.x <= match.p2.x) {
       match.p1.x = Math.max(ARENA_LEFT, match.p1.x - pushHalf);
       match.p2.x = Math.min(ARENA_RIGHT, match.p2.x + pushHalf);
@@ -1302,6 +1802,132 @@ export function renderMatchHud(ctx, match, palette = {}, hudOptions = {}) {
     ctx.restore();
   };
 
+  // 0. Geometric Hitbox / Hurtbox / Pushbox Overlay (Camera-Projected in 3D or 1:1 in 2D)
+  if (hudOptions?.showFrameData) {
+    const project =
+      typeof hudOptions.projectBox === 'function' ? hudOptions.projectBox : (box) => box;
+    const drawFighterBoxSet = (fighter, zSlot) => {
+      const boxes = computeFighterBoxes(fighter);
+      ctx.save();
+
+      // Pushbox (Amber dashed outline)
+      const pb = project(boxes.pushbox, zSlot);
+      if (pb && pb.w > 1 && pb.h > 1) {
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.1)';
+        ctx.fillRect(pb.x, pb.y, pb.w, pb.h);
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(pb.x, pb.y, pb.w, pb.h);
+        ctx.setLineDash([]);
+      }
+
+      // Multi-Zone Hurtboxes (Head + Body / Crouch / Downed)
+      for (const hbRaw of boxes.hurtboxes) {
+        const hb = project(hbRaw, zSlot);
+        if (!hb || hb.w <= 1 || hb.h <= 1) continue;
+        let fill = 'rgba(34, 197, 94, 0.18)';
+        let stroke = '#4ade80';
+        if (boxes.invulnerable) {
+          fill = 'rgba(56, 189, 248, 0.25)';
+          stroke = '#7dd3fc';
+        } else if (boxes.guarding) {
+          fill = 'rgba(59, 130, 246, 0.24)';
+          stroke = '#93c5fd';
+        } else if (boxes.inRecovery) {
+          fill = 'rgba(250, 204, 21, 0.18)';
+          stroke = '#fde047';
+        }
+        ctx.fillStyle = fill;
+        ctx.fillRect(hb.x, hb.y, hb.w, hb.h);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(hb.x, hb.y, hb.w, hb.h);
+
+        if (hbRaw.zone === 'head' || hbRaw.zone === 'crouch') {
+          ctx.font = 'bold 7.5px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = stroke;
+          ctx.fillText(
+            boxes.invulnerable ? 'INVULN' : hbRaw.zone.toUpperCase(),
+            hb.x + 2,
+            hb.y + 8
+          );
+        }
+      }
+
+      // Startup Preview Box (Dashed Gold)
+      if (boxes.startupBox) {
+        const sb = project(boxes.startupBox, zSlot);
+        if (sb && sb.w > 1 && sb.h > 1) {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.12)';
+          ctx.fillRect(sb.x, sb.y, sb.w, sb.h);
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(sb.x, sb.y, sb.w, sb.h);
+          ctx.setLineDash([]);
+        }
+      }
+
+      // Active Hitbox (Crimson Red + Crosshair + Hit Level Tag)
+      if (boxes.hitbox) {
+        const ab = project(boxes.hitbox, zSlot);
+        if (ab && ab.w > 1 && ab.h > 1) {
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+          ctx.fillRect(ab.x, ab.y, ab.w, ab.h);
+          ctx.strokeStyle = '#fecaca';
+          ctx.lineWidth = 2.1;
+          ctx.strokeRect(ab.x, ab.y, ab.w, ab.h);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(ab.x + 1.5, ab.y + 1.5, Math.max(1, ab.w - 3), Math.max(1, ab.h - 3));
+
+          // Impact center crosshair
+          const hx = ab.x + ab.w * 0.5;
+          const hy = ab.y + ab.h * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(hx - 6, hy);
+          ctx.lineTo(hx + 6, hy);
+          ctx.moveTo(hx, hy - 6);
+          ctx.lineTo(hx, hy + 6);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+
+          // Hit-level pill badge
+          const lvl = boxes.hitbox.hitLevel || 'MID';
+          ctx.fillStyle = 'rgba(127, 29, 29, 0.9)';
+          ctx.fillRect(ab.x, Math.max(64, ab.y - 11), Math.min(ab.w, 46), 11);
+          ctx.font = 'bold 8px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(lvl, ab.x + 3, Math.max(72, ab.y - 2.5));
+        }
+      }
+
+      // Ground Origin Anchor Cross (+)
+      const originPt = project({ x: fighter.x - 1, y: fighter.y - 1, w: 2, h: 2 }, zSlot);
+      if (originPt) {
+        const ox = originPt.x + originPt.w * 0.5;
+        const oy = originPt.y + originPt.h * 0.5;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(ox - 5, oy);
+        ctx.lineTo(ox + 5, oy);
+        ctx.moveTo(ox, oy - 5);
+        ctx.lineTo(ox, oy + 5);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    };
+
+    drawFighterBoxSet(match.p2, -0.08);
+    drawFighterBoxSet(match.p1, 0.08);
+  }
+
   // 1. P1 & P2 Anime Portrait Frames
   const pSize = 50;
   drawPortraitFrame(12, 10, pSize, match.p1, p1Def, false);
@@ -1514,7 +2140,10 @@ export function renderMatchHud(ctx, match, palette = {}, hudOptions = {}) {
   // 5. Anime Super Freeze Cut-In Strip (Beast Drive / Zoanthrope Burst)
   if (match.superFreeze > 0) {
     const p1Super =
-      match.p1.state === 'beastDrive' || match.p1.state === 'transform' || match.p1.stateTimer > 0;
+      match.p1.state === 'drive' ||
+      match.p1.state === 'beastDrive' ||
+      match.p1.state === 'transform' ||
+      match.p1.stateTimer > 0;
     const actor = p1Super ? match.p1 : match.p2;
     const actorDef = p1Super ? p1Def : p2Def;
     const cutY = 74;
@@ -1546,7 +2175,7 @@ export function renderMatchHud(ctx, match, palette = {}, hudOptions = {}) {
     ctx.textAlign = p1Super ? 'left' : 'right';
     ctx.font = 'italic bold 22px sans-serif';
     const superTitle =
-      actor.state === 'beastDrive'
+      actor.state === 'drive' || actor.state === 'beastDrive'
         ? `BEAST DRIVE · ${(actorDef.driveName || 'HYPER FANG').toUpperCase()}!`
         : `BEASTORIZE · ${actorDef.beast.toUpperCase()} AWAKENS!`;
     drawOutlinedText(
@@ -1585,6 +2214,120 @@ export function renderMatchHud(ctx, match, palette = {}, hudOptions = {}) {
 
     ctx.font = 'italic bold 25px sans-serif';
     drawOutlinedText(match.callout, ARENA_WIDTH / 2 + 4, ARENA_HEIGHT / 2 + 1, '#fef3c7', '#7f1d1d', 4.5);
+    ctx.restore();
+  }
+
+  // 8. 60fps Competitive Frame Data & 24-Slot Color-Coded Frame Meter Strip (Lower Floor Apron)
+  if (hudOptions?.showFrameData) {
+    const panelX = 12;
+    const panelY = 274;
+    const panelW = ARENA_WIDTH - 24;
+    const panelH = 50;
+    ctx.save();
+    ctx.fillStyle = 'rgba(7, 6, 9, 0.86)';
+    ctx.fillRect(panelX, panelY, panelW, panelH);
+    ctx.strokeStyle = 'rgba(197, 155, 69, 0.72)';
+    ctx.lineWidth = 1.3;
+    ctx.strokeRect(panelX, panelY, panelW, panelH);
+
+    const cellPalette = {
+      S: '#06b6d4', // Startup (Cyan)
+      A: '#ef4444', // Active Hitbox (Crimson)
+      R: '#8b5cf6', // Recovery (Indigo-Violet)
+      H: '#eab308', // Hitstun / Knockdown (Amber)
+      B: '#3b82f6', // Guard / Blockstun (Blue)
+      V: '#f8fafc', // Invulnerable (White)
+      I: 'rgba(51, 65, 85, 0.55)', // Idle / Walk
+    };
+
+    const formatFighterFrameSummary = (f) => {
+      const attacking = f.state === 'attack' || f.state === 'drive' || f.state === 'transform';
+      const title = attacking
+        ? `${(f.moveLabel || f.moveName || 'STRIKE').slice(0, 20)} [${f.stateFrame}/${f.moveTotal}f]`
+        : `${f.state.toUpperCase()}${f.comboStep > 0 ? ` · C${f.comboStep}` : ''}`;
+      const metrics =
+        f.moveStartup > 0
+          ? `S:${f.moveStartup}f A:${f.moveActive}f R:${f.moveRecovery || Math.max(0, f.moveTotal - f.moveStartup - f.moveActive)}f · ${f.moveHitLevel || 'MID'} · ${f.moveDamage || 0}dmg`
+          : 'S:-- A:-- R:-- · 60Hz READY';
+      return { title, metrics };
+    };
+
+    const drawFrameMeterSide = (f, startX, alignRight) => {
+      const info = formatFighterFrameSummary(f);
+      ctx.font = 'bold 9.5px monospace';
+      ctx.textAlign = alignRight ? 'right' : 'left';
+      const anchorX = alignRight ? startX + 362 : startX;
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(info.title, anchorX, panelY + 13);
+
+      ctx.font = '9px monospace';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(info.metrics, anchorX, panelY + 25);
+
+      // 24-cell 60fps Frame Meter Strip
+      const hist = Array.isArray(f.frameHistory) ? f.frameHistory : [];
+      const cells = 24;
+      const cellW = 10;
+      const gap = 1.5;
+      const stripW = cells * (cellW + gap) - gap;
+      const stripX = alignRight ? startX + 362 - stripW : startX;
+      const stripY = panelY + 31;
+      for (let i = 0; i < cells; i += 1) {
+        const code = hist[hist.length - cells + i] || 'I';
+        const cxCell = stripX + i * (cellW + gap);
+        ctx.fillStyle = cellPalette[code] || cellPalette.I;
+        ctx.fillRect(cxCell, stripY, cellW, 13);
+        if (code !== 'I') {
+          ctx.font = 'bold 7.5px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = code === 'V' || code === 'H' ? '#090607' : '#ffffff';
+          ctx.fillText(code, cxCell + cellW * 0.5, stripY + 9.5);
+        }
+      }
+
+      // Live Input Stream (for P1 or P2)
+      const recentInputs = (f.inputLog || []).slice(-6).join(' ');
+      if (recentInputs) {
+        ctx.font = 'bold 8.5px monospace';
+        ctx.textAlign = alignRight ? 'left' : 'right';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(
+          recentInputs,
+          alignRight ? startX : startX + 362,
+          stripY + 10
+        );
+      }
+    };
+
+    drawFrameMeterSide(match.p1, 20, false);
+    drawFrameMeterSide(match.p2, ARENA_WIDTH - 20 - 362, true);
+
+    // Center Advantage Badge (+/-f On Hit / On Block / Counter) + Color Legend
+    const midX = ARENA_WIDTH / 2;
+    const advInfo = match.lastAdvantage && match.lastAdvantage.timer > 0 ? match.lastAdvantage : null;
+    ctx.fillStyle = 'rgba(17, 13, 16, 0.96)';
+    ctx.fillRect(midX - 44, panelY + 4, 88, 26);
+    let advColor = '#94a3b8';
+    let advText = 'ADV ±0f';
+    if (advInfo) {
+      const sign = advInfo.adv > 0 ? '+' : '';
+      const prefix = advInfo.slot === 1 ? 'P1' : 'P2';
+      advText = `${prefix} ${sign}${advInfo.adv}f ${advInfo.kind === 'COUNTER' ? 'CH!' : advInfo.kind}`;
+      advColor = advInfo.adv > 0 ? '#4ade80' : advInfo.adv < 0 ? '#f87171' : '#fde047';
+    }
+    ctx.strokeStyle = advColor;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(midX - 44, panelY + 4, 88, 26);
+    ctx.font = 'bold 9.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = advColor;
+    ctx.fillText(advText, midX, panelY + 20);
+
+    // Compact Box Legend below center badge
+    ctx.font = 'bold 7.5px monospace';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText('S:Khởi A:Đòn R:Hồi', midX, panelY + 43);
+
     ctx.restore();
   }
 }

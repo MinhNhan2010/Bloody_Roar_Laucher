@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ARENA_LEFT, ARENA_RIGHT, GROUND_Y } from '../../shared/kumiteEngine.js';
+import {
+  ARENA_HEIGHT,
+  ARENA_LEFT,
+  ARENA_RIGHT,
+  ARENA_WIDTH,
+  GROUND_Y,
+} from '../../shared/kumiteEngine.js';
 import {
   classifyMeshPart,
   convertToAnimeCelMaterial,
@@ -19,6 +25,14 @@ import {
 export type ArenaRenderMode = 'anime' | '3d-hd' | '3d-ps1' | '2d';
 export type ArenaCameraPreset = 'arcade' | 'close' | 'wide';
 export type ArenaStageId = 'cage' | 'shrine' | 'tylon';
+
+export interface ArenaBoxRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  hitLevel?: string;
+}
 
 interface DebrisPiece {
   mesh: THREE.Mesh;
@@ -42,6 +56,7 @@ export interface Kumite3DController {
   setStage: (stageId: ArenaStageId) => void;
   resize: (width: number, height: number) => void;
   renderFrame: (match: any) => void;
+  projectBox: (box: ArenaBoxRect, worldZ?: number) => ArenaBoxRect;
   dispose: () => void;
 }
 
@@ -1029,6 +1044,23 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       camera.lookAt(midX * 0.88, 0.98, 0);
 
       renderer.render(scene, camera);
+    },
+    projectBox: (box: ArenaBoxRect, worldZ = 0) => {
+      if (!box || renderMode === '2d') return box;
+      camera.updateMatrixWorld();
+      const v0 = new THREE.Vector3(mapX(box.x), mapY(box.y), worldZ).project(camera);
+      const v1 = new THREE.Vector3(mapX(box.x + box.w), mapY(box.y + box.h), worldZ).project(camera);
+      const sx0 = (v0.x * 0.5 + 0.5) * ARENA_WIDTH;
+      const sy0 = (-v0.y * 0.5 + 0.5) * ARENA_HEIGHT;
+      const sx1 = (v1.x * 0.5 + 0.5) * ARENA_WIDTH;
+      const sy1 = (-v1.y * 0.5 + 0.5) * ARENA_HEIGHT;
+      return {
+        x: Math.round(Math.min(sx0, sx1)),
+        y: Math.round(Math.min(sy0, sy1)),
+        w: Math.max(2, Math.round(Math.abs(sx1 - sx0))),
+        h: Math.max(2, Math.round(Math.abs(sy1 - sy0))),
+        hitLevel: box.hitLevel,
+      };
     },
     dispose: () => {
       arenaDisposed = true;

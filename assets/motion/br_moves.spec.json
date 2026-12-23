@@ -25,7 +25,7 @@
     0
    ],
    "shoulderL": [
-    -1.0,
+    -1,
     0.2,
     -0.25
    ],
@@ -159,7 +159,7 @@
     0
    ],
    "hipL": [
-    -1.0,
+    -1,
     0,
     0.1
    ],
@@ -438,13 +438,13 @@
      "f": 8,
      "interp": "ease",
      "from": "TUCK",
-     "hy": 1.0
+     "hy": 1
     },
     {
      "f": 30,
      "interp": "step",
      "from": "@prev",
-     "hy": 1.0
+     "hy": 1
     }
    ]
   },
@@ -667,7 +667,7 @@
      },
      "set": {
       "torso": [
-       0.0,
+       0,
        0,
        0
       ],
@@ -1406,13 +1406,13 @@
     {
      "f": 0,
      "from": "TUCK",
-     "hy": 1.0
+     "hy": 1
     },
     {
      "f": 4,
      "interp": "snap",
      "from": "TUCK",
-     "hy": 1.0,
+     "hy": 1,
      "set": {
       "hipL": [
        -1.5,
@@ -1445,13 +1445,13 @@
      "f": 13,
      "interp": "step",
      "from": "@prev",
-     "hy": 1.0
+     "hy": 1
     },
     {
      "f": 18,
      "interp": "ease",
      "from": "TUCK",
-     "hy": 1.0
+     "hy": 1
     }
    ]
   },
@@ -1531,7 +1531,7 @@
       "hipR": [
        -0.2,
        0,
-       -1.0
+       -1
       ],
       "kneeR": [
        0.05,
@@ -1649,7 +1649,7 @@
        0
       ],
       "shoulderR": [
-       -1.0,
+       -1,
        0,
        0.5
       ],
@@ -1691,7 +1691,7 @@
        0
       ],
       "shoulderL": [
-       -1.0,
+       -1,
        0,
        -0.5
       ],
@@ -1751,7 +1751,7 @@
        0.2
       ],
       "elbowL": [
-       -2.0,
+       -2,
        0,
        0
       ],
@@ -1761,7 +1761,7 @@
        -0.2
       ],
       "elbowR": [
-       -2.0,
+       -2,
        0,
        0
       ]
@@ -1784,12 +1784,12 @@
      "interp": "snap",
      "from": "S",
      "hips": {
-      "ry": 0.0
+      "ry": 0
      },
      "set": {
       "torso": [
        0.3,
-       0.0,
+       0,
        0
       ],
       "shoulderL": [
@@ -1955,6 +1955,3594 @@
      "f": 16,
      "interp": "step",
      "from": "@prev"
+    },
+    {
+     "f": 22,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "IDLE_BOXER": {
+   "length": 56,
+   "loop": true,
+   "clock": "time",
+   "plant": [
+    {
+     "f": [
+      0,
+      56
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hips": {
+      "ry": -0.22
+     },
+     "set": {
+      "torso": [
+       0.18,
+       0.08,
+       0
+      ],
+      "shoulderL": [
+       -1.32,
+       0.28,
+       -0.32
+      ],
+      "elbowL": [
+       -2.28,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.26,
+       -0.32,
+       0.36
+      ],
+      "elbowR": [
+       -2.36,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 14,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "torso": [
+       0.04,
+       0.06,
+       -0.07
+      ],
+      "kneeL": [
+       0.14,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.12,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.08,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 28,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.22
+     },
+     "set": {
+      "torso": [
+       0.16,
+       0.08,
+       0
+      ],
+      "shoulderL": [
+       -1.26,
+       0.28,
+       -0.32
+      ],
+      "elbowL": [
+       -2.24,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.32,
+       -0.32,
+       0.36
+      ],
+      "elbowR": [
+       -2.38,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 42,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "torso": [
+       0.05,
+       -0.06,
+       0.07
+      ],
+      "kneeL": [
+       0.12,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.14,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.08,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 56,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.22
+     },
+     "set": {
+      "torso": [
+       0.18,
+       0.08,
+       0
+      ],
+      "shoulderL": [
+       -1.32,
+       0.28,
+       -0.32
+      ],
+      "elbowL": [
+       -2.28,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.26,
+       -0.32,
+       0.36
+      ],
+      "elbowR": [
+       -2.36,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "IDLE_KENPO": {
+   "length": 76,
+   "loop": true,
+   "clock": "time",
+   "plant": [
+    {
+     "f": [
+      0,
+      76
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hips": {
+      "ry": -0.44
+     },
+     "set": {
+      "torso": [
+       0.1,
+       0.32,
+       0
+      ],
+      "shoulderL": [
+       -1.22,
+       0.14,
+       -0.18
+      ],
+      "elbowL": [
+       -1.18,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.48,
+       -0.24,
+       0.32
+      ],
+      "elbowR": [
+       -2.12,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.54,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.58,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 38,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "torso": [
+       0.04,
+       0.05,
+       0
+      ],
+      "shoulderL": [
+       -0.1,
+       0.05,
+       0
+      ],
+      "elbowL": [
+       0.12,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.1,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 76,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.44
+     },
+     "set": {
+      "torso": [
+       0.1,
+       0.32,
+       0
+      ],
+      "shoulderL": [
+       -1.22,
+       0.14,
+       -0.18
+      ],
+      "elbowL": [
+       -1.18,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.48,
+       -0.24,
+       0.32
+      ],
+      "elbowR": [
+       -2.12,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.54,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.58,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "IDLE_SHINOBI": {
+   "length": 64,
+   "loop": true,
+   "clock": "time",
+   "plant": [
+    {
+     "f": [
+      0,
+      64
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hips": {
+      "ry": -0.38
+     },
+     "set": {
+      "torso": [
+       0.32,
+       0.24,
+       0
+      ],
+      "shoulderL": [
+       -1.34,
+       0.32,
+       -0.24
+      ],
+      "elbowL": [
+       -1.85,
+       0,
+       0
+      ],
+      "shoulderR": [
+       0.22,
+       -0.18,
+       0.42
+      ],
+      "elbowR": [
+       -1.05,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.64,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.68,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 32,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "torso": [
+       0.06,
+       -0.05,
+       0
+      ],
+      "shoulderR": [
+       0.08,
+       0,
+       0.06
+      ],
+      "kneeL": [
+       0.12,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.12,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 64,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.38
+     },
+     "set": {
+      "torso": [
+       0.32,
+       0.24,
+       0
+      ],
+      "shoulderL": [
+       -1.34,
+       0.32,
+       -0.24
+      ],
+      "elbowL": [
+       -1.85,
+       0,
+       0
+      ],
+      "shoulderR": [
+       0.22,
+       -0.18,
+       0.42
+      ],
+      "elbowR": [
+       -1.05,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.64,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.68,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "IDLE_ACROBAT": {
+   "length": 52,
+   "loop": true,
+   "clock": "time",
+   "plant": [
+    {
+     "f": [
+      0,
+      52
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hips": {
+      "ry": -0.26
+     },
+     "set": {
+      "torso": [
+       0.05,
+       0.14,
+       -0.04
+      ],
+      "shoulderL": [
+       -0.96,
+       0.22,
+       -0.34
+      ],
+      "elbowL": [
+       -1.75,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.88,
+       -0.22,
+       0.34
+      ],
+      "elbowR": [
+       -1.85,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 13,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "kneeL": [
+       0.18,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.18,
+       0,
+       0
+      ],
+      "shoulderL": [
+       0.08,
+       0,
+       -0.05
+      ],
+      "shoulderR": [
+       0.08,
+       0,
+       0.05
+      ]
+     }
+    },
+    {
+     "f": 26,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.26
+     },
+     "set": {
+      "torso": [
+       0.05,
+       0.14,
+       0.04
+      ],
+      "shoulderL": [
+       -0.96,
+       0.22,
+       -0.34
+      ],
+      "elbowL": [
+       -1.75,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.88,
+       -0.22,
+       0.34
+      ],
+      "elbowR": [
+       -1.85,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 39,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "kneeL": [
+       0.18,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.18,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.06,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.06,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 52,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.26
+     },
+     "set": {
+      "torso": [
+       0.05,
+       0.14,
+       -0.04
+      ],
+      "shoulderL": [
+       -0.96,
+       0.22,
+       -0.34
+      ],
+      "elbowL": [
+       -1.75,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.88,
+       -0.22,
+       0.34
+      ],
+      "elbowR": [
+       -1.85,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "IDLE_GRAPPLER": {
+   "length": 80,
+   "loop": true,
+   "clock": "time",
+   "plant": [
+    {
+     "f": [
+      0,
+      80
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hips": {
+      "ry": -0.14
+     },
+     "set": {
+      "torso": [
+       0.16,
+       0.06,
+       0
+      ],
+      "shoulderL": [
+       -0.74,
+       0.14,
+       -0.46
+      ],
+      "elbowL": [
+       -1.42,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.7,
+       -0.14,
+       0.46
+      ],
+      "elbowR": [
+       -1.44,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.52,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.54,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 40,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "torso": [
+       -0.05,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.06,
+       0,
+       -0.06
+      ],
+      "shoulderR": [
+       -0.06,
+       0,
+       0.06
+      ],
+      "kneeL": [
+       0.08,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.08,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 80,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.14
+     },
+     "set": {
+      "torso": [
+       0.16,
+       0.06,
+       0
+      ],
+      "shoulderL": [
+       -0.74,
+       0.14,
+       -0.46
+      ],
+      "elbowL": [
+       -1.42,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.7,
+       -0.14,
+       0.46
+      ],
+      "elbowR": [
+       -1.44,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.52,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.54,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "IDLE_SAVATE": {
+   "length": 68,
+   "loop": true,
+   "clock": "time",
+   "plant": [
+    {
+     "f": [
+      0,
+      68
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hips": {
+      "ry": -0.36
+     },
+     "set": {
+      "torso": [
+       -0.04,
+       0.24,
+       -0.05
+      ],
+      "shoulderL": [
+       -1.28,
+       0.18,
+       -0.22
+      ],
+      "elbowL": [
+       -1.52,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.14,
+       -0.28,
+       0.32
+      ],
+      "elbowR": [
+       -2.22,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 34,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "torso": [
+       0.04,
+       0.04,
+       0.04
+      ],
+      "shoulderL": [
+       -0.08,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.11,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.09,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 68,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.36
+     },
+     "set": {
+      "torso": [
+       -0.04,
+       0.24,
+       -0.05
+      ],
+      "shoulderL": [
+       -1.28,
+       0.18,
+       -0.22
+      ],
+      "elbowL": [
+       -1.52,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.14,
+       -0.28,
+       0.32
+      ],
+      "elbowR": [
+       -2.22,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "IDLE_MYSTIC": {
+   "length": 84,
+   "loop": true,
+   "clock": "time",
+   "plant": [
+    {
+     "f": [
+      0,
+      84
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hips": {
+      "ry": -0.24
+     },
+     "set": {
+      "torso": [
+       0.06,
+       0.16,
+       0
+      ],
+      "shoulderL": [
+       -1.12,
+       0.36,
+       -0.36
+      ],
+      "elbowL": [
+       -1.54,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.94,
+       -0.36,
+       0.36
+      ],
+      "elbowR": [
+       -1.62,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 42,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "torso": [
+       -0.04,
+       -0.06,
+       0
+      ],
+      "shoulderL": [
+       -0.14,
+       -0.06,
+       -0.06
+      ],
+      "shoulderR": [
+       -0.14,
+       0.06,
+       0.06
+      ],
+      "kneeL": [
+       0.08,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.08,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 84,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.24
+     },
+     "set": {
+      "torso": [
+       0.06,
+       0.16,
+       0
+      ],
+      "shoulderL": [
+       -1.12,
+       0.36,
+       -0.36
+      ],
+      "elbowL": [
+       -1.54,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.94,
+       -0.36,
+       0.36
+      ],
+      "elbowR": [
+       -1.62,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "IDLE_FERAL": {
+   "length": 48,
+   "loop": true,
+   "clock": "time",
+   "plant": [
+    {
+     "f": [
+      0,
+      48
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hips": {
+      "ry": -0.2
+     },
+     "set": {
+      "torso": [
+       0.38,
+       0.08,
+       0.05
+      ],
+      "shoulderL": [
+       -0.94,
+       0.16,
+       -0.48
+      ],
+      "elbowL": [
+       -1.34,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.9,
+       -0.16,
+       0.48
+      ],
+      "elbowR": [
+       -1.34,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.68,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.72,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 24,
+     "interp": "ease",
+     "from": "@prev",
+     "add": {
+      "torso": [
+       0.06,
+       -0.12,
+       -0.1
+      ],
+      "shoulderL": [
+       -0.12,
+       0,
+       -0.05
+      ],
+      "shoulderR": [
+       0.08,
+       0,
+       0.05
+      ],
+      "kneeL": [
+       0.14,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.12,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 48,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.2
+     },
+     "set": {
+      "torso": [
+       0.38,
+       0.08,
+       0.05
+      ],
+      "shoulderL": [
+       -0.94,
+       0.16,
+       -0.48
+      ],
+      "elbowL": [
+       -1.34,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.9,
+       -0.16,
+       0.48
+      ],
+      "elbowR": [
+       -1.34,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.68,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.72,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  "BOX_HOOK": {
+   "length": 18,
+   "loop": false,
+   "contact": 5,
+   "plant": [
+    {
+     "f": [
+      0,
+      18
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 2,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.52
+     },
+     "set": {
+      "torso": [
+       0.18,
+       -0.32,
+       0
+      ],
+      "shoulderR": [
+       -1.15,
+       -0.55,
+       0.62
+      ],
+      "elbowR": [
+       -1.45,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.28,
+       0.32,
+       -0.35
+      ],
+      "elbowL": [
+       -2.25,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 5,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0.24
+     },
+     "set": {
+      "torso": [
+       0.24,
+       0.44,
+       -0.06
+      ],
+      "shoulderR": [
+       -1.52,
+       0.38,
+       0.32
+      ],
+      "elbowR": [
+       -1.12,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.2,
+       0.35,
+       -0.4
+      ],
+      "elbowL": [
+       -2.3,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.14,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 9,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 18,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "UPPER_FANG": {
+   "length": 22,
+   "loop": false,
+   "contact": 6,
+   "plant": [
+    {
+     "f": [
+      0,
+      3
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      4,
+      14
+     ],
+     "support": "none"
+    },
+    {
+     "f": [
+      15,
+      22
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.67,
+     "hips": {
+      "ry": -0.46
+     },
+     "set": {
+      "torso": [
+       0.36,
+       -0.25,
+       0
+      ],
+      "shoulderR": [
+       -0.45,
+       -0.25,
+       0.25
+      ],
+      "elbowR": [
+       -2.05,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.68,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.7,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "S",
+     "hy": 0.95,
+     "hips": {
+      "ry": 0.22
+     },
+     "set": {
+      "torso": [
+       -0.2,
+       0.34,
+       0
+      ],
+      "shoulderR": [
+       -2.38,
+       -0.08,
+       0.12
+      ],
+      "elbowR": [
+       -0.42,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.18,
+       0.32,
+       -0.38
+      ],
+      "elbowL": [
+       -2.2,
+       0,
+       0
+      ],
+      "hipL": [
+       -0.55,
+       0,
+       0.1
+      ],
+      "kneeL": [
+       0.85,
+       0,
+       0
+      ],
+      "hipR": [
+       0.22,
+       0,
+       -0.1
+      ],
+      "kneeR": [
+       0.35,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 11,
+     "interp": "step",
+     "from": "@prev",
+     "hy": 0.94
+    },
+    {
+     "f": 14,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.84
+    },
+    {
+     "f": 22,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "KENPO_PALM": {
+   "length": 16,
+   "loop": false,
+   "contact": 4,
+   "plant": [
+    {
+     "f": [
+      0,
+      16
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 2,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.48
+     },
+     "set": {
+      "torso": [
+       0.16,
+       0.28,
+       0
+      ],
+      "shoulderL": [
+       -0.65,
+       0.25,
+       -0.2
+      ],
+      "elbowL": [
+       -1.95,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 4,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": -0.05
+     },
+     "set": {
+      "torso": [
+       0.22,
+       -0.32,
+       0
+      ],
+      "shoulderL": [
+       -1.56,
+       0.05,
+       -0.06
+      ],
+      "elbowL": [
+       -0.08,
+       0,
+       0
+      ],
+      "shoulderR": [
+       0.24,
+       -0.22,
+       0.28
+      ],
+      "elbowR": [
+       -2.15,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 8,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 16,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "BAJI_SHOULDER": {
+   "length": 19,
+   "loop": false,
+   "contact": 5,
+   "plant": [
+    {
+     "f": [
+      0,
+      19
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 2,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.15
+     },
+     "set": {
+      "torso": [
+       0.22,
+       0.2,
+       0
+      ],
+      "kneeL": [
+       0.64,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.66,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 5,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": -0.52
+     },
+     "set": {
+      "torso": [
+       0.38,
+       -0.34,
+       0.18
+      ],
+      "shoulderL": [
+       -1.05,
+       0.62,
+       -0.16
+      ],
+      "elbowL": [
+       -2.15,
+       0,
+       0
+      ],
+      "shoulderR": [
+       0.35,
+       -0.25,
+       0.35
+      ],
+      "elbowR": [
+       -1.65,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.22,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 10,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 19,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "TIGER_REND": {
+   "length": 21,
+   "loop": false,
+   "contact": 6,
+   "plant": [
+    {
+     "f": [
+      0,
+      21
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.1
+     },
+     "set": {
+      "torso": [
+       -0.14,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -2.38,
+       0.22,
+       -0.36
+      ],
+      "elbowL": [
+       -0.72,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -2.38,
+       -0.22,
+       0.36
+      ],
+      "elbowR": [
+       -0.72,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0.05
+     },
+     "set": {
+      "torso": [
+       0.44,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.22,
+       0.44,
+       -0.12
+      ],
+      "elbowL": [
+       -0.42,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.22,
+       -0.44,
+       0.12
+      ],
+      "elbowR": [
+       -0.42,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.22,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.2,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 11,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 21,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "SHINOBI_SLASH": {
+   "length": 17,
+   "loop": false,
+   "contact": 4,
+   "plant": [
+    {
+     "f": [
+      0,
+      17
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 2,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.48
+     },
+     "set": {
+      "torso": [
+       0.22,
+       -0.32,
+       0
+      ],
+      "shoulderR": [
+       -2.1,
+       -0.35,
+       0.32
+      ],
+      "elbowR": [
+       -1.2,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 4,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0.26
+     },
+     "set": {
+      "torso": [
+       0.3,
+       0.38,
+       -0.1
+      ],
+      "shoulderR": [
+       -1.38,
+       0.42,
+       0.12
+      ],
+      "elbowR": [
+       -0.14,
+       0,
+       0
+      ],
+      "shoulderL": [
+       0.36,
+       0.18,
+       -0.44
+      ],
+      "elbowL": [
+       -0.9,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.18,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.15,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 8,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 17,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "RISING_DRILL": {
+   "length": 24,
+   "loop": false,
+   "contact": 6,
+   "gazeOff": [
+    3,
+    21
+   ],
+   "plant": [
+    {
+     "f": [
+      0,
+      2
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      3,
+      20
+     ],
+     "support": "none"
+    },
+    {
+     "f": [
+      21,
+      24
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 2,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.72,
+     "set": {
+      "torso": [
+       0.3,
+       -0.25,
+       0
+      ],
+      "kneeL": [
+       0.64,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.66,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "TUCK",
+     "hy": 0.98,
+     "hips": {
+      "ry": 1.2
+     },
+     "set": {
+      "torso": [
+       -0.12,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -2.68,
+       0.1,
+       -0.12
+      ],
+      "elbowL": [
+       -0.22,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -2.68,
+       -0.1,
+       0.12
+      ],
+      "elbowR": [
+       -0.22,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 13,
+     "interp": "vector",
+     "from": "@prev",
+     "hy": 1.04,
+     "hips": {
+      "ry": 3
+     }
+    },
+    {
+     "f": 20,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.84,
+     "hips": {
+      "ry": -0.2
+     }
+    },
+    {
+     "f": 24,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "CAT_FLURRY": {
+   "length": 19,
+   "loop": false,
+   "contact": 4,
+   "plant": [
+    {
+     "f": [
+      0,
+      19
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 4,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": -0.2
+     },
+     "set": {
+      "torso": [
+       0.24,
+       -0.32,
+       -0.06
+      ],
+      "shoulderL": [
+       -1.62,
+       0.25,
+       -0.22
+      ],
+      "elbowL": [
+       -0.35,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.1,
+       -0.3,
+       0.35
+      ],
+      "elbowR": [
+       -2.1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 8,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0.2
+     },
+     "set": {
+      "torso": [
+       0.26,
+       0.32,
+       0.06
+      ],
+      "shoulderR": [
+       -1.64,
+       -0.25,
+       0.22
+      ],
+      "elbowR": [
+       -0.32,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.1,
+       0.3,
+       -0.35
+      ],
+      "elbowL": [
+       -2.1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 12,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0
+     },
+     "set": {
+      "torso": [
+       0.32,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.52,
+       0.2,
+       -0.18
+      ],
+      "elbowL": [
+       -0.28,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.52,
+       -0.2,
+       0.18
+      ],
+      "elbowR": [
+       -0.28,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 19,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "GRAPPLER_LARIAT": {
+   "length": 22,
+   "loop": false,
+   "contact": 6,
+   "plant": [
+    {
+     "f": [
+      0,
+      22
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.52
+     },
+     "set": {
+      "torso": [
+       0.16,
+       -0.34,
+       0
+      ],
+      "shoulderR": [
+       -1.42,
+       -0.68,
+       0.82
+      ],
+      "elbowR": [
+       -0.24,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.9,
+       0.25,
+       -0.38
+      ],
+      "elbowL": [
+       -1.8,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0.34
+     },
+     "set": {
+      "torso": [
+       0.28,
+       0.44,
+       -0.08
+      ],
+      "shoulderR": [
+       -1.52,
+       0.46,
+       0.14
+      ],
+      "elbowR": [
+       -0.16,
+       0,
+       0
+      ],
+      "shoulderL": [
+       0.28,
+       0.2,
+       -0.45
+      ],
+      "elbowL": [
+       -1.25,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.2,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.14,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 11,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 22,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "HORN_GORE": {
+   "length": 22,
+   "loop": false,
+   "contact": 6,
+   "plant": [
+    {
+     "f": [
+      0,
+      22
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.1
+     },
+     "set": {
+      "torso": [
+       0.54,
+       0,
+       0
+      ],
+      "head": [
+       0.28,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.55,
+       0.15,
+       -0.45
+      ],
+      "elbowL": [
+       -1.5,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.55,
+       -0.15,
+       0.45
+      ],
+      "elbowR": [
+       -1.5,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.72,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.74,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0
+     },
+     "set": {
+      "torso": [
+       -0.26,
+       0,
+       0
+      ],
+      "head": [
+       -0.22,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.95,
+       0.2,
+       -0.58
+      ],
+      "elbowL": [
+       -1.1,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.95,
+       -0.2,
+       0.58
+      ],
+      "elbowR": [
+       -1.1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 11,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 22,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "GROUND_QUAKE": {
+   "length": 24,
+   "loop": false,
+   "contact": 8,
+   "plant": [
+    {
+     "f": [
+      0,
+      1
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      2,
+      6
+     ],
+     "support": "left"
+    },
+    {
+     "f": [
+      7,
+      24
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 4,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.1
+     },
+     "set": {
+      "torso": [
+       -0.12,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -2.35,
+       0.18,
+       -0.28
+      ],
+      "elbowL": [
+       -0.65,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -2.35,
+       -0.18,
+       0.28
+      ],
+      "elbowR": [
+       -0.65,
+       0,
+       0
+      ],
+      "hipR": [
+       -1.15,
+       0,
+       -0.14
+      ],
+      "kneeR": [
+       1.55,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 8,
+     "interp": "snap",
+     "from": "CROUCH",
+     "hips": {
+      "ry": 0
+     },
+     "set": {
+      "torso": [
+       0.58,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.32,
+       0.08,
+       -0.14
+      ],
+      "elbowL": [
+       -0.18,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.32,
+       -0.08,
+       0.14
+      ],
+      "elbowR": [
+       -0.18,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 14,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 24,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "SPIN_SCYTHE": {
+   "length": 21,
+   "loop": false,
+   "contact": 6,
+   "gazeOff": [
+    2,
+    18
+   ],
+   "plant": [
+    {
+     "f": [
+      0,
+      1
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      2,
+      18
+     ],
+     "support": "right"
+    },
+    {
+     "f": [
+      19,
+      21
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "GUARD",
+     "hips": {
+      "ry": 0.35
+     },
+     "set": {
+      "hipL": [
+       -1.25,
+       0,
+       0.25
+      ],
+      "kneeL": [
+       1.75,
+       0,
+       0
+      ],
+      "torso": [
+       -0.08,
+       0.2,
+       -0.1
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "GUARD",
+     "hips": {
+      "ry": -0.68
+     },
+     "set": {
+      "hipL": [
+       -1.62,
+       0,
+       0.48
+      ],
+      "kneeL": [
+       0.08,
+       0,
+       0
+      ],
+      "torso": [
+       -0.26,
+       -0.25,
+       -0.26
+      ]
+     }
+    },
+    {
+     "f": 11,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 16,
+     "interp": "ease",
+     "from": "GUARD",
+     "set": {
+      "hipL": [
+       -1.15,
+       0,
+       0.16
+      ],
+      "kneeL": [
+       1.55,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 21,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "AXE_HEEL": {
+   "length": 22,
+   "loop": false,
+   "contact": 7,
+   "plant": [
+    {
+     "f": [
+      0,
+      1
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      2,
+      19
+     ],
+     "support": "right"
+    },
+    {
+     "f": [
+      20,
+      22
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 4,
+     "interp": "ease",
+     "from": "GUARD",
+     "hips": {
+      "ry": -0.28
+     },
+     "set": {
+      "hipL": [
+       -1.92,
+       0,
+       0.2
+      ],
+      "kneeL": [
+       0.14,
+       0,
+       0
+      ],
+      "torso": [
+       -0.28,
+       0.08,
+       -0.14
+      ]
+     }
+    },
+    {
+     "f": 7,
+     "interp": "snap",
+     "from": "GUARD",
+     "hips": {
+      "ry": -0.18
+     },
+     "set": {
+      "hipL": [
+       -1.2,
+       0,
+       0.14
+      ],
+      "kneeL": [
+       0.08,
+       0,
+       0
+      ],
+      "torso": [
+       0.22,
+       -0.12,
+       0
+      ]
+     }
+    },
+    {
+     "f": 12,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 17,
+     "interp": "ease",
+     "from": "GUARD",
+     "set": {
+      "hipL": [
+       -0.95,
+       0,
+       0.14
+      ],
+      "kneeL": [
+       1.45,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 22,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "ACROBAT_FLIP_KICK": {
+   "length": 24,
+   "loop": false,
+   "contact": 7,
+   "gazeOff": [
+    3,
+    21
+   ],
+   "plant": [
+    {
+     "f": [
+      0,
+      2
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      3,
+      20
+     ],
+     "support": "none"
+    },
+    {
+     "f": [
+      21,
+      24
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 2,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.72,
+     "set": {
+      "torso": [
+       0.32,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.66,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.68,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 7,
+     "interp": "snap",
+     "from": "TUCK",
+     "hy": 1.02,
+     "hips": {
+      "rx": -0.46,
+      "ry": -0.15
+     },
+     "set": {
+      "torso": [
+       -0.36,
+       0,
+       0
+      ],
+      "hipL": [
+       -1.92,
+       0,
+       0.18
+      ],
+      "kneeL": [
+       0.08,
+       0,
+       0
+      ],
+      "hipR": [
+       -0.55,
+       0,
+       -0.12
+      ],
+      "kneeR": [
+       1.55,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.85,
+       0.2,
+       -0.55
+      ],
+      "shoulderR": [
+       -0.85,
+       -0.2,
+       0.55
+      ]
+     }
+    },
+    {
+     "f": 13,
+     "interp": "step",
+     "from": "@prev",
+     "hy": 1.02
+    },
+    {
+     "f": 20,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.84
+    },
+    {
+     "f": 24,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "SAVATE_CRESCENT": {
+   "length": 19,
+   "loop": false,
+   "contact": 5,
+   "plant": [
+    {
+     "f": [
+      0,
+      1
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      2,
+      16
+     ],
+     "support": "left"
+    },
+    {
+     "f": [
+      17,
+      19
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 2,
+     "interp": "ease",
+     "from": "GUARD",
+     "set": {
+      "hipR": [
+       -1.25,
+       0,
+       -0.25
+      ],
+      "kneeR": [
+       1.65,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 5,
+     "interp": "snap",
+     "from": "GUARD",
+     "hips": {
+      "ry": 0.35
+     },
+     "set": {
+      "hipR": [
+       -1.62,
+       0,
+       -0.48
+      ],
+      "kneeR": [
+       0.08,
+       0,
+       0
+      ],
+      "torso": [
+       -0.2,
+       0.2,
+       0.26
+      ]
+     }
+    },
+    {
+     "f": 10,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 15,
+     "interp": "ease",
+     "from": "GUARD",
+     "set": {
+      "hipR": [
+       -1.05,
+       0,
+       -0.18
+      ],
+      "kneeR": [
+       1.45,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 19,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "TONGUE_SNATCH": {
+   "length": 21,
+   "loop": false,
+   "contact": 6,
+   "plant": [
+    {
+     "f": [
+      0,
+      21
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.35
+     },
+     "set": {
+      "torso": [
+       -0.08,
+       -0.25,
+       0
+      ],
+      "shoulderR": [
+       -0.65,
+       -0.3,
+       0.35
+      ],
+      "elbowR": [
+       -2.05,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0.18
+     },
+     "set": {
+      "torso": [
+       0.42,
+       0.22,
+       0
+      ],
+      "shoulderR": [
+       -1.62,
+       0.05,
+       0.06
+      ],
+      "elbowR": [
+       -0.06,
+       0,
+       0
+      ],
+      "shoulderL": [
+       0.48,
+       0.15,
+       -0.38
+      ],
+      "elbowL": [
+       -0.85,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.22,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.12,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 11,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 21,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "WING_ASCENSION": {
+   "length": 24,
+   "loop": false,
+   "contact": 6,
+   "plant": [
+    {
+     "f": [
+      0,
+      2
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      3,
+      20
+     ],
+     "support": "none"
+    },
+    {
+     "f": [
+      21,
+      24
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 2,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.72,
+     "set": {
+      "torso": [
+       0.26,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.55,
+       0.3,
+       -0.2
+      ],
+      "shoulderR": [
+       -0.55,
+       -0.3,
+       0.2
+      ],
+      "kneeL": [
+       0.64,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.64,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "TUCK",
+     "hy": 1,
+     "hips": {
+      "ry": 0
+     },
+     "set": {
+      "torso": [
+       -0.24,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -2.05,
+       0.28,
+       -0.78
+      ],
+      "elbowL": [
+       -0.24,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -2.05,
+       -0.28,
+       0.78
+      ],
+      "elbowR": [
+       -0.24,
+       0,
+       0
+      ],
+      "hipL": [
+       -0.85,
+       0,
+       0.14
+      ],
+      "kneeL": [
+       1.35,
+       0,
+       0
+      ],
+      "hipR": [
+       -0.35,
+       0,
+       -0.12
+      ],
+      "kneeR": [
+       0.55,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 13,
+     "interp": "step",
+     "from": "@prev",
+     "hy": 1
+    },
+    {
+     "f": 20,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.84
+    },
+    {
+     "f": 24,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "DRAGON_TWIN_PALM": {
+   "length": 22,
+   "loop": false,
+   "contact": 6,
+   "plant": [
+    {
+     "f": [
+      0,
+      22
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.05
+     },
+     "set": {
+      "torso": [
+       -0.08,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -0.38,
+       0.24,
+       -0.28
+      ],
+      "elbowL": [
+       -2.15,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -0.38,
+       -0.24,
+       0.28
+      ],
+      "elbowR": [
+       -2.15,
+       0,
+       0
+      ],
+      "kneeL": [
+       0.64,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.66,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": 0
+     },
+     "set": {
+      "torso": [
+       0.34,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.56,
+       0.08,
+       -0.1
+      ],
+      "elbowL": [
+       -0.08,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.56,
+       -0.08,
+       0.1
+      ],
+      "elbowR": [
+       -0.08,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.22,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.18,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 12,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 22,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "BOAR_STAMPEDE": {
+   "length": 21,
+   "loop": false,
+   "contact": 6,
+   "plant": [
+    {
+     "f": [
+      0,
+      21
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "S",
+     "hips": {
+      "ry": -0.22
+     },
+     "set": {
+      "torso": [
+       0.32,
+       0.18,
+       0
+      ],
+      "shoulderL": [
+       -0.5,
+       0.2,
+       -0.35
+      ],
+      "shoulderR": [
+       -0.5,
+       -0.2,
+       0.35
+      ],
+      "kneeL": [
+       0.7,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.72,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "S",
+     "hips": {
+      "ry": -0.12
+     },
+     "set": {
+      "torso": [
+       0.54,
+       -0.14,
+       0.08
+      ],
+      "shoulderL": [
+       -1.42,
+       0.26,
+       -0.26
+      ],
+      "elbowL": [
+       -0.78,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.42,
+       -0.26,
+       0.26
+      ],
+      "elbowR": [
+       -0.78,
+       0,
+       0
+      ]
+     },
+     "add": {
+      "kneeL": [
+       0.24,
+       0,
+       0
+      ],
+      "kneeR": [
+       0.16,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 11,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 21,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "TAIL_SWEEP": {
+   "length": 21,
+   "loop": false,
+   "contact": 6,
+   "gazeOff": [
+    2,
+    18
+   ],
+   "plant": [
+    {
+     "f": [
+      0,
+      1
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      2,
+      18
+     ],
+     "support": "right"
+    },
+    {
+     "f": [
+      19,
+      21
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S"
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "CROUCH",
+     "hips": {
+      "ry": 0.45
+     },
+     "set": {
+      "torso": [
+       0.54,
+       0.2,
+       0
+      ],
+      "hipL": [
+       -0.35,
+       0,
+       0.45
+      ],
+      "kneeL": [
+       0.75,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "CROUCH",
+     "hips": {
+      "ry": -0.95
+     },
+     "set": {
+      "torso": [
+       0.52,
+       -0.28,
+       -0.12
+      ],
+      "hipL": [
+       -0.28,
+       0,
+       0.92
+      ],
+      "kneeL": [
+       0.06,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 11,
+     "interp": "step",
+     "from": "@prev"
+    },
+    {
+     "f": 16,
+     "interp": "ease",
+     "from": "CROUCH",
+     "hips": {
+      "ry": -0.35
+     },
+     "set": {
+      "hipL": [
+       -0.45,
+       0,
+       0.35
+      ],
+      "kneeL": [
+       1.1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 21,
+     "interp": "ease",
+     "from": "S"
+    }
+   ]
+  },
+  "DIVE_CLAW": {
+   "length": 22,
+   "loop": false,
+   "contact": 6,
+   "gazeOff": [
+    2,
+    19
+   ],
+   "plant": [
+    {
+     "f": [
+      0,
+      1
+     ],
+     "support": "both"
+    },
+    {
+     "f": [
+      2,
+      18
+     ],
+     "support": "none"
+    },
+    {
+     "f": [
+      19,
+      22
+     ],
+     "support": "both"
+    }
+   ],
+   "keys": [
+    {
+     "f": 0,
+     "from": "S",
+     "hy": 0.78
+    },
+    {
+     "f": 3,
+     "interp": "ease",
+     "from": "TUCK",
+     "hy": 0.92,
+     "set": {
+      "torso": [
+       0.15,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -2.15,
+       0.25,
+       -0.35
+      ],
+      "elbowL": [
+       -0.75,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -2.15,
+       -0.25,
+       0.35
+      ],
+      "elbowR": [
+       -0.75,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 6,
+     "interp": "snap",
+     "from": "TUCK",
+     "hy": 0.95,
+     "hips": {
+      "rx": 0.28,
+      "ry": 0
+     },
+     "set": {
+      "torso": [
+       0.36,
+       0,
+       0
+      ],
+      "shoulderL": [
+       -1.72,
+       0.16,
+       -0.16
+      ],
+      "elbowL": [
+       -0.24,
+       0,
+       0
+      ],
+      "shoulderR": [
+       -1.72,
+       -0.16,
+       0.16
+      ],
+      "elbowR": [
+       -0.24,
+       0,
+       0
+      ],
+      "hipL": [
+       -0.35,
+       0,
+       0.12
+      ],
+      "kneeL": [
+       1.35,
+       0,
+       0
+      ],
+      "hipR": [
+       -0.25,
+       0,
+       -0.12
+      ],
+      "kneeR": [
+       1.35,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "f": 12,
+     "interp": "step",
+     "from": "@prev",
+     "hy": 0.94
+    },
+    {
+     "f": 18,
+     "interp": "ease",
+     "from": "S",
+     "hy": 0.84
     },
     {
      "f": 22,

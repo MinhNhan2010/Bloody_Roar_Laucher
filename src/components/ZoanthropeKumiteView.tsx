@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Gamepad2,
+  Play,
   RotateCcw,
   Trophy,
   Volume2,
@@ -15,8 +17,27 @@ import {
   getKumiteFighter,
   stepMatch,
 } from '../../shared/kumiteEngine.js';
+import {
+  CONTROLLER_GLYPH_MAPS,
+  formatChainForDevice,
+  formatComboTokenForDevice,
+  getFighterComboProfile,
+} from '../../shared/fighterCombos.js';
 import { OnlinePlayer, PlayerProfile, RoomState } from '../types';
 import { getAnimePortraitDataUrl } from '../lib/animePortraits';
+import {
+  ConnectedPadSummary,
+  ControllerGlyphDevice,
+  ControllerGlyphPreference,
+  getStoredGlyphPreference,
+  getStoredRumbleEnabled,
+  listConnectedGamepads,
+  pollGamepadForSlot,
+  resolveEffectiveGlyphDevice,
+  setStoredGlyphPreference,
+  setStoredRumbleEnabled,
+  triggerGamepadRumble,
+} from '../lib/gamepadManager';
 import { Kumite3DArenaCanvas, Kumite3DArenaHandle } from './Kumite3DArenaCanvas';
 import { Model3DManagerModal } from './Model3DManagerModal';
 
@@ -33,6 +54,8 @@ interface ButtonMap {
   beast?: boolean;
   guard?: boolean;
   drive?: boolean;
+  special?: boolean;
+  throwMacro?: boolean;
 }
 
 interface ZoanthropeKumiteViewProps {
@@ -66,6 +89,10 @@ const P1_KEYMAP: Record<string, keyof ButtonMap> = {
   KeyU: 'guard',
   KeyV: 'drive',
   KeyI: 'drive',
+  KeyE: 'special',
+  KeyO: 'special',
+  KeyR: 'throwMacro',
+  KeyP: 'throwMacro',
 };
 
 const P2_KEYMAP: Record<string, keyof ButtonMap> = {
@@ -88,7 +115,30 @@ const P2_KEYMAP: Record<string, keyof ButtonMap> = {
   Numpad4: 'drive',
   Digit4: 'drive',
   Period: 'drive',
+  Numpad5: 'special',
+  Digit5: 'special',
 };
+
+function tokenToButtonMap(token: string, facing: number): ButtonMap {
+  if (token.startsWith('QCF+')) {
+    return { special: true };
+  }
+  const out: ButtonMap = {};
+  if (token.startsWith('F+')) {
+    if (facing >= 0) out.right = true;
+    else out.left = true;
+  } else if (token.startsWith('D+')) {
+    out.down = true;
+  } else if (token.startsWith('U+')) {
+    out.up = true;
+  }
+  const btn = token.split('+').pop();
+  if (btn === 'P') out.punch = true;
+  else if (btn === 'K') out.kick = true;
+  else if (btn === 'B') out.beast = true;
+  else if (btn === 'G') out.guard = true;
+  return out;
+}
 
 export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
   profile,
@@ -117,6 +167,15 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
   const [muted, setMuted] = useState<boolean>(false);
   const [fpsDisplay, setFpsDisplay] = useState<number>(60);
   const [showModelModal, setShowModelModal] = useState<boolean>(false);
+  const [showFrameData, setShowFrameData] = useState<boolean>(false);
+  const [inspectSlot, setInspectSlot] = useState<'p1' | 'p2'>('p1');
+  const [glyphPref, setGlyphPref] = useState<ControllerGlyphPreference>(() =>
+    getStoredGlyphPreference()
+  );
+  const [rumbleEnabled, setRumbleEnabled] = useState<boolean>(() => getStoredRumbleEnabled());
+  const [connectedPads, setConnectedPads] = useState<ConnectedPadSummary[]>(() =>
+    listConnectedGamepads()
+  );
   const [matchResultBanner, setMatchResultBanner] = useState<{
     winnerSlot: number;
     p1Name: string;
@@ -131,6 +190,10 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
   const p2InputRef = useRef<ButtonMap>({});
   const touchInputRef = useRef<ButtonMap>({});
   const remoteP2InputRef = useRef<ButtonMap>({});
+  const demoQueueRef = useRef<Array<{ frames: number; input: ButtonMap }>>([]);
+  const rumbleRef = useRef<boolean>(rumbleEnabled);
+  rumbleRef.current = rumbleEnabled;
+
   const matchRef = useRef<ReturnType<typeof createMatchState>>(
     createMatchState({
       mode: 'cpu',
@@ -155,6 +218,20 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
   useEffect(() => {
     audioRef.current?.setMuted(muted);
   }, [muted]);
+
+  // Live Gamepad Hot-Plug & Wake Detection (Xbox, PS5 DualSense, Switch Pro, Fightstick)
+  useEffect(() => {
+    const syncPads = () => setConnectedPads(listConnectedGamepads());
+    syncPads();
+    window.addEventListener('gamepadconnected', syncPads);
+    window.addEventListener('gamepaddisconnected', syncPads);
+    const pollId = window.setInterval(syncPads, 1500);
+    return () => {
+      window.removeEventListener('gamepadconnected', syncPads);
+      window.removeEventListener('gamepaddisconnected', syncPads);
+      window.clearInterval(pollId);
+    };
+  }, []);
 
   // Notify lobby presence while fighting CPU / Arcade so online challengers can interrupt!
   useEffect(() => {
@@ -195,6 +272,7 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
     overrideP1?: string,
     overrideP2?: string
   ) => {
+    demoQueueRef.current = [];
     setMatchResultBanner(null);
     const p1Id = overrideP1 || p1FighterId;
     if (targetMode === 'arcade') {
@@ -229,6 +307,39 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
     });
   };
 
+  // Queue a 1-click live execution of any fighter's unique combo chain or signature technique
+  const triggerComboDemo = (steps: Array<{ input: string; startup: number }>) => {
+    if (isOnlineKumite) return;
+    const m = matchRef.current;
+    if (m.phase === 'matchOver' || m.phase === 'roundEnd') {
+      startFreshMatch(mode, arcadeStage);
+    }
+    const active = matchRef.current;
+    if (active.phase === 'intro') {
+      active.phase = 'fight';
+      active.phaseFrames = 0;
+    }
+    // Bring P1 and P2 into clean combo strike range if separated
+    if (Math.abs(active.p2.x - active.p1.x) > 74) {
+      const mid = 430;
+      active.p1.x = mid - 30;
+      active.p2.x = mid + 30;
+      active.p1.facing = 1;
+      active.p2.facing = -1;
+    }
+    active.p1.state = 'idle';
+    active.p1.stateFrame = 0;
+    const facing = active.p1.facing;
+    const queue: Array<{ frames: number; input: ButtonMap }> = [];
+    steps.forEach((st, idx) => {
+      const btnMap = tokenToButtonMap(st.input, facing);
+      queue.push({ frames: 2, input: btnMap });
+      const waitFrames = Math.max(3, (st.startup || 5) + (idx === steps.length - 1 ? 8 : 0));
+      queue.push({ frames: waitFrames, input: {} });
+    });
+    demoQueueRef.current = queue;
+  };
+
   // Apply incoming online sync frames
   useEffect(() => {
     if (!incomingKumiteSync || !activeRoom || incomingKumiteSync.roomId !== activeRoom.id) {
@@ -242,6 +353,7 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
         matchRef.current = incomingState;
         if (incomingState.events?.length) {
           audioRef.current?.playEvents(incomingState.events);
+          triggerGamepadRumble(incomingState.events, rumbleRef.current);
         }
         if (incomingState.phase === 'matchOver') {
           setMatchResultBanner({
@@ -256,11 +368,17 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
     }
   }, [incomingKumiteSync, activeRoom, isHostOnline]);
 
-  // Keyboard listener (both P1 & P2 + Gamepad support)
+  // Keyboard listener (both P1 & P2 + F3 Hitbox/Frame toggle)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (e.code === 'F3') {
+        e.preventDefault();
+        setShowFrameData((v) => !v);
+        return;
+      }
 
       const p1Act = P1_KEYMAP[e.code];
       const p2Act = P2_KEYMAP[e.code];
@@ -283,7 +401,6 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
         if (mode === 'local2p') {
           p2InputRef.current[p2Act] = true;
         } else if (!isOnlineKumite) {
-          // Allow single-player CPU mode users to also move P1 with Arrow keys if desired
           if (p2Act === 'left' || p2Act === 'right' || p2Act === 'up' || p2Act === 'down') {
             p1InputRef.current[p2Act] = true;
           }
@@ -322,7 +439,7 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
     };
   }, [mode, isOnlineKumite, isHostOnline, activeRoom, onSendKumiteSync]);
 
-  // Fixed 60 Hz Game Loop + Canvas Render
+  // Fixed 60 Hz Game Loop + Modern Gamepad Polling + Haptics + Canvas Render
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -331,35 +448,18 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
     let fpsTick = performance.now();
     const stepMs = 1000 / 60;
 
-    const readGamepad = (index: number): ButtonMap => {
-      if (typeof navigator === 'undefined' || !navigator.getGamepads) return {};
-      const gp = navigator.getGamepads()[index];
-      if (!gp) return {};
-      const axX = gp.axes[0] || 0;
-      const axY = gp.axes[1] || 0;
-      return {
-        left: axX < -0.35 || Boolean(gp.buttons[14]?.pressed),
-        right: axX > 0.35 || Boolean(gp.buttons[15]?.pressed),
-        up: axY < -0.45 || Boolean(gp.buttons[12]?.pressed),
-        down: axY > 0.45 || Boolean(gp.buttons[13]?.pressed),
-        punch: Boolean(gp.buttons[2]?.pressed),
-        kick: Boolean(gp.buttons[0]?.pressed),
-        beast: Boolean(gp.buttons[1]?.pressed),
-        guard: Boolean(gp.buttons[4]?.pressed),
-        drive: Boolean(gp.buttons[3]?.pressed || gp.buttons[5]?.pressed),
-      };
-    };
-
-    const mergeInputs = (a: ButtonMap, b: ButtonMap, c: ButtonMap = {}): ButtonMap => ({
-      left: Boolean(a.left || b.left || c.left),
-      right: Boolean(a.right || b.right || c.right),
-      up: Boolean(a.up || b.up || c.up),
-      down: Boolean(a.down || b.down || c.down),
-      punch: Boolean(a.punch || b.punch || c.punch),
-      kick: Boolean(a.kick || b.kick || c.kick),
-      beast: Boolean(a.beast || b.beast || c.beast),
-      guard: Boolean(a.guard || b.guard || c.guard),
-      drive: Boolean(a.drive || b.drive || c.drive),
+    const mergeInputs = (a: ButtonMap, b: ButtonMap, c: ButtonMap = {}, d: ButtonMap = {}): ButtonMap => ({
+      left: Boolean(a.left || b.left || c.left || d.left),
+      right: Boolean(a.right || b.right || c.right || d.right),
+      up: Boolean(a.up || b.up || c.up || d.up),
+      down: Boolean(a.down || b.down || c.down || d.down),
+      punch: Boolean(a.punch || b.punch || c.punch || d.punch),
+      kick: Boolean(a.kick || b.kick || c.kick || d.kick),
+      beast: Boolean(a.beast || b.beast || c.beast || d.beast),
+      guard: Boolean(a.guard || b.guard || c.guard || d.guard),
+      drive: Boolean(a.drive || b.drive || c.drive || d.drive),
+      special: Boolean(a.special || b.special || c.special || d.special),
+      throwMacro: Boolean(a.throwMacro || b.throwMacro || c.throwMacro || d.throwMacro),
     });
 
     const loop = (now: number) => {
@@ -367,26 +467,42 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
       lastTime = now;
       accumulator += dt;
 
-      const gp1 = readGamepad(0);
-      const gp2 = readGamepad(1);
+      const gp1 = pollGamepadForSlot(0);
+      const gp2 = pollGamepadForSlot(1);
+
+      if (gp1.toggleHitboxJustPressed || gp2.toggleHitboxJustPressed) {
+        setShowFrameData((v) => !v);
+      }
+
+      if (isOnlineKumite && !isHostOnline && gp1.active && activeRoom) {
+        onSendKumiteSync(activeRoom.id, 'input', mergeInputs(p2InputRef.current, gp1));
+      }
 
       while (accumulator >= stepMs) {
         accumulator -= stepMs;
         const m = matchRef.current;
 
-        // Guest only renders snapshots sent by Host
         if (isOnlineKumite && !isHostOnline) {
           continue;
         }
 
-        const p1In = mergeInputs(p1InputRef.current, touchInputRef.current, gp1);
+        // Advance queued 1-click Combo Demo inputs if active
+        let demoIn: ButtonMap = {};
+        if (demoQueueRef.current.length > 0) {
+          const head = demoQueueRef.current[0];
+          demoIn = head.input;
+          head.frames -= 1;
+          if (head.frames <= 0) demoQueueRef.current.shift();
+        }
+
+        const p1In = mergeInputs(p1InputRef.current, touchInputRef.current, gp1, demoIn);
         let p2In: ButtonMap;
         if (isOnlineKumite) {
           p2In = remoteP2InputRef.current;
         } else if (mode === 'local2p') {
           p2In = mergeInputs(p2InputRef.current, gp2);
         } else {
-          p2In = computeCpuInput(m, difficulty);
+          p2In = demoQueueRef.current.length > 0 ? {} : computeCpuInput(m, difficulty);
         }
 
         const prevPhase = m.phase;
@@ -394,6 +510,7 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
 
         if (m.events.length > 0) {
           audioRef.current?.playEvents(m.events);
+          triggerGamepadRumble(m.events, rumbleRef.current);
         }
 
         if (isOnlineKumite && isHostOnline && activeRoom) {
@@ -447,6 +564,45 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
   );
 
   const stageInfo = ARCADE_LADDER_STAGES[arcadeStage - 1] || ARCADE_LADDER_STAGES[0];
+  const effectiveDevice: ControllerGlyphDevice = resolveEffectiveGlyphDevice(
+    glyphPref,
+    connectedPads
+  );
+  const activeGlyphs = CONTROLLER_GLYPH_MAPS[effectiveDevice] || CONTROLLER_GLYPH_MAPS.xbox;
+  const glyphClass =
+    effectiveDevice === 'playstation'
+      ? 'ps'
+      : effectiveDevice === 'xbox'
+      ? 'xbox'
+      : effectiveDevice === 'switch'
+      ? 'switch'
+      : '';
+
+  const inspectedFighterId = inspectSlot === 'p1' ? p1FighterId : p2FighterId;
+  const inspectedDef = getKumiteFighter(inspectedFighterId);
+  const inspectedCombo = getFighterComboProfile(inspectedFighterId);
+
+  // Deduplicated Frame Data table rows for the inspected fighter
+  const frameRows = [
+    { category: 'Cơ bản', ...inspectedCombo.openers.P },
+    { category: 'Cơ bản', ...inspectedCombo.openers.K },
+    { category: 'Quét thấp', ...inspectedCombo.openers.lowK },
+    { category: 'Thú kích', ...inspectedCombo.openers.beast },
+    ...inspectedCombo.primaryChain.map((s: any, i: number) => ({
+      category: `Combo #${i + 1}`,
+      ...s,
+    })),
+    ...inspectedCombo.altChain.slice(1).map((s: any, i: number) => ({
+      category: `Nhánh B #${i + 2}`,
+      ...s,
+    })),
+    { category: 'Tuyệt kỹ ↓↘→', ...inspectedCombo.qcfSpecial },
+    { category: 'Đòn lệnh', ...inspectedCombo.cmdSpecial },
+  ];
+
+  const formatAdvClass = (adv: number) =>
+    adv > 0 ? 'adv-plus' : adv >= -5 ? 'adv-safe' : 'adv-punish';
+  const formatAdvText = (adv: number) => `${adv > 0 ? '+' : ''}${adv}f`;
 
   return (
     <div className="stack-md">
@@ -629,6 +785,8 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
           <Kumite3DArenaCanvas
             ref={arena3dRef}
             canvasId="kumite-arena-canvas"
+            showFrameData={showFrameData}
+            onToggleFrameData={() => setShowFrameData((v) => !v)}
             onOpenModelManager={() => setShowModelModal(true)}
           />
 
@@ -673,31 +831,56 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
           )}
         </div>
 
+        {/* Modern Controller & Keybind Strip */}
         <div className="stage-command-strip">
           <div className="keybind-list">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Gamepad2 size={13} style={{ color: connectedPads.length > 0 ? '#4ade80' : 'var(--accent-amber)' }} />
+              <select
+                id="controller-glyph-select"
+                className="select-compact"
+                aria-label="Ký hiệu tay cầm"
+                style={{ height: 23, fontSize: 11, padding: '0 6px' }}
+                value={glyphPref}
+                onChange={(e) => {
+                  const next = e.target.value as ControllerGlyphPreference;
+                  setGlyphPref(next);
+                  setStoredGlyphPreference(next);
+                }}
+              >
+                <option value="auto">
+                  {connectedPads.length > 0
+                    ? `Tự động (${connectedPads[0].shortName})`
+                    : 'Tay cầm: Xbox / XInput'}
+                </option>
+                <option value="playstation">PS5 DualSense / PS4</option>
+                <option value="xbox">Xbox Series / One</option>
+                <option value="switch">Nintendo Switch Pro</option>
+                <option value="keyboard">Bàn Phím PC (WASD)</option>
+              </select>
+            </span>
+
             <span>
-              <kbd className="kbd">WASD</kbd>Di chuyển
+              <span className={`pad-glyph ${glyphClass}`}>{activeGlyphs.P}</span> Đấm
             </span>
             <span>
-              <kbd className="kbd">Z</kbd>Đấm
+              <span className={`pad-glyph ${glyphClass}`}>{activeGlyphs.K}</span> Đá
             </span>
             <span>
-              <kbd className="kbd">X</kbd>Đá
+              <span className={`pad-glyph ${glyphClass}`}>{activeGlyphs.B}</span> Hóa Thú
             </span>
             <span>
-              <kbd className="kbd">C</kbd>Hóa Thú
+              <span className={`pad-glyph ${glyphClass}`}>{activeGlyphs.G}</span> Thủ
             </span>
             <span>
-              <kbd className="kbd">Q</kbd>Thủ / Vật
+              <span className={`pad-glyph ${glyphClass}`}>{activeGlyphs.THROW}</span> Vật
             </span>
             <span>
-              <kbd className="kbd">V</kbd>Beast Drive
+              <span className={`pad-glyph ${glyphClass}`}>{activeGlyphs.SPECIAL}</span> Tuyệt Kỹ
             </span>
-            {mode === 'local2p' && (
-              <span>
-                <kbd className="kbd">P2</kbd>Mũi tên + 1/2/3/0/4
-              </span>
-            )}
+            <span>
+              <span className={`pad-glyph ${glyphClass}`}>{activeGlyphs.DRIVE}</span> Beast Drive
+            </span>
           </div>
 
           <label
@@ -720,7 +903,7 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
         </div>
       </section>
 
-      {/* Online Challengers Strip (shown cleanly when opponents are active) */}
+      {/* Online Challengers Strip */}
       {challengablePlayers.length > 0 && (
         <div className="section-bar" style={{ marginBottom: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -756,22 +939,253 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
         </div>
       )}
 
-      {/* Collapsible Touch Controls & Move Command List */}
-      <details className="classic-details">
-        <summary>Phím Cảm Ứng &amp; Bảng Chiêu Thức Zoanthrope</summary>
+      {/* Collapsible Unique Fighter Combos, Controller Config & Competitive 60fps Frame Data */}
+      <details className="classic-details" id="combo-framedata-drawer">
+        <summary>
+          Bảng Combo Độc Bản ({inspectedDef.name} — {inspectedCombo.styleName}), Tay Cầm &amp; Frame Data 60fps
+        </summary>
         <div className="classic-details-body stack-sm">
+          {/* Fighter Switcher + Controller Status & Haptics */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
+            <div className="btn-row">
+              <div className="segmented" role="group" aria-label="Chọn đấu sĩ xem combo">
+                <button
+                  type="button"
+                  id="btn-inspect-p1"
+                  className={`seg-btn ${inspectSlot === 'p1' ? 'active' : ''}`}
+                  onClick={() => setInspectSlot('p1')}
+                >
+                  P1: {getKumiteFighter(p1FighterId).name}
+                </button>
+                <button
+                  type="button"
+                  id="btn-inspect-p2"
+                  className={`seg-btn ${inspectSlot === 'p2' ? 'active' : ''}`}
+                  onClick={() => setInspectSlot('p2')}
+                >
+                  P2: {getKumiteFighter(p2FighterId).name}
+                </button>
+              </div>
+              <span className="tag warn mono">{inspectedCombo.idleClip}</span>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                Phái võ: <strong style={{ color: 'var(--text-primary)' }}>{inspectedCombo.styleName}</strong>
+              </span>
+            </div>
+
+            <div className="btn-row">
+              <span className={`tag mono ${connectedPads.length > 0 ? 'ok' : ''}`}>
+                {connectedPads.length > 0
+                  ? `${connectedPads.length} Tay cầm: ${connectedPads.map((p) => p.shortName).join(', ')}`
+                  : 'Cắm Xbox / PS5 / Switch để tự nhận diện'}
+              </span>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  fontSize: 11.5,
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={rumbleEnabled}
+                  onChange={(e) => {
+                    setRumbleEnabled(e.target.checked);
+                    setStoredRumbleEnabled(e.target.checked);
+                  }}
+                />
+                <span>Rung Dual-Rumble</span>
+              </label>
+            </div>
+          </div>
+
+          {/* 4 Unique Character Combo & Special Cards */}
+          <div className="combo-route-grid">
+            <div className="combo-route-card">
+              <div className="combo-route-header">
+                <span className="combo-route-title">
+                  1. Liên Hoàn Chính — {inspectedCombo.primaryChainName}
+                </span>
+                {inspectSlot === 'p1' && !isOnlineKumite && (
+                  <button
+                    type="button"
+                    id="btn-demo-primary-combo"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => triggerComboDemo(inspectedCombo.primaryChain)}
+                  >
+                    <Play size={11} />
+                    Thử Combo
+                  </button>
+                )}
+              </div>
+              <div className="combo-chain-tokens">
+                {formatChainForDevice(inspectedCombo.primaryChain, effectiveDevice)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                {inspectedCombo.primaryChain.map((s: any) => s.label).join(' → ')}
+              </div>
+            </div>
+
+            <div className="combo-route-card">
+              <div className="combo-route-header">
+                <span className="combo-route-title">
+                  2. Nhánh Phá Thủ / Hất Tung — {inspectedCombo.altChainName}
+                </span>
+                {inspectSlot === 'p1' && !isOnlineKumite && (
+                  <button
+                    type="button"
+                    id="btn-demo-alt-combo"
+                    className="btn btn-sm"
+                    onClick={() => triggerComboDemo(inspectedCombo.altChain)}
+                  >
+                    <Play size={11} />
+                    Thử Nhánh B
+                  </button>
+                )}
+              </div>
+              <div className="combo-chain-tokens">
+                {formatChainForDevice(inspectedCombo.altChain, effectiveDevice)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                {inspectedCombo.altChain.map((s: any) => s.label).join(' → ')}
+              </div>
+            </div>
+
+            <div className="combo-route-card">
+              <div className="combo-route-header">
+                <span className="combo-route-title">
+                  3. Tuyệt Kỹ Vuốt Tay Cầm — {inspectedCombo.qcfSpecial.label}
+                </span>
+                {inspectSlot === 'p1' && !isOnlineKumite && (
+                  <button
+                    type="button"
+                    id="btn-demo-qcf-special"
+                    className="btn btn-sm btn-amber"
+                    onClick={() => triggerComboDemo([inspectedCombo.qcfSpecial])}
+                  >
+                    <Play size={11} />
+                    Thử Tuyệt Kỹ
+                  </button>
+                )}
+              </div>
+              <div className="combo-chain-tokens">
+                {formatComboTokenForDevice(inspectedCombo.qcfSpecial.input, effectiveDevice)}{' '}
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>
+                  (hoặc 1 chạm {activeGlyphs.SPECIAL})
+                </span>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                Clip 3D: <code>{inspectedCombo.qcfSpecial.clip}</code> • Sát thương gốc:{' '}
+                <strong>{inspectedCombo.qcfSpecial.damage}</strong> • Cancel được từ chuỗi đòn thường
+              </div>
+            </div>
+
+            <div className="combo-route-card">
+              <div className="combo-route-header">
+                <span className="combo-route-title">
+                  4. Đòn Lệnh Đặc Trưng — {inspectedCombo.cmdSpecial.label}
+                </span>
+                {inspectSlot === 'p1' && !isOnlineKumite && (
+                  <button
+                    type="button"
+                    id="btn-demo-cmd-special"
+                    className="btn btn-sm"
+                    onClick={() => triggerComboDemo([inspectedCombo.cmdSpecial])}
+                  >
+                    <Play size={11} />
+                    Thử Đòn Lệnh
+                  </button>
+                )}
+              </div>
+              <div className="combo-chain-tokens">
+                {formatComboTokenForDevice(inspectedCombo.cmdSpecial.input, effectiveDevice)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                Clip 3D: <code>{inspectedCombo.cmdSpecial.clip}</code> • Tầng đòn:{' '}
+                <strong>{inspectedCombo.cmdSpecial.hitLevel}</strong> • Beast Drive:{' '}
+                <strong>{inspectedDef.driveName}</strong> ({activeGlyphs.DRIVE})
+              </div>
+            </div>
+          </div>
+
+          {/* Full 60fps Competitive Frame Data & Hitbox Dimensions Table */}
+          <div className="frame-table-wrap">
+            <table className="frame-table" aria-label="Bảng Frame Data 60fps và Hitbox">
+              <thead>
+                <tr>
+                  <th>Nhóm</th>
+                  <th>Chiêu Thức</th>
+                  <th>Lệnh ({activeGlyphs.label})</th>
+                  <th>Tầng</th>
+                  <th>Khởi (Startup)</th>
+                  <th>Đòn (Active)</th>
+                  <th>Hồi (Recovery)</th>
+                  <th>Đỡ (On Block)</th>
+                  <th>Trúng (On Hit)</th>
+                  <th>Dmg</th>
+                  <th>Hitbox (W×H)</th>
+                  <th>Clip FK</th>
+                </tr>
+              </thead>
+              <tbody>
+                {frameRows.map((row: any) => (
+                  <tr key={`${row.category}-${row.id}`}>
+                    <td style={{ color: 'var(--text-secondary)' }}>{row.category}</td>
+                    <td style={{ fontWeight: 600, color: '#fff6e8' }}>{row.label}</td>
+                    <td className="mono" style={{ color: '#fde68a', fontWeight: 700 }}>
+                      {formatComboTokenForDevice(row.input, effectiveDevice)}
+                    </td>
+                    <td>
+                      <span className={`level-pill ${row.hitLevel}`}>{row.hitLevel}</span>
+                    </td>
+                    <td className="mono">{row.startup}f</td>
+                    <td className="mono" style={{ color: '#fca5a5' }}>
+                      {row.active}f
+                    </td>
+                    <td className="mono">{row.recovery}f</td>
+                    <td className={`mono ${formatAdvClass(row.onBlockAdv)}`}>
+                      {formatAdvText(row.onBlockAdv)}
+                    </td>
+                    <td className="mono adv-plus">
+                      {row.launch ? `LAUNCH (+${row.onHitAdv}f)` : row.knockdown ? `KD (+${row.onHitAdv}f)` : formatAdvText(row.onHitAdv)}
+                    </td>
+                    <td className="mono">{row.damage}</td>
+                    <td className="mono" style={{ color: 'var(--text-secondary)' }}>
+                      {row.hitbox?.w}×{row.hitbox?.h}
+                    </td>
+                    <td className="mono" style={{ color: 'var(--text-secondary)', fontSize: 10.5 }}>
+                      {row.clip}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Touch / Quick Test Buttons */}
           <div className="btn-row">
             {(
               [
                 ['left', '← Lùi'],
                 ['right', '→ Tiến'],
                 ['up', '↑ Nhảy'],
-                ['down', '↓ Ngồi'],
-                ['punch', 'Đấm (Z)'],
-                ['kick', 'Đá (X)'],
-                ['beast', 'Hóa Thú (C)'],
-                ['guard', 'Thủ / Vật (Q)'],
-                ['drive', 'Beast Drive (V)'],
+                ['down', '↓ Ngồi (Né HIGH)'],
+                ['punch', `Đấm (${activeGlyphs.P})`],
+                ['kick', `Đá (${activeGlyphs.K})`],
+                ['beast', `Thú (${activeGlyphs.B})`],
+                ['guard', `Thủ (${activeGlyphs.G})`],
+                ['special', `Tuyệt Kỹ (${activeGlyphs.SPECIAL})`],
+                ['drive', `Beast Drive (${activeGlyphs.DRIVE})`],
               ] as Array<[keyof ButtonMap, string]>
             ).map(([btnKey, label]) => (
               <button
@@ -790,23 +1204,6 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
                 {label}
               </button>
             ))}
-          </div>
-
-          <div className="spec-grid" style={{ marginTop: 4 }}>
-            <div className="spec-box">
-              <div className="spec-label">Đòn Cơ Bản &amp; Phá Thủ</div>
-              <div className="spec-value" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                <code>Z → Z → Z</code> Combo 3 Đấm • <code>S + X</code> Quét chân thấp •{' '}
-                <code>Tiến + Q</code> Vật phá thủ
-              </div>
-            </div>
-            <div className="spec-box">
-              <div className="spec-label">Hóa Thú, Tuyệt Chiêu &amp; Sàn Đấu</div>
-              <div className="spec-value" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                <code>C</code> Hóa Thú (hồi máu xanh) • <code>V</code> Beast Drive • Đánh văng phá tường{' '}
-                <em>Ring Out</em>
-              </div>
-            </div>
           </div>
         </div>
       </details>
