@@ -1,0 +1,32 @@
+# Bloody Roar Arena - Stage 2 "Vo Duong Dem Trang" (moonlit shrine dojo)
+# Sculta-Pipe source (Z-up, metres). Sculta +Y = arena back.
+smooth(35)
+
+# --- Torii gate: tapered pillars on stone footings, curved kasagi, nuki tie beam, plaque ---
+_pillar = cone(0.22, 0.18, 4.6, segs=28, z0=0.3)
+_kamaki = cyl(0.27, 0.35, segs=28, z0=0) | mat("black_lacquer", color=(0.04, 0.03, 0.03), roughness=0.35)
+_footing = box(0.8, 0.8, 0.3, at=(0, 0, -0.15)) | bevel(top_rim, 0.06) | mat("granite", color=(0.36, 0.35, 0.37), roughness=0.9)
+torii_pillars = union([_pillar | move(sx, 3.4, 0) for sx in [-2.8, 2.8]]) | mat("vermilion", color=(0.72, 0.1, 0.06), roughness=0.45) | group("shrine/torii")
+torii_bases = inst(_kamaki, at=[(-2.8, 3.4, 0), (2.8, 3.4, 0)], group="shrine/torii", name="kamaki")
+torii_footings = inst(_footing, at=[(-2.8, 3.4, 0), (2.8, 3.4, 0)], group="shrine/torii", name="footing")
+kasagi = box(7.4, 0.42, 0.26, at=(0, 3.4, 4.95)) | deform("bend", axis=x, angle=-12, subdivs=24) | mat("black_lacquer", color=(0.04, 0.03, 0.03), roughness=0.35) | group("shrine/torii")
+shimaki = box(7.0, 0.36, 0.22, at=(0, 3.4, 4.7)) | mat("vermilion", color=(0.72, 0.1, 0.06), roughness=0.45) | group("shrine/torii")
+nuki = box(6.6, 0.22, 0.24, at=(0, 3.4, 4.0)) | bevel(all, 0.02) | mat("vermilion", color=(0.72, 0.1, 0.06), roughness=0.45) | group("shrine/torii")
+gakuzuka = box(0.26, 0.2, 0.7, at=(0, 3.4, 4.35)) | mat("vermilion", color=(0.72, 0.1, 0.06), roughness=0.45) | group("shrine/torii")
+plaque = box(0.7, 0.1, 0.5, at=(0, 3.26, 4.35)) | bevel(all, 0.02) | mat("plaque_gold", color=(0.85, 0.65, 0.2), metallic=0.9, roughness=0.3) | group("shrine/torii")
+
+# --- Stone lanterns (toro): revolved base, fire box with windows, roof, finial ---
+_toro_base = revolve([(0, 0), (0.32, 0), (0.32, 0.12), (0.12, 0.2), (0.09, 0.95), (0.2, 1.02), (0, 1.02)], segs=24)
+_firebox = box(0.36, 0.36, 0.34, at=(0, 0, 1.19)) | cut(box(0.2, 0.5, 0.2, at=(0, 0, 1.2))) | cut(box(0.5, 0.2, 0.2, at=(0, 0, 1.2)))
+_roof = cone(0.38, 0.06, 0.26, segs=6, z0=1.36)
+_finial = sphere(0.07, segs=16, at=(0, 0, 1.68))
+_toro = union([_toro_base, _firebox, _roof, _finial]) | mat("weathered_stone", color=(0.47, 0.46, 0.43), roughness=0.92)
+toro = inst(_toro, at=[(-2.05, 2.7, 0), (2.05, 2.7, 0)], group="shrine/lanterns", name="toro")
+_flame = box(0.16, 0.16, 0.16) | mat("lantern_glow", color=(1.0, 0.75, 0.3), emissive=(1.0, 0.7, 0.25))
+toro_light = inst(_flame, at=[(-2.05, 2.7, 1.2), (2.05, 2.7, 1.2)], group="shrine/lanterns", name="toro_light")
+
+# --- Low wooden railing (tamagaki) behind the ring ---
+_post = box(0.12, 0.12, 0.9, at=(0, 0, 0.45)) | bevel(top_rim, 0.03)
+railing_posts = inst(_post | mat("cedar", color=(0.36, 0.2, 0.1), roughness=0.7), at=[(k*0.9, 4.4, 0) for k in range(-6, 7)], group="shrine/railing", name="rail_post")
+rail_top = box(11.2, 0.1, 0.08, at=(0, 4.4, 0.86)) | mat("cedar", color=(0.36, 0.2, 0.1), roughness=0.7) | group("shrine/railing")
+rail_mid = box(11.2, 0.06, 0.06, at=(0, 4.4, 0.45)) | mat("cedar", color=(0.36, 0.2, 0.1), roughness=0.7) | group("shrine/railing")

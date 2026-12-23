@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ARENA_LEFT, ARENA_RIGHT, GROUND_Y } from '../../shared/kumiteEngine.js';
 import { subscribeCustomModels } from './customModelStore';
 import {
@@ -238,6 +239,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       new THREE.MeshStandardMaterial({ color: '#272022', roughness: 0.5, metalness: 0.55 })
     );
     col.position.set(i * 1.95, 2.8, -4.1);
+    col.userData.scultaReplace = true;
     stageCageGroup.add(col);
 
     const strobe = new THREE.Mesh(
@@ -245,6 +247,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#dc2626' : '#f59e0b' })
     );
     strobe.position.set(i * 1.95, 2.15, -3.85);
+    strobe.userData.scultaReplace = true;
     stageCageGroup.add(strobe);
   }
   const backFence = new THREE.Mesh(
@@ -265,6 +268,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
     new THREE.MeshStandardMaterial({ color: '#3f3f46', metalness: 0.8, roughness: 0.35 })
   );
   trussBeam.position.set(0, 3.55, -2.5);
+  trussBeam.userData.scultaReplace = true;
   stageCageGroup.add(trussBeam);
 
   for (const fx of [-2.4, 0, 2.4]) {
@@ -313,6 +317,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.5 })
     );
     woodPillar.position.set(sx, 2.4, -3.4);
+    woodPillar.userData.scultaReplace = true;
     stageShrineGroup.add(woodPillar);
 
     const lantern = new THREE.Mesh(
@@ -320,6 +325,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       new THREE.MeshBasicMaterial({ color: '#fbbf24' })
     );
     lantern.position.set(sx * 0.72, 1.65, -2.55);
+    lantern.userData.scultaReplace = true;
     stageShrineGroup.add(lantern);
   }
   const toriiTop = new THREE.Mesh(
@@ -327,6 +333,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
     new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.45 })
   );
   toriiTop.position.set(0, 4.35, -3.4);
+  toriiTop.userData.scultaReplace = true;
   stageShrineGroup.add(toriiTop);
   stageShrineGroup.visible = false;
   scene.add(stageShrineGroup);
@@ -350,6 +357,8 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.85, roughness: 0.25 })
     );
     cap.position.set(i * 1.9, 3.45, -3.6);
+    tubeGlass.userData.scultaReplace = true;
+    cap.userData.scultaReplace = true;
     stageTylonGroup.add(tubeGlass, cap);
   }
   const bioRing = new THREE.Mesh(
@@ -360,6 +369,46 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   stageTylonGroup.add(bioRing);
   stageTylonGroup.visible = false;
   scene.add(stageTylonGroup);
+
+  // Sculta-generated stage props (assets/sculta/*.sculta -> public/models/arena/*.glb).
+  // Loaded asynchronously; when a set loads, the primitive placeholders it replaces are
+  // hidden while effects (spot cones, moon, chain-link, bio ring) stay. Silent fallback.
+  let arenaDisposed = false;
+  const scultaLoader = new GLTFLoader();
+  const loadScultaStageProps = (group: THREE.Group, stageId: ArenaStageId) => {
+    scultaLoader.load(
+      `/models/arena/stage_${stageId}.glb`,
+      (gltf) => {
+        if (arenaDisposed) {
+          disposeObject3D(gltf.scene);
+          return;
+        }
+        gltf.scene.name = `sculta_${stageId}`;
+        gltf.scene.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          m.castShadow = true;
+          m.receiveShadow = true;
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mt of mats) {
+            const std = mt as THREE.MeshStandardMaterial;
+            if (std && std.transparent) std.depthWrite = false;
+          }
+        });
+        for (const child of [...group.children]) {
+          if (child.userData.scultaReplace) child.visible = false;
+        }
+        group.add(gltf.scene);
+      },
+      undefined,
+      () => {
+        /* keep primitive placeholders */
+      }
+    );
+  };
+  loadScultaStageProps(stageCageGroup, 'cage');
+  loadScultaStageProps(stageShrineGroup, 'shrine');
+  loadScultaStageProps(stageTylonGroup, 'tylon');
 
   // Destructible Cage Walls (Left & Right)
   const buildWallGroup = (xPos: number) => {
@@ -647,6 +696,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       renderer.render(scene, camera);
     },
     dispose: () => {
+      arenaDisposed = true;
       unsubscribeModels();
       if (p1Slot) {
         scene.remove(p1Slot.root);

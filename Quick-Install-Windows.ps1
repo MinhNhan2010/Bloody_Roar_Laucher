@@ -46,7 +46,7 @@ if (-not $RepoRoot) {
   throw "Khong tim thay thu muc ma nguon sau khi giai nen."
 }
 
-foreach ($CodeDir in @("src", "shared", "desktop", "scripts", "dcc-tools", "public", "tests")) {
+foreach ($CodeDir in @("src", "shared", "desktop", "scripts", "dcc-tools", "public", "tests", "assets", "docs")) {
   $SrcPath = Join-Path $RepoRoot.FullName $CodeDir
   $DstPath = Join-Path $InstallDir $CodeDir
   if (Test-Path $SrcPath) {

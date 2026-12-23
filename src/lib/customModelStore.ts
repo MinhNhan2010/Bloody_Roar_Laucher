@@ -759,6 +759,40 @@ export async function syncModelsFromLocalDownloads(directory?: string): Promise<
   };
 }
 
+export async function importOriginalModelFolder(directory: string): Promise<{
+  directory: string;
+  scanned: number;
+  importedCount: number;
+  imported: Array<{ fileName: string; fighterId: string; form: string }>;
+  skipped: Array<{ file: string; reason: string }>;
+}> {
+  const resp = await fetch('/api/models/import-folder', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ directory }),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    directory?: string;
+    scanned?: number;
+    importedCount?: number;
+    imported?: Array<{ fileName: string; fighterId: string; form: string }>;
+    skipped?: Array<{ file: string; reason: string }>;
+  };
+  if (!resp.ok || !data.ok) {
+    throw new Error(data.error || 'Không thể nhập thư mục model gốc.');
+  }
+  await syncServerModelsFolder(true);
+  return {
+    directory: data.directory || directory,
+    scanned: data.scanned || 0,
+    importedCount: data.importedCount || 0,
+    imported: data.imported || [],
+    skipped: data.skipped || [],
+  };
+}
+
 export async function importFromSketchfabApi(params: {
   uidOrUrl: string;
   fighterId: string;
@@ -864,12 +898,112 @@ export function listCustomModelRecords(): StoredCustomModelRecord[] {
 const builtInDccCache = new Map<string, THREE.Group>();
 const builtInDccPending = new Set<string>();
 
+export type BuiltInModelStyle = 'realistic' | 'stylized';
+const MODEL_STYLE_KEY = 'br.builtInModelStyle';
+
+export function getBuiltInModelStyle(): BuiltInModelStyle {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(MODEL_STYLE_KEY) === 'stylized') {
+      return 'stylized';
+    }
+  } catch {
+    // storage unavailable (private mode) – keep default
+  }
+  return 'realistic';
+}
+
+export function setBuiltInModelStyle(style: BuiltInModelStyle): void {
+  try {
+    localStorage.setItem(MODEL_STYLE_KEY, style);
+  } catch {
+    // ignore
+  }
+  notifyListeners();
+}
+
+function prepareBuiltInScene(scene: THREE.Group, realistic: boolean): THREE.Group {
+  scene.userData.builtInStyle = realistic ? 'realistic' : 'stylized';
+  scene.traverse((obj) => {
+    if ((obj as THREE.SkinnedMesh).isSkinnedMesh || (obj as THREE.Mesh).isMesh) {
+      obj.frustumCulled = false;
+      obj.castShadow = true;
+    }
+  });
+  return scene;
+}
+
+// ---------------------------------------------------------------- signature accessories
+// public/models/accessories/<id>_<form>.glb is generated with Sculta by
+// scripts/build-accessories.mjs. Each top-level node is named after a BR_* bone and its
+// children are bone-local (the realistic rig has identity rest rotations).
+const ACCESSORIES_KEY = 'br.accessories';
+
+export function getAccessoriesEnabled(): boolean {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(ACCESSORIES_KEY) === 'off') return false;
+  } catch {
+    // storage unavailable – keep default
+  }
+  return true;
+}
+
+export function setAccessoriesEnabled(on: boolean): void {
+  try {
+    localStorage.setItem(ACCESSORIES_KEY, on ? 'on' : 'off');
+  } catch {
+    // ignore
+  }
+  notifyListeners();
+}
+
+export function attachAccessoriesToRig(rig: THREE.Object3D, accessories: THREE.Object3D): number {
+  rig.updateMatrixWorld(true);
+  accessories.updateMatrixWorld(true);
+  const tops = [...accessories.children];
+  let n = 0;
+  const tmp = new THREE.Vector3();
+  for (const top of tops) {
+    const boneName = top.name.replace(/\.\d{3}$/, '');
+    if (!boneName.startsWith('BR_')) continue;
+    let bone: THREE.Object3D | undefined;
+    rig.traverse((o) => {
+      if (!bone && o.name === boneName && ((o as THREE.Bone).isBone || o.type === 'Object3D')) bone = o;
+    });
+    if (!bone) continue;
+    // Place the node at the bone head (rig space) then re-parent keeping its world transform.
+    bone.getWorldPosition(tmp);
+    rig.worldToLocal(tmp);
+    top.position.copy(tmp);
+    top.quaternion.identity();
+    top.scale.set(1, 1, 1);
+    rig.add(top);
+    top.updateMatrixWorld(true);
+    bone.attach(top);
+    top.name = `ACC_${boneName.slice(3)}`;
+    top.userData.isAccessory = true;
+    top.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        o.castShadow = true;
+        o.frustumCulled = false;
+        o.userData.isAccessory = true;
+      }
+    });
+    n += 1;
+  }
+  return n;
+}
+
 export function requestBuiltInDccModel(fighterId: string, form: ModelForm): THREE.Group | null {
   const cleanId = fighterId === 'bakuryu2' ? 'bakuryu' : fighterId;
-  const key = `${cleanId}:${form}`;
+  const style = getBuiltInModelStyle();
+  const withAcc = style === 'realistic' && getAccessoriesEnabled();
+  const key = `${style}:${cleanId}:${form}:${withAcc ? 'acc' : 'plain'}`;
   const cached = builtInDccCache.get(key);
   if (cached) {
-    return cloneSkinned(cached) as THREE.Group;
+    const clone = cloneSkinned(cached) as THREE.Group;
+    clone.userData.builtInStyle = cached.userData.builtInStyle;
+    clone.userData.accessories = cached.userData.accessories || 0;
+    return clone;
   }
 
   if (
@@ -879,11 +1013,29 @@ export function requestBuiltInDccModel(fighterId: string, form: ModelForm): THRE
   ) {
     builtInDccPending.add(key);
     const loader = new GLTFLoader();
-    loader
-      .loadAsync(`/models/dcc/${encodeURIComponent(cleanId)}_${form}.glb`)
-      .then((gltf) => {
+    const file = `${encodeURIComponent(cleanId)}_${form}.glb`;
+    const loadStylized = () =>
+      loader.loadAsync(`/models/dcc/${file}`).then((gltf) => ({ gltf, realistic: false }));
+    const attempt =
+      style === 'realistic'
+        ? loader
+            .loadAsync(`/models/realistic/${file}`)
+            .then((gltf) => ({ gltf, realistic: true }))
+            .catch(loadStylized)
+        : loadStylized();
+    attempt
+      .then(async ({ gltf, realistic }) => {
         if (gltf?.scene) {
-          builtInDccCache.set(key, gltf.scene);
+          const scene = prepareBuiltInScene(gltf.scene, realistic);
+          if (realistic && withAcc) {
+            try {
+              const acc = await loader.loadAsync(`/models/accessories/${file}`);
+              scene.userData.accessories = attachAccessoriesToRig(scene, acc.scene);
+            } catch {
+              // accessories are optional – keep the bare model
+            }
+          }
+          builtInDccCache.set(key, scene);
           notifyListeners();
         }
       })

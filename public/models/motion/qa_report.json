@@ -1,0 +1,1649 @@
+{
+ "generatedAt": "2026-12-17T14:34:47.596Z",
+ "results": [
+  {
+   "clip": "idle",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0.001,
+    "maxPop": 0.01,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "walk",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.08,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "guard",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.18,
+    "maxGaze": 0.03,
+    "guardHands": [
+     1.21,
+     1.197
+    ]
+   },
+   "issues": []
+  },
+  {
+   "clip": "crouch",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0.001,
+    "maxPop": 0.41,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "jump",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.26,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "hitstun",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0.001,
+    "maxPop": 0.4,
+    "maxGaze": 0.04
+   },
+   "issues": []
+  },
+  {
+   "clip": "knockdown",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.017,
+    "maxSkate": 0.01,
+    "maxPop": 0.4,
+    "maxGaze": 0
+   },
+   "issues": []
+  },
+  {
+   "clip": "transform",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.001,
+    "maxSkate": 0.001,
+    "maxPop": 0.94,
+    "maxGaze": 0.02,
+    "wristFwd": 0.062,
+    "ankleTop": 0.081,
+    "headY": 1.321
+   },
+   "issues": []
+  },
+  {
+   "clip": "BEAST_DRIVE",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.004,
+    "maxSkate": 0.004,
+    "maxPop": 1.25,
+    "maxGaze": 0.04,
+    "wristFwd": 0.655,
+    "ankleTop": 0.08,
+    "headY": 1.257
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_1",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.001,
+    "maxSkate": 0,
+    "maxPop": 1.4,
+    "maxGaze": 0.07,
+    "wristFwd": 0.536,
+    "ankleTop": 0.08,
+    "headY": 1.345
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_2",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.011,
+    "maxSkate": 0.006,
+    "maxPop": 1.52,
+    "maxGaze": 0.04,
+    "wristFwd": 0.58,
+    "ankleTop": 0.091,
+    "headY": 1.361
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_3",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.026,
+    "maxSkate": 0.004,
+    "maxPop": 1.09,
+    "maxGaze": 0.09,
+    "wristFwd": 0.239,
+    "ankleTop": 0.089,
+    "headY": 1.414
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_KICK",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.001,
+    "maxSkate": 0.001,
+    "maxPop": 1.04,
+    "maxGaze": 0.11,
+    "wristFwd": 0.163,
+    "ankleTop": 0.843,
+    "headY": 1.302
+   },
+   "issues": []
+  },
+  {
+   "clip": "AIR_KICK",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.63,
+    "maxGaze": 0.03,
+    "wristFwd": 0.202,
+    "ankleTop": 0.933,
+    "headY": 1.605
+   },
+   "issues": []
+  },
+  {
+   "clip": "LOW_SWEEP",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.002,
+    "maxSkate": 0.001,
+    "maxPop": 0.85,
+    "maxGaze": 0.03,
+    "wristFwd": 0.347,
+    "ankleTop": 0.099,
+    "headY": 0.963
+   },
+   "issues": []
+  },
+  {
+   "clip": "BEAST_CLAW",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.002,
+    "maxSkate": 0.002,
+    "maxPop": 0.94,
+    "maxGaze": 0.03,
+    "wristFwd": 0.471,
+    "ankleTop": 0.082,
+    "headY": 1.292
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_STRIKE",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.002,
+    "maxSkate": 0.001,
+    "maxPop": 1.04,
+    "maxGaze": 0.02,
+    "wristFwd": 0.557,
+    "ankleTop": 0.081,
+    "headY": 1.313
+   },
+   "issues": []
+  },
+  {
+   "clip": "THROW",
+   "rig": "yugo_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.001,
+    "maxSkate": 0.001,
+    "maxPop": 0.7,
+    "maxGaze": 0.08,
+    "wristFwd": 0.592,
+    "ankleTop": 0.081,
+    "headY": 1.324
+   },
+   "issues": []
+  },
+  {
+   "clip": "idle",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.001,
+    "maxPop": 0.01,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "walk",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0,
+    "maxPop": 0.08,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "guard",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.001,
+    "maxPop": 0.18,
+    "maxGaze": 0.03,
+    "guardHands": [
+     1.25,
+     1.237
+    ]
+   },
+   "issues": []
+  },
+  {
+   "clip": "crouch",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.003,
+    "maxPop": 0.41,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "jump",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.26,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "hitstun",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.002,
+    "maxPop": 0.4,
+    "maxGaze": 0.04
+   },
+   "issues": []
+  },
+  {
+   "clip": "knockdown",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.008,
+    "maxSkate": 0.01,
+    "maxPop": 0.4,
+    "maxGaze": 0
+   },
+   "issues": []
+  },
+  {
+   "clip": "transform",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.007,
+    "maxPop": 0.94,
+    "maxGaze": 0.02,
+    "wristFwd": 0.044,
+    "ankleTop": 0.163,
+    "headY": 1.388
+   },
+   "issues": []
+  },
+  {
+   "clip": "BEAST_DRIVE",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.011,
+    "maxSkate": 0.005,
+    "maxPop": 1.25,
+    "maxGaze": 0.04,
+    "wristFwd": 0.684,
+    "ankleTop": 0.164,
+    "headY": 1.322
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_1",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.005,
+    "maxPop": 1.4,
+    "maxGaze": 0.07,
+    "wristFwd": 0.543,
+    "ankleTop": 0.168,
+    "headY": 1.413
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_2",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.015,
+    "maxPop": 1.52,
+    "maxGaze": 0.04,
+    "wristFwd": 0.596,
+    "ankleTop": 0.17,
+    "headY": 1.429
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_3",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.018,
+    "maxSkate": 0.007,
+    "maxPop": 1.09,
+    "maxGaze": 0.09,
+    "wristFwd": 0.216,
+    "ankleTop": 0.176,
+    "headY": 1.483
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_KICK",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.004,
+    "maxPop": 1.04,
+    "maxGaze": 0.11,
+    "wristFwd": 0.144,
+    "ankleTop": 0.822,
+    "headY": 1.366
+   },
+   "issues": []
+  },
+  {
+   "clip": "AIR_KICK",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.63,
+    "maxGaze": 0.03,
+    "wristFwd": 0.19,
+    "ankleTop": 0.94,
+    "headY": 1.672
+   },
+   "issues": []
+  },
+  {
+   "clip": "LOW_SWEEP",
+   "rig": "alice_human",
+   "ok": false,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.056,
+    "maxPop": 0.85,
+    "maxGaze": 0.03,
+    "wristFwd": 0.34,
+    "ankleTop": 0.156,
+    "headY": 1.018
+   },
+   "issues": [
+    "support foot skate 0.056 m"
+   ]
+  },
+  {
+   "clip": "BEAST_CLAW",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.008,
+    "maxSkate": 0.013,
+    "maxPop": 0.94,
+    "maxGaze": 0.03,
+    "wristFwd": 0.49,
+    "ankleTop": 0.167,
+    "headY": 1.356
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_STRIKE",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.011,
+    "maxSkate": 0.009,
+    "maxPop": 1.04,
+    "maxGaze": 0.02,
+    "wristFwd": 0.588,
+    "ankleTop": 0.167,
+    "headY": 1.381
+   },
+   "issues": []
+  },
+  {
+   "clip": "THROW",
+   "rig": "alice_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.011,
+    "maxSkate": 0.022,
+    "maxPop": 0.7,
+    "maxGaze": 0.08,
+    "wristFwd": 0.62,
+    "ankleTop": 0.168,
+    "headY": 1.392
+   },
+   "issues": []
+  },
+  {
+   "clip": "idle",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.001,
+    "maxPop": 0.01,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "walk",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0,
+    "maxPop": 0.08,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "guard",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.001,
+    "maxPop": 0.18,
+    "maxGaze": 0.03,
+    "guardHands": [
+     1.205,
+     1.192
+    ]
+   },
+   "issues": []
+  },
+  {
+   "clip": "crouch",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.002,
+    "maxPop": 0.41,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "jump",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.26,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "hitstun",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.001,
+    "maxPop": 0.4,
+    "maxGaze": 0.04
+   },
+   "issues": []
+  },
+  {
+   "clip": "knockdown",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.023,
+    "maxSkate": 0.011,
+    "maxPop": 0.4,
+    "maxGaze": 0
+   },
+   "issues": []
+  },
+  {
+   "clip": "transform",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.005,
+    "maxPop": 0.94,
+    "maxGaze": 0.02,
+    "wristFwd": 0.066,
+    "ankleTop": 0.03,
+    "headY": 1.291
+   },
+   "issues": []
+  },
+  {
+   "clip": "BEAST_DRIVE",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.008,
+    "maxPop": 1.25,
+    "maxGaze": 0.04,
+    "wristFwd": 0.666,
+    "ankleTop": 0.025,
+    "headY": 1.236
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_1",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.003,
+    "maxPop": 1.4,
+    "maxGaze": 0.07,
+    "wristFwd": 0.538,
+    "ankleTop": 0.025,
+    "headY": 1.32
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_2",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.018,
+    "maxSkate": 0.008,
+    "maxPop": 1.52,
+    "maxGaze": 0.04,
+    "wristFwd": 0.588,
+    "ankleTop": 0.039,
+    "headY": 1.337
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_3",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.032,
+    "maxSkate": 0.009,
+    "maxPop": 1.09,
+    "maxGaze": 0.09,
+    "wristFwd": 0.23,
+    "ankleTop": 0.033,
+    "headY": 1.387
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_KICK",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.003,
+    "maxPop": 1.04,
+    "maxGaze": 0.11,
+    "wristFwd": 0.158,
+    "ankleTop": 0.848,
+    "headY": 1.274
+   },
+   "issues": []
+  },
+  {
+   "clip": "AIR_KICK",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.63,
+    "maxGaze": 0.03,
+    "wristFwd": 0.206,
+    "ankleTop": 0.922,
+    "headY": 1.576
+   },
+   "issues": []
+  },
+  {
+   "clip": "LOW_SWEEP",
+   "rig": "gado_beast",
+   "ok": false,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.038,
+    "maxPop": 0.85,
+    "maxGaze": 0.03,
+    "wristFwd": 0.334,
+    "ankleTop": 0.062,
+    "headY": 0.948
+   },
+   "issues": [
+    "support foot skate 0.038 m"
+   ]
+  },
+  {
+   "clip": "BEAST_CLAW",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.009,
+    "maxPop": 0.94,
+    "maxGaze": 0.03,
+    "wristFwd": 0.476,
+    "ankleTop": 0.031,
+    "headY": 1.27
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_STRIKE",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.007,
+    "maxPop": 1.04,
+    "maxGaze": 0.02,
+    "wristFwd": 0.575,
+    "ankleTop": 0.027,
+    "headY": 1.29
+   },
+   "issues": []
+  },
+  {
+   "clip": "THROW",
+   "rig": "gado_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.016,
+    "maxPop": 0.7,
+    "maxGaze": 0.08,
+    "wristFwd": 0.606,
+    "ankleTop": 0.028,
+    "headY": 1.301
+   },
+   "issues": []
+  },
+  {
+   "clip": "idle",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.001,
+    "maxPop": 0.01,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "walk",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0,
+    "maxPop": 0.08,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "guard",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.001,
+    "maxPop": 0.18,
+    "maxGaze": 0.03,
+    "guardHands": [
+     1.199,
+     1.186
+    ]
+   },
+   "issues": []
+  },
+  {
+   "clip": "crouch",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.002,
+    "maxPop": 0.41,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "jump",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.26,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "hitstun",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.001,
+    "maxPop": 0.4,
+    "maxGaze": 0.04
+   },
+   "issues": []
+  },
+  {
+   "clip": "knockdown",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.023,
+    "maxSkate": 0.011,
+    "maxPop": 0.4,
+    "maxGaze": 0
+   },
+   "issues": []
+  },
+  {
+   "clip": "transform",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.005,
+    "maxPop": 0.94,
+    "maxGaze": 0.02,
+    "wristFwd": 0.065,
+    "ankleTop": 0.037,
+    "headY": 1.288
+   },
+   "issues": []
+  },
+  {
+   "clip": "BEAST_DRIVE",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.008,
+    "maxPop": 1.25,
+    "maxGaze": 0.04,
+    "wristFwd": 0.658,
+    "ankleTop": 0.032,
+    "headY": 1.233
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_1",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.005,
+    "maxSkate": 0.003,
+    "maxPop": 1.4,
+    "maxGaze": 0.07,
+    "wristFwd": 0.532,
+    "ankleTop": 0.032,
+    "headY": 1.316
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_2",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.018,
+    "maxSkate": 0.008,
+    "maxPop": 1.52,
+    "maxGaze": 0.04,
+    "wristFwd": 0.581,
+    "ankleTop": 0.046,
+    "headY": 1.333
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_3",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.031,
+    "maxSkate": 0.009,
+    "maxPop": 1.09,
+    "maxGaze": 0.09,
+    "wristFwd": 0.228,
+    "ankleTop": 0.04,
+    "headY": 1.383
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_KICK",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.003,
+    "maxPop": 1.04,
+    "maxGaze": 0.11,
+    "wristFwd": 0.157,
+    "ankleTop": 0.847,
+    "headY": 1.271
+   },
+   "issues": []
+  },
+  {
+   "clip": "AIR_KICK",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.63,
+    "maxGaze": 0.03,
+    "wristFwd": 0.204,
+    "ankleTop": 0.923,
+    "headY": 1.573
+   },
+   "issues": []
+  },
+  {
+   "clip": "LOW_SWEEP",
+   "rig": "gado_human",
+   "ok": false,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.039,
+    "maxPop": 0.85,
+    "maxGaze": 0.03,
+    "wristFwd": 0.33,
+    "ankleTop": 0.066,
+    "headY": 0.943
+   },
+   "issues": [
+    "support foot skate 0.039 m"
+   ]
+  },
+  {
+   "clip": "BEAST_CLAW",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.009,
+    "maxPop": 0.94,
+    "maxGaze": 0.03,
+    "wristFwd": 0.471,
+    "ankleTop": 0.038,
+    "headY": 1.267
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_STRIKE",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.006,
+    "maxSkate": 0.007,
+    "maxPop": 1.04,
+    "maxGaze": 0.02,
+    "wristFwd": 0.567,
+    "ankleTop": 0.034,
+    "headY": 1.286
+   },
+   "issues": []
+  },
+  {
+   "clip": "THROW",
+   "rig": "gado_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.016,
+    "maxPop": 0.7,
+    "maxGaze": 0.08,
+    "wristFwd": 0.599,
+    "ankleTop": 0.035,
+    "headY": 1.297
+   },
+   "issues": []
+  },
+  {
+   "clip": "idle",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.001,
+    "maxPop": 0.01,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "walk",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0,
+    "maxPop": 0.08,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "guard",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.001,
+    "maxPop": 0.18,
+    "maxGaze": 0.03,
+    "guardHands": [
+     1.2,
+     1.187
+    ]
+   },
+   "issues": []
+  },
+  {
+   "clip": "crouch",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.003,
+    "maxPop": 0.41,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "jump",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.26,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "hitstun",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.001,
+    "maxPop": 0.4,
+    "maxGaze": 0.04
+   },
+   "issues": []
+  },
+  {
+   "clip": "knockdown",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.026,
+    "maxSkate": 0.011,
+    "maxPop": 0.4,
+    "maxGaze": 0
+   },
+   "issues": []
+  },
+  {
+   "clip": "transform",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.008,
+    "maxSkate": 0.006,
+    "maxPop": 0.94,
+    "maxGaze": 0.02,
+    "wristFwd": 0.067,
+    "ankleTop": 0.014,
+    "headY": 1.282
+   },
+   "issues": []
+  },
+  {
+   "clip": "BEAST_DRIVE",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.009,
+    "maxPop": 1.25,
+    "maxGaze": 0.04,
+    "wristFwd": 0.666,
+    "ankleTop": 0.008,
+    "headY": 1.228
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_1",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.007,
+    "maxSkate": 0.004,
+    "maxPop": 1.4,
+    "maxGaze": 0.07,
+    "wristFwd": 0.536,
+    "ankleTop": 0.007,
+    "headY": 1.311
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_2",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.021,
+    "maxSkate": 0.011,
+    "maxPop": 1.52,
+    "maxGaze": 0.04,
+    "wristFwd": 0.587,
+    "ankleTop": 0.022,
+    "headY": 1.328
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_3",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.034,
+    "maxSkate": 0.01,
+    "maxPop": 1.09,
+    "maxGaze": 0.09,
+    "wristFwd": 0.226,
+    "ankleTop": 0.014,
+    "headY": 1.377
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_KICK",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.008,
+    "maxSkate": 0.004,
+    "maxPop": 1.04,
+    "maxGaze": 0.11,
+    "wristFwd": 0.156,
+    "ankleTop": 0.849,
+    "headY": 1.265
+   },
+   "issues": []
+  },
+  {
+   "clip": "AIR_KICK",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.63,
+    "maxGaze": 0.03,
+    "wristFwd": 0.206,
+    "ankleTop": 0.918,
+    "headY": 1.567
+   },
+   "issues": []
+  },
+  {
+   "clip": "LOW_SWEEP",
+   "rig": "ganesha_beast",
+   "ok": false,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.008,
+    "maxSkate": 0.053,
+    "maxPop": 0.85,
+    "maxGaze": 0.03,
+    "wristFwd": 0.328,
+    "ankleTop": 0.049,
+    "headY": 0.941
+   },
+   "issues": [
+    "support foot skate 0.053 m"
+   ]
+  },
+  {
+   "clip": "BEAST_CLAW",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.011,
+    "maxSkate": 0.012,
+    "maxPop": 0.94,
+    "maxGaze": 0.03,
+    "wristFwd": 0.475,
+    "ankleTop": 0.014,
+    "headY": 1.262
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_STRIKE",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.008,
+    "maxSkate": 0.009,
+    "maxPop": 1.04,
+    "maxGaze": 0.02,
+    "wristFwd": 0.577,
+    "ankleTop": 0.01,
+    "headY": 1.282
+   },
+   "issues": []
+  },
+  {
+   "clip": "THROW",
+   "rig": "ganesha_beast",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.01,
+    "maxSkate": 0.022,
+    "maxPop": 0.7,
+    "maxGaze": 0.08,
+    "wristFwd": 0.607,
+    "ankleTop": 0.01,
+    "headY": 1.293
+   },
+   "issues": []
+  },
+  {
+   "clip": "idle",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.001,
+    "maxPop": 0.01,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "walk",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.01,
+    "maxSkate": 0,
+    "maxPop": 0.08,
+    "maxGaze": 0.02
+   },
+   "issues": []
+  },
+  {
+   "clip": "guard",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.001,
+    "maxPop": 0.18,
+    "maxGaze": 0.03,
+    "guardHands": [
+     1.256,
+     1.243
+    ]
+   },
+   "issues": []
+  },
+  {
+   "clip": "crouch",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.005,
+    "maxPop": 0.41,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "jump",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.26,
+    "maxGaze": 0.03
+   },
+   "issues": []
+  },
+  {
+   "clip": "hitstun",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.003,
+    "maxPop": 0.4,
+    "maxGaze": 0.04
+   },
+   "issues": []
+  },
+  {
+   "clip": "knockdown",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.01,
+    "maxPop": 0.4,
+    "maxGaze": 0
+   },
+   "issues": []
+  },
+  {
+   "clip": "transform",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.01,
+    "maxSkate": 0.009,
+    "maxPop": 0.94,
+    "maxGaze": 0.02,
+    "wristFwd": 0.045,
+    "ankleTop": 0.204,
+    "headY": 1.401
+   },
+   "issues": []
+  },
+  {
+   "clip": "BEAST_DRIVE",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.014,
+    "maxSkate": 0.007,
+    "maxPop": 1.25,
+    "maxGaze": 0.04,
+    "wristFwd": 0.694,
+    "ankleTop": 0.205,
+    "headY": 1.333
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_1",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.007,
+    "maxPop": 1.4,
+    "maxGaze": 0.07,
+    "wristFwd": 0.551,
+    "ankleTop": 0.211,
+    "headY": 1.425
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_2",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.01,
+    "maxSkate": 0.02,
+    "maxPop": 1.52,
+    "maxGaze": 0.04,
+    "wristFwd": 0.605,
+    "ankleTop": 0.214,
+    "headY": 1.441
+   },
+   "issues": []
+  },
+  {
+   "clip": "PUNCH_3",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.014,
+    "maxSkate": 0.01,
+    "maxPop": 1.09,
+    "maxGaze": 0.09,
+    "wristFwd": 0.222,
+    "ankleTop": 0.219,
+    "headY": 1.496
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_KICK",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.006,
+    "maxPop": 1.04,
+    "maxGaze": 0.11,
+    "wristFwd": 0.147,
+    "ankleTop": 0.817,
+    "headY": 1.378
+   },
+   "issues": []
+  },
+  {
+   "clip": "AIR_KICK",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0,
+    "maxSkate": 0,
+    "maxPop": 0.63,
+    "maxGaze": 0.03,
+    "wristFwd": 0.194,
+    "ankleTop": 0.947,
+    "headY": 1.685
+   },
+   "issues": []
+  },
+  {
+   "clip": "LOW_SWEEP",
+   "rig": "uriko_human",
+   "ok": false,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.009,
+    "maxSkate": 0.081,
+    "maxPop": 0.85,
+    "maxGaze": 0.03,
+    "wristFwd": 0.347,
+    "ankleTop": 0.183,
+    "headY": 1.027
+   },
+   "issues": [
+    "support foot skate 0.081 m"
+   ]
+  },
+  {
+   "clip": "BEAST_CLAW",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.012,
+    "maxSkate": 0.019,
+    "maxPop": 0.94,
+    "maxGaze": 0.03,
+    "wristFwd": 0.497,
+    "ankleTop": 0.21,
+    "headY": 1.367
+   },
+   "issues": []
+  },
+  {
+   "clip": "HEAVY_STRIKE",
+   "rig": "uriko_human",
+   "ok": true,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.014,
+    "maxSkate": 0.013,
+    "maxPop": 1.04,
+    "maxGaze": 0.02,
+    "wristFwd": 0.595,
+    "ankleTop": 0.209,
+    "headY": 1.392
+   },
+   "issues": []
+  },
+  {
+   "clip": "THROW",
+   "rig": "uriko_human",
+   "ok": false,
+   "metrics": {
+    "maxPen": 0,
+    "maxFloat": 0.015,
+    "maxSkate": 0.033,
+    "maxPop": 0.7,
+    "maxGaze": 0.08,
+    "wristFwd": 0.628,
+    "ankleTop": 0.211,
+    "headY": 1.403
+   },
+   "issues": [
+    "support foot skate 0.033 m"
+   ]
+  }
+ ],
+ "summary": {
+  "clips": 18,
+  "rigs": 6,
+  "bakeRigFailures": 0,
+  "crossRigWarnings": 6
+ }
+}

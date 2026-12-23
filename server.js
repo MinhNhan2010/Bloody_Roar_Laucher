@@ -842,11 +842,120 @@ app.post('/api/models/sync-downloads', (req, res) => {
   }
 });
 
+// BYOD: import a folder of models the user extracted from their OWN game disc (e.g. via Noesis or the
+// blender_byod_normalize.py tool). Recursive, path-aware fighter detection, loose .dae/.obj/.gltf are
+// zipped together with sibling textures/materials so the launcher can load them as one package.
+const BYOD_SIDECAR_EXTS = new Set(['.png', '.jpg', '.jpeg', '.tga', '.bmp', '.dds', '.webp', '.mtl', '.bin']);
+const BYOD_MAX_FILES = 400;
+
+function inferFromPath(fullPath, rootDir) {
+  const rel = path.relative(rootDir, fullPath);
+  const parts = rel.split(/[\\/]+/).filter(Boolean);
+  const fileInf = inferFighterAndFormFromFilename(parts[parts.length - 1] || '');
+  let fighterId = fileInf.fighterId;
+  let form = fileInf.form !== 'human' || /human/i.test(parts[parts.length - 1] || '') ? fileInf.form : '';
+  for (let i = parts.length - 2; i >= 0; i -= 1) {
+    const dirInf = inferFighterAndFormFromFilename(parts[i]);
+    if (!fighterId && dirInf.fighterId) fighterId = dirInf.fighterId;
+    if (!form && (dirInf.form === 'beast' || /beast|zoan|animal|transform/i.test(parts[i]))) form = 'beast';
+    if (!form && /human/i.test(parts[i])) form = 'human';
+    if (fighterId && form) break;
+  }
+  if (!form) form = 'human';
+  return { fighterId, form };
+}
+
+app.post('/api/models/import-folder', (req, res) => {
+  try {
+    const rawDir = typeof req.body?.directory === 'string' ? req.body.directory.trim() : '';
+    if (!rawDir) {
+      res.status(400).json({ error: 'Hãy nhập đường dẫn thư mục chứa model gốc bạn đã trích xuất.' });
+      return;
+    }
+    const rootDir = path.resolve(rawDir);
+    if (!fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) {
+      res.status(404).json({ error: `Không tìm thấy thư mục: ${rootDir}` });
+      return;
+    }
+    const meshes = [];
+    let visited = 0;
+    const walk = (dir, depth) => {
+      let entries = [];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (entry.name.startsWith('.') || visited > 20000) continue;
+        visited += 1;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory() && depth < 4) walk(full, depth + 1);
+        else if (entry.isFile() && SUPPORTED_MODEL_EXTS.has(path.extname(entry.name).toLowerCase())) {
+          meshes.push(full);
+        }
+      }
+    };
+    walk(rootDir, 0);
+
+    fs.mkdirSync(MODELS_DIR, { recursive: true });
+    const imported = [];
+    const skipped = [];
+    for (const full of meshes.slice(0, BYOD_MAX_FILES)) {
+      const inf = inferFromPath(full, rootDir);
+      const base = path.basename(full);
+      if (!inf.fighterId) {
+        skipped.push({ file: path.relative(rootDir, full), reason: 'Không nhận ra tên đấu sĩ' });
+        continue;
+      }
+      const stat = fs.statSync(full);
+      if (stat.size === 0 || stat.size > 60 * 1024 * 1024) {
+        skipped.push({ file: path.relative(rootDir, full), reason: 'Rỗng hoặc > 60 MB' });
+        continue;
+      }
+      const ext = path.extname(base).toLowerCase();
+      const stem = path.basename(base, ext).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 48);
+      const prefix = `${inf.fighterId}_${inf.form}_byod_${stem}`;
+      let savedName;
+      let bytes;
+      if (ext === '.dae' || ext === '.obj' || ext === '.gltf') {
+        const entries = { [base]: new Uint8Array(fs.readFileSync(full)) };
+        const dir = path.dirname(full);
+        let sidecarBytes = 0;
+        for (const sib of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (!sib.isFile() || sib.name === base) continue;
+          if (!BYOD_SIDECAR_EXTS.has(path.extname(sib.name).toLowerCase())) continue;
+          const sibPath = path.join(dir, sib.name);
+          const sz = fs.statSync(sibPath).size;
+          if (sidecarBytes + sz > 50 * 1024 * 1024) break;
+          sidecarBytes += sz;
+          entries[sib.name] = new Uint8Array(fs.readFileSync(sibPath));
+        }
+        bytes = Buffer.from(zipSync(entries, { level: 6 }));
+        savedName = `${prefix}.zip`;
+      } else {
+        bytes = fs.readFileSync(full);
+        savedName = `${prefix}${ext}`;
+        if (ext === '.zip' && !detectBloodyRoarModelArchive(base, bytes).valid3D) {
+          skipped.push({ file: path.relative(rootDir, full), reason: 'ZIP không chứa model 3D' });
+          continue;
+        }
+      }
+      fs.writeFileSync(path.join(MODELS_DIR, savedName), bytes);
+      imported.push({ fileName: savedName, fighterId: inf.fighterId, form: inf.form, sizeBytes: bytes.byteLength });
+    }
+    res.json({ ok: true, directory: rootDir, scanned: meshes.length, importedCount: imported.length, imported, skipped });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'Lỗi khi nhập thư mục model gốc.' });
+  }
+});
+
 const DCC_TOOLS_DIR = path.join(SERVER_DIR, 'dcc-tools');
 const ALLOWED_DCC_SCRIPTS = new Set([
   'blender_zoanthrope_rig.py',
   'maya_zoanthrope_rig.py',
   '3dsmax_zoanthrope_rig.ms',
+  'blender_byod_normalize.py',
   'README-DCC-VI.md',
 ]);
 
@@ -1211,6 +1320,261 @@ app.post('/api/launcher/install-runtime', async (req, res) => {
   } catch (err) {
     res.status(500).json({ ok: false, error: err?.message || 'Lỗi cài đặt runtime chính thức.' });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Sculta 3D (https://github.com/wrong-nebula/sculta, GPL-3.0)
+// Never bundled: downloaded on demand from the official GitHub release, size +
+// SHA-256 pinned below (copied from the release's own .sha256 files), extracted to
+// runtimes/sculta/. User source is evaluated with --no-fs (no filesystem imports) and
+// strict invariants (never --no-strict).
+// ---------------------------------------------------------------------------
+const SCULTA_VERSION = '0.4.7';
+const SCULTA_RELEASE_BASE = `https://github.com/wrong-nebula/sculta/releases/download/v${SCULTA_VERSION}`;
+const SCULTA_ASSETS = {
+  'win32-x64': { file: 'sculta-windows-x86_64.zip', bytes: 4034554, sha256: 'e3219806d314595138a8cba5ab9cbee6c8dc3f2d212ceaa5bbff75808eb30eea', type: 'zip' },
+  'linux-x64': { file: 'sculta-linux-x86_64-musl.tar.gz', bytes: 3865786, sha256: '6372c368ff2fd2c5525d400ef1746ea8765617c0c0f701809933027d6d107f29', type: 'tgz' },
+  'linux-arm64': { file: 'sculta-linux-aarch64-musl.tar.gz', bytes: 3349907, sha256: '214a9b47ebfdcca1d7e2f16b012c8f73300663c81f85b783384d12f1ae4e532d', type: 'tgz' },
+  'darwin-arm64': { file: 'sculta-macos-aarch64.tar.gz', bytes: 3163296, sha256: '5dad2c36edd2341759995ee164d1462e0f54d67aeedbf73d1cc2a4467e7ae554', type: 'tgz' },
+  'darwin-x64': { file: 'sculta-macos-x86_64.tar.gz', bytes: 3597185, sha256: 'df10df3d161469af1540b35d14dcd3450871097845d17a4dda5904c4a93af9cc', type: 'tgz' },
+};
+const SCULTA_DIR = path.join(RUNTIMES_DIR, 'sculta');
+const SCULTA_VIEWS = new Set(['iso', 'front', 'back', 'left', 'right', 'top', 'quad']);
+const SCULTA_INSPECT_EXTS = new Set(['.glb', '.obj', '.stl']);
+const SCULTA_NOT_INSTALLED = 'Chưa cài Sculta. Bấm "Cài Sculta" trong Sculta Studio (tải từ GitHub chính thức, kiểm tra SHA-256).';
+
+function scultaExeName(base = 'sculta') {
+  return process.platform === 'win32' ? `${base}.exe` : base;
+}
+
+function scultaBinPath() {
+  if (process.env.SCULTA_BIN && fs.existsSync(process.env.SCULTA_BIN)) return process.env.SCULTA_BIN;
+  const p = path.join(SCULTA_DIR, scultaExeName());
+  return fs.existsSync(p) ? p : null;
+}
+
+function scultaStatus() {
+  const platformKey = `${process.platform}-${process.arch}`;
+  const bin = scultaBinPath();
+  let version = null;
+  if (bin) {
+    try {
+      version = execFileSync(bin, ['--version'], { encoding: 'utf8', timeout: 8000 }).trim();
+    } catch {
+      version = null;
+    }
+  }
+  const mcp = bin ? path.join(path.dirname(bin), scultaExeName('sculta-mcp')) : null;
+  return {
+    ok: true,
+    installed: Boolean(bin && version),
+    version,
+    binPath: bin,
+    mcpPath: mcp && fs.existsSync(mcp) ? mcp : null,
+    pinnedVersion: SCULTA_VERSION,
+    platformKey,
+    assetAvailable: Boolean(SCULTA_ASSETS[platformKey]),
+    asset: SCULTA_ASSETS[platformKey]?.file || null,
+    license: 'GPL-3.0 (tải theo yêu cầu, không đóng gói kèm launcher)',
+    releaseUrl: `https://github.com/wrong-nebula/sculta/releases/tag/v${SCULTA_VERSION}`,
+  };
+}
+
+function runSculta(args, { input, timeoutMs = 20000, cwd } = {}) {
+  return new Promise((resolve) => {
+    const bin = scultaBinPath();
+    if (!bin) {
+      resolve({ code: -1, stdout: '', stderr: SCULTA_NOT_INSTALLED });
+      return;
+    }
+    const child = spawn(bin, args, { cwd: cwd || os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    const cap = 8 * 1024 * 1024;
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    child.stdout.on('data', (d) => {
+      if (stdout.length < cap) stdout += d;
+    });
+    child.stderr.on('data', (d) => {
+      if (stderr.length < cap) stderr += d;
+    });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      resolve({ code: -1, stdout, stderr: String(err?.message || err) });
+    });
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      resolve({ code: signal ? -1 : code, stdout, stderr: signal ? `Sculta bị dừng sau ${timeoutMs / 1000}s` : stderr });
+    });
+    if (input !== undefined) child.stdin.end(input);
+    else child.stdin.end();
+  });
+}
+
+app.get('/api/sculta/status', (_req, res) => {
+  res.json(scultaStatus());
+});
+
+app.post('/api/sculta/install', async (_req, res) => {
+  try {
+    const platformKey = `${process.platform}-${process.arch}`;
+    const asset = SCULTA_ASSETS[platformKey];
+    if (!asset) {
+      res.status(400).json({ ok: false, error: `Sculta v${SCULTA_VERSION} chưa có bản cho ${platformKey}.` });
+      return;
+    }
+    const url = `${SCULTA_RELEASE_BASE}/${asset.file}`;
+    const resp = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'BloodyRoar5in1Launcher/1.1.0' } });
+    if (!resp.ok) {
+      res.status(502).json({ ok: false, error: `Tải ${asset.file} thất bại (HTTP ${resp.status}).` });
+      return;
+    }
+    const buf = Buffer.from(await resp.arrayBuffer());
+    const sha = crypto.createHash('sha256').update(buf).digest('hex');
+    if (buf.byteLength !== asset.bytes || sha !== asset.sha256) {
+      res.status(422).json({
+        ok: false,
+        error: `SHA-256 không khớp cho ${asset.file}. Đã hủy cài đặt.`,
+        expectedSha256: asset.sha256,
+        actualSha256: sha,
+        expectedBytes: asset.bytes,
+        actualBytes: buf.byteLength,
+      });
+      return;
+    }
+    fs.mkdirSync(SCULTA_DIR, { recursive: true });
+    let extracted = 0;
+    if (asset.type === 'zip') {
+      const files = unzipSync(new Uint8Array(buf));
+      for (const [rawName, bytes] of Object.entries(files)) {
+        const rel = rawName.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!rel || rel.endsWith('/')) continue;
+        const dest = path.resolve(SCULTA_DIR, path.basename(rel));
+        if (!dest.startsWith(SCULTA_DIR + path.sep)) throw new Error(`Unsafe zip path blocked: ${rawName}`);
+        fs.writeFileSync(dest, bytes);
+        extracted += 1;
+      }
+    } else {
+      const tmpArchive = path.join(RUNTIMES_DIR, `_tmp_${Date.now()}_${asset.file}`);
+      fs.writeFileSync(tmpArchive, buf);
+      try {
+        execFileSync('tar', ['-xzf', tmpArchive, '-C', SCULTA_DIR], { stdio: 'ignore' });
+      } finally {
+        if (fs.existsSync(tmpArchive)) fs.unlinkSync(tmpArchive);
+      }
+      for (const name of ['sculta', 'sculta-mcp']) {
+        const p = path.join(SCULTA_DIR, name);
+        if (fs.existsSync(p)) {
+          fs.chmodSync(p, 0o755);
+          extracted += 1;
+        }
+      }
+    }
+    fs.writeFileSync(
+      path.join(SCULTA_DIR, 'SOURCE.txt'),
+      `Sculta v${SCULTA_VERSION} - GPL-3.0\nDownloaded from ${url}\nSHA-256 ${sha} (verified)\nSource code: https://github.com/wrong-nebula/sculta\n`
+    );
+    res.json({ ok: true, file: asset.file, bytes: buf.byteLength, sha256: sha, sha256Verified: true, extracted, status: scultaStatus() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Lỗi cài Sculta.' });
+  }
+});
+
+app.post('/api/sculta/eval', async (req, res) => {
+  if (!scultaBinPath()) {
+    res.status(412).json({ ok: false, error: SCULTA_NOT_INSTALLED });
+    return;
+  }
+  const source = String(req.body?.source || '');
+  if (!source.trim() || source.length > 64 * 1024) {
+    res.status(400).json({ ok: false, error: 'Mã Sculta-Pipe trống hoặc vượt quá 64 KB.' });
+    return;
+  }
+  const view = SCULTA_VIEWS.has(req.body?.view) ? req.body.view : 'iso';
+  const size = Math.max(256, Math.min(1024, Number(req.body?.size) || 640));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sculta-'));
+  try {
+    const glb = path.join(tmp, 'model.glb');
+    const png = path.join(tmp, 'preview.png');
+    const r = await runSculta(
+      ['eval', '--no-fs', '--scene', '--json', '--out', glb, '--render', png, '--view', view, '--size', String(size), '-'],
+      { input: source, cwd: tmp }
+    );
+    let report = null;
+    try {
+      report = JSON.parse(r.stdout);
+    } catch {
+      report = null;
+    }
+    if (!report || report.ok === false || !fs.existsSync(glb)) {
+      res.status(422).json({ ok: false, error: report?.error || r.stderr.trim() || r.stdout.trim() || 'Sculta báo lỗi.', report });
+      return;
+    }
+    const glbBuf = fs.readFileSync(glb);
+    res.json({
+      ok: true,
+      report,
+      text: report.text || '',
+      pngBase64: fs.existsSync(png) ? fs.readFileSync(png).toString('base64') : null,
+      glbBase64: glbBuf.toString('base64'),
+      glbBytes: glbBuf.byteLength,
+    });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+app.get('/api/sculta/inspect/:name', async (req, res) => {
+  if (!scultaBinPath()) {
+    res.status(412).json({ ok: false, error: SCULTA_NOT_INSTALLED });
+    return;
+  }
+  const name = path.basename(String(req.params.name || ''));
+  const ext = path.extname(name).toLowerCase();
+  if (!name || name.startsWith('.') || !SCULTA_INSPECT_EXTS.has(ext)) {
+    res.status(415).json({ ok: false, error: 'Sculta chỉ kiểm tra được .glb / .obj / .stl (file .zip/.fbx/.dae hãy chuẩn hoá sang GLB bằng Blender trước).' });
+    return;
+  }
+  const file = path.join(MODELS_DIR, name);
+  if (!fs.existsSync(file)) {
+    res.status(404).json({ ok: false, error: `Không thấy model ${name} trong Tủ Model.` });
+    return;
+  }
+  const r = await runSculta(['inspect', '--json', file], { timeoutMs: 30000 });
+  let data = null;
+  try {
+    data = JSON.parse(r.stdout);
+  } catch {
+    data = null;
+  }
+  if (!data || !data.invariants) {
+    res.status(422).json({ ok: false, error: r.stderr.trim() || 'Sculta không đọc được model.' });
+    return;
+  }
+  const inv = data.invariants;
+  const height = inv.size ? Math.max(...inv.size) : 0;
+  const hints = [];
+  if (height > 20) hints.push('Model có vẻ đang ở đơn vị cm/mm (cao > 20 m) - hãy hiệu chỉnh tỉ lệ khi nạp.');
+  if (height > 0 && height < 0.2) hints.push('Model rất nhỏ (< 0.2 m) - có thể cần phóng to.');
+  if (inv.tris > 150000) hints.push('Hơn 150k tam giác - nên decimate để giữ 60 FPS.');
+  if (inv.non_manifold_edges > 0) hints.push('Có cạnh non-manifold (bình thường với nhân vật nhiều lớp quần áo; không ảnh hưởng khi chơi).');
+  res.json({
+    ok: true,
+    name,
+    unit: data.unit,
+    parts: (data.parts || []).map((p) => ({ name: p.name, tris: p.invariants?.tris, watertight: p.invariants?.watertight })),
+    summary: {
+      tris: inv.tris,
+      verts: inv.verts,
+      components: inv.components,
+      watertight: inv.watertight,
+      nonManifoldEdges: inv.non_manifold_edges,
+      size: inv.size,
+      heightMeters: Number(height.toFixed(3)),
+      surfaceArea: inv.surface_area,
+    },
+    hints,
+  });
 });
 
 app.post('/api/launcher/play', async (req, res) => {

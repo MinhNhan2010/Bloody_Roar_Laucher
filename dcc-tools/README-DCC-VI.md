@@ -21,3 +21,25 @@ Bloody Roar 5-in-1 Launcher hỗ trợ trực tiếp định dạng **`.GLB` / `
 3. **Đặt Tên & Nạp Vào Game**:
    - Đặt tên file theo nhân vật & dạng để tự phân loại: ví dụ `Yugo_Human.glb`, `Yugo_Beast.fbx`, `Alice_Rabbit_3dsmax.fbx`, `Long_Tiger_Maya.glb`.
    - Kéo thả trực tiếp vào **Tủ Model 3D** hoặc chép vào thư mục `models\` của Launcher.
+
+## 3. Model Thực Tế Tích Hợp Sẵn (Blender 4.2 + MPFB2 / MakeHuman)
+- 50 model (25 đấu sĩ × Người/Thú) trong `public/models/realistic/` được dựng tự động bằng `scripts/blender_mpfb_realistic.py`: thân người thật (MakeHuman), da/tóc/mắt/quần áo CC0, đầu thú từ morph target (sói, hổ, sư tử, thỏ, gấu...), lông nướng (bake) bằng Cycles, móng, đuôi, cánh.
+- Đây là **thiết kế gốc lấy cảm hứng** từ màu sắc/vóc dáng của từng nhân vật, **không phải** bản sao model chính thức của game.
+- Tự dựng lại (cần Blender 4.2+ có cài extension MPFB 2 và các asset pack):
+  ```
+  node scripts/export-fighter-profiles-json.mjs fighters.json
+  blender --background --python scripts/blender_mpfb_realistic.py -- fighters.json public/models/realistic
+  ```
+- Trong **Tủ Model 3D → Kiểu Model Tích Hợp** có thể chuyển **Model Thực Tế / Stylized**. Thứ tự ưu tiên: model bạn tự nhập > Thực tế > Stylized > khung thủ tục.
+
+## 4. Dùng Model Gốc Từ Đĩa Game CỦA BẠN (BYOD)
+> Launcher **không** kèm ROM/ISO/BIOS hay model trích xuất từ game. Chỉ dùng đĩa/ISO bạn sở hữu hợp pháp.
+
+1. **Trích xuất**: dùng công cụ như *Noesis* (hoặc plugin tương ứng) mở file dữ liệu nhân vật trong đĩa của bạn → xuất `.dae`, `.fbx`, `.obj` hoặc `.gltf` (kèm texture `.png/.tga`).
+2. **Chuẩn hoá bằng Blender** (tải nút **"Script Chuẩn Hoá (.py)"** trong Tủ Model 3D, file `blender_byod_normalize.py`):
+   ```
+   blender --background --python blender_byod_normalize.py -- <thư_mục_trích_xuất> <thư_mục_đầu_ra>
+   ```
+   Script tự xoay trục Y-up, chuẩn chiều cao 1.80 m, đổi tên xương sang `BR_*` (hoặc thêm khung nếu thiếu), đoán đấu sĩ/dạng theo tên file & thư mục và xuất `<id>_<human|beast>_byod.glb`.
+3. **Nạp vào Launcher**: trong **Tủ Model 3D → Nhập Model Gốc Từ Đĩa Game Của Bạn**, dán đường dẫn thư mục (VD `D:\BloodyRoar\extracted`) rồi bấm **"Nhập Thư Mục Model Gốc"**. Launcher quét tới 4 cấp thư mục con, nhận tên đấu sĩ theo tên file *hoặc* tên thư mục cha (VD `Yugo\beast\body.dae`), tự đóng gói `.dae/.obj/.gltf` kèm texture cùng thư mục thành `.zip`.
+4. Mẹo đặt tên: `yugo_human`, `alice_beast`, thư mục `Long/Tiger/...` đều được nhận diện.

@@ -11,7 +11,13 @@
     "desktop": "node desktop/launcher.mjs",
     "package:portable": "node scripts/package-portable.mjs",
     "dcc:blender": "node scripts/export-fighter-profiles-json.mjs /tmp/br_fighter_profiles.json && blender --background --python scripts/blender_generate_characters.py -- /tmp/br_fighter_profiles.json public/models/dcc",
-    "test": "node tests/verify.mjs"
+    "test": "node tests/verify.mjs",
+    "dcc:realistic": "node scripts/export-fighter-profiles-json.mjs /tmp/br_fighter_profiles.json && blender --background --python scripts/blender_mpfb_realistic.py -- /tmp/br_fighter_profiles.json public/models/realistic && node scripts/merge-realistic-manifest.mjs",
+    "dcc:realistic:previews": "blender --background --python scripts/blender_render_previews.py -- public/models/realistic public/models/realistic/previews 512 && python3 scripts/build_preview_contact_sheet.py public/models/realistic/previews",
+    "arena:sculta": "node scripts/build-sculta-props.mjs",
+    "accessories:sculta": "node scripts/build-accessories.mjs",
+    "motion:build": "node scripts/build-motion-library.mjs",
+    "motion:sheet": "node scripts/build-motion-library.mjs --preview /tmp/br_moves_preview.glb && blender --background --python scripts/blender_render_motion_sheet.py -- /tmp/br_moves_preview.glb /tmp/motionsheet 300 && python3 scripts/build_motion_sheet.py /tmp/motionsheet public/models/motion/previews/motion_sheet.jpg"
   },
   "dependencies": {
     "express": "^4.21.2",

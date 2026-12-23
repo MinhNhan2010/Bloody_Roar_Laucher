@@ -1,0 +1,26 @@
+{
+  "generator": "sculta 0.4.7 (GPL-3.0 tool; generated geometry belongs to this project)",
+  "props": [
+    {
+      "stage": "stage_cage",
+      "glb": "/models/arena/stage_cage.glb",
+      "preview": "/models/arena/previews/stage_cage.png",
+      "bytes": 79500,
+      "summary": "OK [64.48ms] parts=1 insts=31"
+    },
+    {
+      "stage": "stage_shrine",
+      "glb": "/models/arena/stage_shrine.glb",
+      "preview": "/models/arena/previews/stage_shrine.png",
+      "bytes": 58804,
+      "summary": "OK [15.51ms] parts=8 insts=21"
+    },
+    {
+      "stage": "stage_tylon",
+      "glb": "/models/arena/stage_tylon.glb",
+      "preview": "/models/arena/previews/stage_tylon.png",
+      "bytes": 71296,
+      "summary": "OK [14.22ms] parts=2 insts=26"
+    }
+  ]
+}

@@ -336,7 +336,7 @@ fs.writeFileSync(
   zipSync({ 'rom.u1': new Uint8Array([0x50, 0x4b, 0x01, 0x02]) })
 );
 
-const testPort = 18080;
+const testPort = Number(process.env.TEST_PORT) || 18980;
 const serverProc = spawn(process.execPath, ['server.js'], {
   env: {
     ...process.env,
@@ -345,6 +345,7 @@ const serverProc = spawn(process.execPath, ['server.js'], {
     BR_MODELS_DIR: tmpModelsDir,
     BR_GAMES_DIR: tmpGamesDir,
     BR_RUNTIMES_DIR: tmpRuntimesDir,
+    SCULTA_BIN: '',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -766,6 +767,7 @@ try {
     'blender_zoanthrope_rig.py',
     'maya_zoanthrope_rig.py',
     '3dsmax_zoanthrope_rig.ms',
+    'blender_byod_normalize.py',
     'README-DCC-VI.md',
   ]) {
     const dccResp = await fetch(`http://127.0.0.1:${testPort}/api/dcc/script/${scriptName}`);
@@ -774,9 +776,56 @@ try {
     assert.ok(bodyText.includes('BR_Hips'), `Expected BR_Hips in ${scriptName}`);
   }
 
+  // BYOD: import a folder of user-extracted models (recursive, folder-name inference, auto-zip sidecars)
+  const tmpByodDir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-byod-'));
+  try {
+    fs.mkdirSync(path.join(tmpByodDir, 'Yugo', 'beast'), { recursive: true });
+    fs.writeFileSync(path.join(tmpByodDir, 'Yugo', 'beast', 'body.obj'), 'mtllib body.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n');
+    fs.writeFileSync(path.join(tmpByodDir, 'Yugo', 'beast', 'body.mtl'), 'newmtl fur\nmap_Kd fur.png\n');
+    fs.writeFileSync(path.join(tmpByodDir, 'Yugo', 'beast', 'fur.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    fs.copyFileSync(path.resolve('public', 'models', 'dcc', 'alice_human.glb'), path.join(tmpByodDir, 'alice_human.glb'));
+    fs.writeFileSync(path.join(tmpByodDir, 'random_prop.obj'), 'v 0 0 0\n');
+    const byodResp = await fetch(`http://127.0.0.1:${testPort}/api/models/import-folder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ directory: tmpByodDir }),
+    });
+    assert.equal(byodResp.status, 200);
+    const byod = await byodResp.json();
+    assert.equal(byod.ok, true);
+    assert.equal(byod.importedCount, 2, JSON.stringify(byod));
+    const yugoBeast = byod.imported.find((x) => x.fighterId === 'yugo');
+    assert.ok(yugoBeast && yugoBeast.form === 'beast' && yugoBeast.fileName.endsWith('.zip'));
+    const zipped = unzipSync(new Uint8Array(fs.readFileSync(path.join(tmpModelsDir, yugoBeast.fileName))));
+    assert.ok(zipped['body.obj'] && zipped['body.mtl'] && zipped['fur.png'], 'BYOD zip must bundle sidecar textures');
+    assert.ok(byod.imported.some((x) => x.fighterId === 'alice' && x.form === 'human'));
+    assert.equal(byod.skipped.length, 1);
+    const badResp = await fetch(`http://127.0.0.1:${testPort}/api/models/import-folder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ directory: path.join(tmpByodDir, 'missing') }),
+    });
+    assert.equal(badResp.status, 404);
+  } finally {
+    fs.rmSync(tmpByodDir, { recursive: true, force: true });
+  }
+
+  const scStatusResp = await fetch(`http://127.0.0.1:${testPort}/api/sculta/status`);
+  assert.equal(scStatusResp.status, 200);
+  const scStatus = await scStatusResp.json();
+  assert.equal(scStatus.ok, true);
+  assert.equal(scStatus.pinnedVersion, '0.4.7');
+  assert.equal(scStatus.installed, false);
+  const scEval412 = await fetch(`http://127.0.0.1:${testPort}/api/sculta/eval`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source: 'p = box(1,1,1)' }),
+  });
+  assert.equal(scEval412.status, 412);
+
   host.ws.close();
   guest.ws.close();
-  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace, Launcher/Gym APIs, Batch Models, DCC Scripts & Portable ZIP passed.');
+  console.log('✓ WebSocket Lobby, Netplay Gate, Room CPU/Challenger Bot, Human Replace, Launcher/Gym/Sculta APIs, Batch Models, DCC Scripts & Portable ZIP passed.');
 } finally {
   serverProc.kill('SIGTERM');
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
@@ -803,8 +852,26 @@ console.log('4. Testing 3D Profiles, 50 Blender GLBs, 25 Fighters Roster, FBX In
       assert.ok(jsonChunk.includes('BR_Hips'), `Missing BR_Hips node in ${glbPath}`);
       assert.ok(jsonChunk.includes('BR_Torso'), `Missing BR_Torso node in ${glbPath}`);
       assert.ok(jsonChunk.includes('BR_Head'), `Missing BR_Head node in ${glbPath}`);
+
+      // Realistic MPFB set: skinned, webp textures, identity rest rotations on BR_* bones
+      const realPath = path.resolve('public', 'models', 'realistic', `${f.id}_${form}.glb`);
+      assert.ok(fs.existsSync(realPath), `Missing realistic GLB asset ${realPath}`);
+      const rbuf = fs.readFileSync(realPath);
+      assert.equal(rbuf.toString('ascii', 0, 4), 'glTF', `Invalid glTF magic in ${realPath}`);
+      assert.ok(rbuf.byteLength < 2.5 * 1024 * 1024, `Realistic GLB too large: ${realPath}`);
+      const rjson = JSON.parse(rbuf.toString('utf8', 20, 20 + rbuf.readUInt32LE(12)));
+      assert.ok((rjson.skins || []).length >= 1, `Expected skin in ${realPath}`);
+      for (const jn of ['BR_Hips', 'BR_Torso', 'BR_Head', 'BR_ShoulderL', 'BR_ElbowR', 'BR_KneeL']) {
+        const node = rjson.nodes.find((n) => n.name === jn);
+        assert.ok(node, `Missing ${jn} in ${realPath}`);
+        assert.ok(!node.rotation || Math.abs(node.rotation[3]) > 0.9999, `${jn} rest must be identity in ${realPath}`);
+      }
+      assert.ok((rjson.images || []).length > 0 && rjson.images.every((im) => im.mimeType === 'image/webp'), `Expected webp textures in ${realPath}`);
     }
   }
+  const realManifest = JSON.parse(fs.readFileSync(path.resolve('public', 'models', 'realistic', 'manifest.json'), 'utf8'));
+  assert.equal(realManifest.count, 50);
+  assert.ok(fs.existsSync(path.resolve('public', 'models', 'realistic', 'CREDITS.md')));
   assert.equal(getFightersForGame('br1').length, 9);
   assert.equal(getFightersForGame('br2').length, 11);
   assert.equal(getFightersForGame('br3').length, 14);
@@ -874,5 +941,40 @@ console.log('4. Testing 3D Profiles, 50 Blender GLBs, 25 Fighters Roster, FBX In
   assert.equal(m.phase, 'roundEnd');
   assert.equal(m.endReason, 'RING OUT!');
   assert.equal(m.p1Wins, 1);
+
+  // Sculta Arena Stage Props
+  const arenaManifest = JSON.parse(fs.readFileSync(path.resolve('public', 'models', 'arena', 'manifest.json'), 'utf8'));
+  assert.equal((arenaManifest.props || []).length, 3, 'Expected 3 Sculta arena stage GLBs');
+  for (const st of ['stage_cage.glb', 'stage_shrine.glb', 'stage_tylon.glb']) {
+    const p = path.resolve('public', 'models', 'arena', st);
+    assert.ok(fs.existsSync(p), `Missing arena GLB ${p}`);
+    assert.equal(fs.readFileSync(p).toString('ascii', 0, 4), 'glTF');
+  }
+
+  // Spec-driven 18-clip FK Motion Library + QA Gate
+  const motionLib = JSON.parse(fs.readFileSync(path.resolve('public', 'models', 'motion', 'br_motion_library.json'), 'utf8'));
+  assert.equal(Object.keys(motionLib.clips || {}).length, 18, 'Expected 18 clips in motion library');
+  const qaReport = JSON.parse(fs.readFileSync(path.resolve('public', 'models', 'motion', 'qa_report.json'), 'utf8'));
+  const bakeFailures = (qaReport.results || []).filter((r) => r.rig === 'yugo_human' && !r.ok).length;
+  assert.equal(bakeFailures, 0, 'Expected 0 bake-rig failures in motion QA report');
+
+  // 50 Sculta Signature Accessory GLBs with top-level BR_* bone nodes
+  const accManifest = JSON.parse(fs.readFileSync(path.resolve('public', 'models', 'accessories', 'manifest.json'), 'utf8'));
+  assert.equal((accManifest.items || []).length, 50, 'Expected 50 fighter accessory sets');
+  for (const f of KUMITE_FIGHTERS) {
+    for (const form of ['human', 'beast']) {
+      const accPath = path.resolve('public', 'models', 'accessories', `${f.id}_${form}.glb`);
+      assert.ok(fs.existsSync(accPath), `Missing accessory GLB ${accPath}`);
+      const abuf = fs.readFileSync(accPath);
+      assert.equal(abuf.toString('ascii', 0, 4), 'glTF');
+      const ajson = JSON.parse(abuf.toString('utf8', 20, 20 + abuf.readUInt32LE(12)));
+      const rootIndices = ajson.scenes?.[0]?.nodes || [];
+      assert.ok(rootIndices.length >= 1, `Expected >=1 root bone node in ${accPath}`);
+      for (const idx of rootIndices) {
+        const nm = ajson.nodes?.[idx]?.name || '';
+        assert.ok(nm.startsWith('BR_'), `Expected top-level BR_* node in ${accPath}, got ${nm}`);
+      }
+    }
+  }
 }
-console.log('✓ 3D Profiles, 25 Fighters Roster & 60Hz Kumite Engine passed.');
+console.log('✓ 3D Profiles, 50 Realistic GLBs, Sculta Arena & Accessories, 18-Clip FK Motion Library & 60Hz Kumite Engine passed.');

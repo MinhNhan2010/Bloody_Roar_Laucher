@@ -1,0 +1,596 @@
+{
+ "generator": "sculta 0.4.7 via scripts/build-accessories.mjs",
+ "attach": "top-level node name = BR_* bone; children are bone-local",
+ "items": [
+  {
+   "id": "yugo",
+   "form": "human",
+   "glb": "/models/accessories/yugo_human.glb",
+   "pieces": [
+    "band",
+    "dogtags",
+    "belt"
+   ],
+   "parts": 7,
+   "bytes": 50716
+  },
+  {
+   "id": "yugo",
+   "form": "beast",
+   "glb": "/models/accessories/yugo_beast.glb",
+   "pieces": [
+    "band",
+    "dogtags",
+    "belt"
+   ],
+   "parts": 7,
+   "bytes": 51780
+  },
+  {
+   "id": "long",
+   "form": "human",
+   "glb": "/models/accessories/long_human.glb",
+   "pieces": [
+    "wraps",
+    "sash",
+    "wraps"
+   ],
+   "parts": 19,
+   "bytes": 184096
+  },
+  {
+   "id": "long",
+   "form": "beast",
+   "glb": "/models/accessories/long_beast.glb",
+   "pieces": [
+    "wraps",
+    "sash",
+    "wraps"
+   ],
+   "parts": 19,
+   "bytes": 184076
+  },
+  {
+   "id": "shenlong",
+   "form": "human",
+   "glb": "/models/accessories/shenlong_human.glb",
+   "pieces": [
+    "wraps",
+    "sash",
+    "wraps"
+   ],
+   "parts": 19,
+   "bytes": 184028
+  },
+  {
+   "id": "shenlong",
+   "form": "beast",
+   "glb": "/models/accessories/shenlong_beast.glb",
+   "pieces": [
+    "wraps",
+    "sash",
+    "wraps"
+   ],
+   "parts": 19,
+   "bytes": 184048
+  },
+  {
+   "id": "bakuryu",
+   "form": "human",
+   "glb": "/models/accessories/bakuryu_human.glb",
+   "pieces": [
+    "mask",
+    "gauntlet",
+    "sash",
+    "pouch"
+   ],
+   "parts": 7,
+   "bytes": 53248
+  },
+  {
+   "id": "bakuryu",
+   "form": "beast",
+   "glb": "/models/accessories/bakuryu_beast.glb",
+   "pieces": [
+    "gauntlet",
+    "sash",
+    "pouch"
+   ],
+   "parts": 6,
+   "bytes": 39448
+  },
+  {
+   "id": "uriko",
+   "form": "human",
+   "glb": "/models/accessories/uriko_human.glb",
+   "pieces": [
+    "hairbow",
+    "bowtie",
+    "band"
+   ],
+   "parts": 11,
+   "bytes": 40804
+  },
+  {
+   "id": "uriko",
+   "form": "beast",
+   "glb": "/models/accessories/uriko_beast.glb",
+   "pieces": [
+    "bowtie",
+    "band"
+   ],
+   "parts": 5,
+   "bytes": 30576
+  },
+  {
+   "id": "stun",
+   "form": "human",
+   "glb": "/models/accessories/stun_human.glb",
+   "pieces": [
+    "visor",
+    "gauntlet",
+    "belt"
+   ],
+   "parts": 8,
+   "bytes": 56792
+  },
+  {
+   "id": "stun",
+   "form": "beast",
+   "glb": "/models/accessories/stun_beast.glb",
+   "pieces": [
+    "gauntlet",
+    "belt"
+   ],
+   "parts": 6,
+   "bytes": 37800
+  },
+  {
+   "id": "xion",
+   "form": "human",
+   "glb": "/models/accessories/xion_human.glb",
+   "pieces": [
+    "glasses",
+    "choker",
+    "chainbelt"
+   ],
+   "parts": 43,
+   "bytes": 62020
+  },
+  {
+   "id": "xion",
+   "form": "beast",
+   "glb": "/models/accessories/xion_beast.glb",
+   "pieces": [
+    "choker",
+    "chainbelt"
+   ],
+   "parts": 38,
+   "bytes": 40428
+  },
+  {
+   "id": "cronos",
+   "form": "human",
+   "glb": "/models/accessories/cronos_human.glb",
+   "pieces": [
+    "circlet",
+    "pauldron",
+    "band"
+   ],
+   "parts": 7,
+   "bytes": 65108
+  },
+  {
+   "id": "cronos",
+   "form": "beast",
+   "glb": "/models/accessories/cronos_beast.glb",
+   "pieces": [
+    "circlet",
+    "pauldron",
+    "band"
+   ],
+   "parts": 7,
+   "bytes": 52976
+  },
+  {
+   "id": "reiji",
+   "form": "human",
+   "glb": "/models/accessories/reiji_human.glb",
+   "pieces": [
+    "scarf",
+    "belt",
+    "earrings"
+   ],
+   "parts": 6,
+   "bytes": 35776
+  },
+  {
+   "id": "reiji",
+   "form": "beast",
+   "glb": "/models/accessories/reiji_beast.glb",
+   "pieces": [
+    "scarf",
+    "belt"
+   ],
+   "parts": 5,
+   "bytes": 29056
+  },
+  {
+   "id": "gado",
+   "form": "human",
+   "glb": "/models/accessories/gado_human.glb",
+   "pieces": [
+    "beret",
+    "dogtags",
+    "belt",
+    "pouch"
+   ],
+   "parts": 8,
+   "bytes": 54380
+  },
+  {
+   "id": "gado",
+   "form": "beast",
+   "glb": "/models/accessories/gado_beast.glb",
+   "pieces": [
+    "dogtags",
+    "belt",
+    "pouch"
+   ],
+   "parts": 6,
+   "bytes": 33164
+  },
+  {
+   "id": "alice",
+   "form": "human",
+   "glb": "/models/accessories/alice_human.glb",
+   "pieces": [
+    "cap_nurse",
+    "choker",
+    "band"
+   ],
+   "parts": 5,
+   "bytes": 37428
+  },
+  {
+   "id": "alice",
+   "form": "beast",
+   "glb": "/models/accessories/alice_beast.glb",
+   "pieces": [
+    "choker",
+    "band"
+   ],
+   "parts": 3,
+   "bytes": 32120
+  },
+  {
+   "id": "shina",
+   "form": "human",
+   "glb": "/models/accessories/shina_human.glb",
+   "pieces": [
+    "headband",
+    "sheath",
+    "gauntlet",
+    "dogtags"
+   ],
+   "parts": 13,
+   "bytes": 72636
+  },
+  {
+   "id": "shina",
+   "form": "beast",
+   "glb": "/models/accessories/shina_beast.glb",
+   "pieces": [
+    "headband",
+    "sheath",
+    "gauntlet",
+    "dogtags"
+   ],
+   "parts": 13,
+   "bytes": 73196
+  },
+  {
+   "id": "busuzima",
+   "form": "human",
+   "glb": "/models/accessories/busuzima_human.glb",
+   "pieces": [
+    "glasses",
+    "wraps",
+    "choker"
+   ],
+   "parts": 17,
+   "bytes": 133900
+  },
+  {
+   "id": "busuzima",
+   "form": "beast",
+   "glb": "/models/accessories/busuzima_beast.glb",
+   "pieces": [
+    "wraps",
+    "choker"
+   ],
+   "parts": 9,
+   "bytes": 94708
+  },
+  {
+   "id": "ganesha",
+   "form": "human",
+   "glb": "/models/accessories/ganesha_human.glb",
+   "pieces": [
+    "turban",
+    "band",
+    "necklace",
+    "sash"
+   ],
+   "parts": 22,
+   "bytes": 91076
+  },
+  {
+   "id": "ganesha",
+   "form": "beast",
+   "glb": "/models/accessories/ganesha_beast.glb",
+   "pieces": [
+    "band",
+    "necklace",
+    "sash"
+   ],
+   "parts": 20,
+   "bytes": 43460
+  },
+  {
+   "id": "fang",
+   "form": "human",
+   "glb": "/models/accessories/fang_human.glb",
+   "pieces": [
+    "headband",
+    "band",
+    "sash"
+   ],
+   "parts": 6,
+   "bytes": 48784
+  },
+  {
+   "id": "fang",
+   "form": "beast",
+   "glb": "/models/accessories/fang_beast.glb",
+   "pieces": [
+    "headband",
+    "band",
+    "sash"
+   ],
+   "parts": 6,
+   "bytes": 48792
+  },
+  {
+   "id": "uranus",
+   "form": "human",
+   "glb": "/models/accessories/uranus_human.glb",
+   "pieces": [
+    "helmet",
+    "pauldron",
+    "gauntlet"
+   ],
+   "parts": 9,
+   "bytes": 77756
+  },
+  {
+   "id": "uranus",
+   "form": "beast",
+   "glb": "/models/accessories/uranus_beast.glb",
+   "pieces": [
+    "pauldron",
+    "gauntlet"
+   ],
+   "parts": 6,
+   "bytes": 38132
+  },
+  {
+   "id": "nagi",
+   "form": "human",
+   "glb": "/models/accessories/nagi_human.glb",
+   "pieces": [
+    "circlet",
+    "band",
+    "choker"
+   ],
+   "parts": 7,
+   "bytes": 57372
+  },
+  {
+   "id": "nagi",
+   "form": "beast",
+   "glb": "/models/accessories/nagi_beast.glb",
+   "pieces": [
+    "circlet",
+    "band",
+    "choker"
+   ],
+   "parts": 7,
+   "bytes": 57400
+  },
+  {
+   "id": "jenny",
+   "form": "human",
+   "glb": "/models/accessories/jenny_human.glb",
+   "pieces": [
+    "glasses",
+    "choker",
+    "earrings",
+    "belt"
+   ],
+   "parts": 10,
+   "bytes": 60648
+  },
+  {
+   "id": "jenny",
+   "form": "beast",
+   "glb": "/models/accessories/jenny_beast.glb",
+   "pieces": [
+    "choker",
+    "belt"
+   ],
+   "parts": 3,
+   "bytes": 23632
+  },
+  {
+   "id": "kohryu",
+   "form": "human",
+   "glb": "/models/accessories/kohryu_human.glb",
+   "pieces": [
+    "helmet",
+    "pauldron",
+    "gauntlet"
+   ],
+   "parts": 9,
+   "bytes": 80952
+  },
+  {
+   "id": "kohryu",
+   "form": "beast",
+   "glb": "/models/accessories/kohryu_beast.glb",
+   "pieces": [
+    "pauldron",
+    "gauntlet"
+   ],
+   "parts": 6,
+   "bytes": 38248
+  },
+  {
+   "id": "bakuryu1",
+   "form": "human",
+   "glb": "/models/accessories/bakuryu1_human.glb",
+   "pieces": [
+    "mask",
+    "gauntlet",
+    "sash"
+   ],
+   "parts": 12,
+   "bytes": 49248
+  },
+  {
+   "id": "bakuryu1",
+   "form": "beast",
+   "glb": "/models/accessories/bakuryu1_beast.glb",
+   "pieces": [
+    "gauntlet",
+    "sash"
+   ],
+   "parts": 11,
+   "bytes": 38624
+  },
+  {
+   "id": "fox",
+   "form": "human",
+   "glb": "/models/accessories/fox_human.glb",
+   "pieces": [
+    "earrings",
+    "choker",
+    "belt"
+   ],
+   "parts": 6,
+   "bytes": 45836
+  },
+  {
+   "id": "fox",
+   "form": "beast",
+   "glb": "/models/accessories/fox_beast.glb",
+   "pieces": [
+    "choker",
+    "belt"
+   ],
+   "parts": 4,
+   "bytes": 30288
+  },
+  {
+   "id": "mitsuko",
+   "form": "human",
+   "glb": "/models/accessories/mitsuko_human.glb",
+   "pieces": [
+    "hairpin",
+    "sash"
+   ],
+   "parts": 9,
+   "bytes": 26800
+  },
+  {
+   "id": "mitsuko",
+   "form": "beast",
+   "glb": "/models/accessories/mitsuko_beast.glb",
+   "pieces": [
+    "sash"
+   ],
+   "parts": 2,
+   "bytes": 14324
+  },
+  {
+   "id": "greg",
+   "form": "human",
+   "glb": "/models/accessories/greg_human.glb",
+   "pieces": [
+    "bowler",
+    "bowtie",
+    "belt"
+   ],
+   "parts": 8,
+   "bytes": 44576
+  },
+  {
+   "id": "greg",
+   "form": "beast",
+   "glb": "/models/accessories/greg_beast.glb",
+   "pieces": [
+    "bowtie",
+    "belt"
+   ],
+   "parts": 5,
+   "bytes": 22072
+  },
+  {
+   "id": "mana",
+   "form": "human",
+   "glb": "/models/accessories/mana_human.glb",
+   "pieces": [
+    "hairbow",
+    "sash",
+    "necklace"
+   ],
+   "parts": 37,
+   "bytes": 41204
+  },
+  {
+   "id": "mana",
+   "form": "beast",
+   "glb": "/models/accessories/mana_beast.glb",
+   "pieces": [
+    "sash",
+    "necklace"
+   ],
+   "parts": 26,
+   "bytes": 28912
+  },
+  {
+   "id": "ryoho",
+   "form": "human",
+   "glb": "/models/accessories/ryoho_human.glb",
+   "pieces": [
+    "necklace",
+    "headband",
+    "wraps"
+   ],
+   "parts": 25,
+   "bytes": 105468
+  },
+  {
+   "id": "ryoho",
+   "form": "beast",
+   "glb": "/models/accessories/ryoho_beast.glb",
+   "pieces": [
+    "necklace",
+    "headband",
+    "wraps"
+   ],
+   "parts": 23,
+   "bytes": 105052
+  }
+ ]
+}

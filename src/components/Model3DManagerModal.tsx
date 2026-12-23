@@ -27,11 +27,16 @@ import {
   SketchfabImportError,
   ensureCustomModelsInitialized,
   exportObjectToGlbArrayBuffer,
+  getAccessoriesEnabled,
+  getBuiltInModelStyle,
   getCustomModelEntry,
   importBatchModelFiles,
+  importOriginalModelFolder,
   importFromSketchfabApi,
   listCustomModelRecords,
   removeCustomModel,
+  setAccessoriesEnabled,
+  setBuiltInModelStyle,
   subscribeCustomModels,
   syncModelsFromLocalDownloads,
   updateCustomModelCalibration,
@@ -42,6 +47,12 @@ import {
   disposeObject3D,
   poseFighterSlot3D,
 } from '../lib/kumite3dBuilder';
+import {
+  MotionStyle,
+  ensureMotionLibrary,
+  getMotionStyle,
+  setMotionStyle,
+} from '../lib/kumite3dMotion';
 
 interface Model3DManagerModalProps {
   isOpen: boolean;
@@ -79,6 +90,27 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   const [recordsTick, setRecordsTick] = useState(0);
   const [uploadStatus, setUploadStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [busyImport, setBusyImport] = useState(false);
+  const [byodFolder, setByodFolder] = useState<string>('');
+  const [modelStyle, setModelStyle] = useState(getBuiltInModelStyle());
+  const [motionStyle, setMotionStyleState] = useState<MotionStyle>(getMotionStyle());
+  const [accessoriesOn, setAccessoriesOn] = useState<boolean>(getAccessoriesEnabled());
+  const [serverModelFiles, setServerModelFiles] = useState<
+    Array<{ name: string; sizeBytes: number; fighterId?: string; form?: string }>
+  >([]);
+  const [scultaInspectBusy, setScultaInspectBusy] = useState<string | null>(null);
+  const [scultaInspectError, setScultaInspectError] = useState<string | null>(null);
+  const [scultaInspectResult, setScultaInspectResult] = useState<{
+    name: string;
+    summary: {
+      tris: number;
+      verts: number;
+      components: number;
+      watertight: boolean;
+      nonManifoldEdges: number;
+      heightMeters: number;
+    };
+    hints: string[];
+  } | null>(null);
 
   const [previewTab, setPreviewTab] = useState<'local' | 'sketchfab'>('local');
   const [activeEmbedUrl, setActiveEmbedUrl] = useState<string>('');
@@ -102,6 +134,18 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     pitch: 0.25,
   });
 
+  const refreshServerModelsList = async () => {
+    try {
+      const resp = await fetch('/api/models');
+      if (resp.ok) {
+        const data = await resp.json();
+        setServerModelFiles(Array.isArray(data?.files) ? data.files : []);
+      }
+    } catch {
+      // ignore offline
+    }
+  };
+
   useEffect(() => {
     if (isOpen && initialFighterId) {
       setSelectedFighterId(initialFighterId === 'bakuryu2' ? 'bakuryu' : initialFighterId);
@@ -111,6 +155,8 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     ensureCustomModelsInitialized().catch(() => {});
+    void ensureMotionLibrary();
+    void refreshServerModelsList();
     const unsub = subscribeCustomModels(() => setRecordsTick((n) => n + 1));
     return unsub;
   }, [isOpen]);
@@ -264,12 +310,37 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
       disposeObject3D(scene);
       renderer.dispose();
     };
-  }, [isOpen, previewTab, cleanFighterId, selectedForm, poseMode, autoRotate, recordsTick]);
+  }, [isOpen, previewTab, cleanFighterId, selectedForm, poseMode, autoRotate, recordsTick, motionStyle, accessoriesOn]);
 
   if (!isOpen) return null;
 
   const customRecordsCount = listCustomModelRecords().length;
   const wikiRef = getFighterWikiRef(cleanFighterId);
+  const inspectableServerFiles = serverModelFiles.filter((f) =>
+    /\.(glb|obj|stl)$/i.test(f.name)
+  );
+
+  const handleScultaInspect = async (fileName: string) => {
+    setScultaInspectBusy(fileName);
+    setScultaInspectError(null);
+    try {
+      const resp = await fetch(`/api/sculta/inspect/${encodeURIComponent(fileName)}`);
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        setScultaInspectError(data.error || 'Không kiểm tra được model bằng Sculta.');
+        return;
+      }
+      setScultaInspectResult({
+        name: data.name,
+        summary: data.summary,
+        hints: data.hints || [],
+      });
+    } catch (err) {
+      setScultaInspectError(err instanceof Error ? err.message : 'Lỗi gọi Sculta Inspect.');
+    } finally {
+      setScultaInspectBusy(null);
+    }
+  };
 
   const handleFileUpload = async (fileList?: FileList | null) => {
     const files = fileList ? Array.from(fileList) : [];
@@ -279,6 +350,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     try {
       const res = await importBatchModelFiles(files, cleanFighterId, selectedForm);
       setPreviewTab('local');
+      void refreshServerModelsList();
       setUploadStatus({
         ok: true,
         msg: `Đã nạp ${res.totalFiles} gói model (${res.importedSlots} slot Human/Beast) cho ${res.fightersUpdated.join(', ')} và lưu vào thư mục models\\!`,
@@ -293,11 +365,37 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     }
   };
 
+  const handleImportOriginalFolder = async () => {
+    if (!byodFolder.trim()) {
+      setUploadStatus({ ok: false, msg: 'Hãy dán đường dẫn thư mục chứa model gốc bạn đã trích xuất từ đĩa game của mình.' });
+      return;
+    }
+    setBusyImport(true);
+    setUploadStatus(null);
+    try {
+      const res = await importOriginalModelFolder(byodFolder.trim());
+      setPreviewTab('local');
+      void refreshServerModelsList();
+      setUploadStatus({
+        ok: res.importedCount > 0,
+        msg:
+          res.importedCount > 0
+            ? `Đã nhập ${res.importedCount}/${res.scanned} model gốc từ ${res.directory} (${res.imported.map((x) => `${x.fighterId}:${x.form}`).join(', ')}).${res.skipped.length ? ` Bỏ qua ${res.skipped.length} file không nhận ra tên đấu sĩ.` : ''}`
+            : `Đã quét ${res.scanned} file trong ${res.directory} nhưng chưa nhận ra đấu sĩ nào. Hãy đặt tên file/thư mục theo dạng yugo_human, alice_beast...`,
+      });
+    } catch (err) {
+      setUploadStatus({ ok: false, msg: err instanceof Error ? err.message : 'Lỗi nhập thư mục model gốc.' });
+    } finally {
+      setBusyImport(false);
+    }
+  };
+
   const handleSyncDownloadsModels = async () => {
     setBusyImport(true);
     setUploadStatus(null);
     try {
       const res = await syncModelsFromLocalDownloads();
+      void refreshServerModelsList();
       if (res.importedCount > 0) {
         setPreviewTab('local');
         setUploadStatus({
@@ -611,12 +709,205 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
               )}
             </div>
 
+            <div className="panel" style={{ padding: 12, marginTop: 10 }} id="panel-model-style">
+              <div className="spec-label" style={{ marginBottom: 6 }}>
+                Kiểu Model Tích Hợp &amp; Phụ Kiện Cá Nhân
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                <b>Thực tế</b>: 50 model người/thú dựng bằng Blender + MakeHuman kèm 50 bộ phụ kiện cá nhân Sculta gắn xương <code>BR_*</code>. <b>Stylized</b>: bản khối cũ nhẹ hơn. Model gốc bạn tự nhập luôn được ưu tiên.
+              </div>
+              <div className="btn-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  id="btn-style-realistic"
+                  className={`btn btn-sm ${modelStyle === 'realistic' ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setBuiltInModelStyle('realistic');
+                    setModelStyle('realistic');
+                  }}
+                >
+                  Model Thực Tế
+                </button>
+                <button
+                  type="button"
+                  id="btn-style-stylized"
+                  className={`btn btn-sm ${modelStyle === 'stylized' ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setBuiltInModelStyle('stylized');
+                    setModelStyle('stylized');
+                  }}
+                >
+                  Stylized
+                </button>
+                <button
+                  type="button"
+                  id="btn-accessories-on"
+                  className={`btn btn-sm ${accessoriesOn ? 'btn-emerald' : ''}`}
+                  disabled={modelStyle !== 'realistic'}
+                  onClick={() => {
+                    setAccessoriesEnabled(true);
+                    setAccessoriesOn(true);
+                  }}
+                >
+                  Phụ Kiện: Bật
+                </button>
+                <button
+                  type="button"
+                  id="btn-accessories-off"
+                  className={`btn btn-sm ${!accessoriesOn ? 'btn-primary' : ''}`}
+                  disabled={modelStyle !== 'realistic'}
+                  onClick={() => {
+                    setAccessoriesEnabled(false);
+                    setAccessoriesOn(false);
+                  }}
+                >
+                  Phụ Kiện: Tắt
+                </button>
+              </div>
+
+              <div className="spec-label" style={{ marginTop: 10, marginBottom: 4 }}>
+                Bộ Chuyển Động Đấu Sĩ (FK Motion Library)
+              </div>
+              <div className="btn-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  id="btn-motion-library"
+                  className={`btn btn-sm ${motionStyle === 'library' ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setMotionStyle('library');
+                    setMotionStyleState('library');
+                    void ensureMotionLibrary();
+                  }}
+                >
+                  Thư Viện Chuyển Động (18 Clip FK)
+                </button>
+                <button
+                  type="button"
+                  id="btn-motion-classic"
+                  className={`btn btn-sm ${motionStyle === 'classic' ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setMotionStyle('classic');
+                    setMotionStyleState('classic');
+                  }}
+                >
+                  Cổ Điển
+                </button>
+              </div>
+            </div>
+
+            <div className="panel" style={{ padding: 12, marginTop: 10 }} id="panel-byod-import">
+              <div className="spec-label" style={{ marginBottom: 6 }}>
+                Nhập Model Gốc Từ Đĩa Game Của Bạn (BYOD) &amp; Kiểm Tra Bằng Sculta
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                Trích xuất model từ đĩa/ISO bạn sở hữu (VD: Noesis → .dae/.fbx/.obj), chạy script chuẩn hoá Blender, rồi dán đường dẫn thư mục bên dưới. Launcher tự quét thư mục con, nhận tên đấu sĩ theo tên file/thư mục và đóng gói kèm texture.
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <input
+                  id="byod-folder-input"
+                  type="text"
+                  className="input mono"
+                  style={{ flex: '1 1 260px' }}
+                  placeholder="VD: D:\\BloodyRoar\\extracted"
+                  value={byodFolder}
+                  onChange={(e) => setByodFolder(e.target.value)}
+                />
+                <button
+                  type="button"
+                  id="btn-import-byod-folder"
+                  className="btn btn-sm btn-primary"
+                  disabled={busyImport}
+                  onClick={() => void handleImportOriginalFolder()}
+                >
+                  <FolderSearch size={13} /> Nhập Thư Mục Model Gốc
+                </button>
+                <a
+                  id="btn-dl-dcc-byod"
+                  href="/api/dcc/script/blender_byod_normalize.py"
+                  download="blender_byod_normalize.py"
+                  className="btn btn-sm"
+                >
+                  Script Chuẩn Hoá (.py)
+                </a>
+                <button
+                  type="button"
+                  id="btn-refresh-byod-models"
+                  className="btn btn-sm"
+                  onClick={() => void refreshServerModelsList()}
+                >
+                  <RefreshCw size={12} /> Quét models/
+                </button>
+              </div>
+
+              {inspectableServerFiles.length > 0 && (
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 5 }}>
+                    Kiểm tra hình học bằng Sculta (<code>.glb / .obj / .stl</code> trong <code>models/</code>):
+                  </div>
+                  <div className="btn-row" style={{ gap: 5, flexWrap: 'wrap' }}>
+                    {inspectableServerFiles.slice(0, 10).map((f) => (
+                      <button
+                        key={f.name}
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={scultaInspectBusy === f.name}
+                        onClick={() => void handleScultaInspect(f.name)}
+                      >
+                        <Box size={11} />
+                        {scultaInspectBusy === f.name ? `Đang kiểm tra ${f.name}...` : `Kiểm tra ${f.name}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {scultaInspectError && (
+                <div style={{ marginTop: 8, fontSize: 11, color: '#f87171' }}>
+                  {scultaInspectError}
+                </div>
+              )}
+
+              {scultaInspectResult && (
+                <div
+                  id="sculta-inspect-card"
+                  style={{
+                    marginTop: 8,
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-subtle)',
+                    background: 'rgba(2, 6, 23, 0.55)',
+                    fontSize: 11,
+                  }}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                    Sculta Inspect: <code>{scultaInspectResult.name}</code>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                    <span className="tag">Tam giác: <strong>{scultaInspectResult.summary.tris}</strong></span>
+                    <span className="tag">Đỉnh: <strong>{scultaInspectResult.summary.verts}</strong></span>
+                    <span className="tag">Cao: <strong>{scultaInspectResult.summary.heightMeters} m</strong></span>
+                    <span className={`tag ${scultaInspectResult.summary.watertight ? 'ok' : ''}`}>
+                      Watertight: <strong>{scultaInspectResult.summary.watertight ? 'Có' : 'Không'}</strong>
+                    </span>
+                    <span className="tag">
+                      Non-manifold: <strong>{scultaInspectResult.summary.nonManifoldEdges}</strong>
+                    </span>
+                  </div>
+                  {scultaInspectResult.hints.map((hint, idx) => (
+                    <div key={idx} style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
+                      • {hint}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="panel" style={{ padding: 12, marginTop: 10 }}>
               <div className="spec-label" style={{ marginBottom: 6 }}>
                 Vẽ &amp; Chỉnh Sửa Trong Blender / Autodesk Maya / 3ds Max (.GLB &amp; .FBX)
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                Cả 25 nhân vật (50 mẫu Human/Beast) đều dựng sẵn bằng Blender 4.0 theo khung xương chuẩn 15 khớp <code>BR_*</code>. Xuất <code>.GLB</code> để điêu khắc lại hoặc tải script rig cho phần mềm 3D của bạn:
+                Cả 25 nhân vật (50 mẫu Human/Beast) đều dựng sẵn bằng Blender 4.2 + MPFB theo khung xương chuẩn 15 khớp <code>BR_*</code>. Xuất <code>.GLB</code> để điêu khắc lại hoặc tải script rig cho phần mềm 3D của bạn:
               </div>
               <div className="btn-row" style={{ flexWrap: 'wrap', gap: 6 }}>
                 <button

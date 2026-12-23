@@ -1,0 +1,35 @@
+# Bloody Roar Arena - Stage 3 "Phong Thi Nghiem Tylon" (bio-lab specimen hall)
+# Sculta-Pipe source (Z-up, metres). Sculta +Y = arena back.
+smooth(35)
+
+# --- Specimen tanks: revolved steel base + cap, glass cylinder, inner fluid, ribs ---
+_tank_base = revolve([(0, 0), (0.62, 0), (0.62, 0.18), (0.54, 0.26), (0.54, 0.42), (0, 0.42)], segs=40) | mat("lab_steel", color=(0.55, 0.58, 0.62), metallic=0.85, roughness=0.32)
+_tank_cap = revolve([(0, 3.02), (0.54, 3.02), (0.54, 3.18), (0.62, 3.26), (0.62, 3.42), (0.22, 3.56), (0, 3.56)], segs=40) | mat("lab_steel", color=(0.55, 0.58, 0.62), metallic=0.85, roughness=0.32)
+_tank_glass = cyl(0.5, 2.6, segs=40, z0=0.42) | mat("tank_glass", color=(0.7, 0.92, 0.95, 0.28), roughness=0.05, alpha=0.28, transmission=0.9, double_sided=true)
+_tank_fluid = cyl(0.44, 2.3, segs=32, z0=0.5) | mat("bio_fluid", color=(0.1, 0.85, 0.7, 0.45), roughness=0.2, alpha=0.45, emissive=(0.02, 0.35, 0.28))
+_rib = cyl(0.04, 2.6, segs=10, z0=0.42) | mat("lab_steel_dark", color=(0.22, 0.24, 0.27), metallic=0.9, roughness=0.4)
+_ribs = union([_rib | move(0.52 * c, 0.52 * s, 0) for (c, s) in [(1, 0), (0, 1), (-1, 0), (0, -1)]])
+tank_metal = inst(union([_tank_base, _tank_cap, _ribs]), at=[(x, 3.6, 0) for x in [-3.8, -1.9, 1.9, 3.8]], group="tylon/tanks", name="tank_frame")
+tank_glass = inst(_tank_glass, at=[(x, 3.6, 0) for x in [-3.8, -1.9, 1.9, 3.8]], group="tylon/tanks", name="tank_glass")
+tank_fluid = inst(_tank_fluid, at=[(x, 3.6, 0) for x in [-3.8, -1.9, 1.9, 3.8]], group="tylon/tanks", name="tank_fluid")
+
+# --- Overhead pipe runs connecting the tank caps ---
+pipe_main = tube([(-5.6, 3.6, 4.2), (-3.8, 3.6, 4.2), (3.8, 3.6, 4.2), (5.6, 3.6, 4.2)], r=0.11) | mat("pipe_copper", color=(0.62, 0.36, 0.22), metallic=0.9, roughness=0.38) | group("tylon/pipes")
+_drop = tube([(0, 0, 3.56), (0, 0, 4.2)], r=0.07) | mat("pipe_copper", color=(0.62, 0.36, 0.22), metallic=0.9, roughness=0.38)
+pipe_drops = inst(_drop, at=[(x, 3.6, 0) for x in [-3.8, -1.9, 1.9, 3.8]], group="tylon/pipes", name="pipe_drop")
+pipe_return = tube([(-5.6, 4.3, 0.3), (-5.6, 4.3, 3.2), (5.6, 4.3, 3.2), (5.6, 4.3, 0.3)], r=0.08) | mat("pipe_steel", color=(0.4, 0.43, 0.46), metallic=0.8, roughness=0.45) | group("tylon/pipes")
+
+# --- Control consoles: slanted desk with screen and inset buttons ---
+_desk = extrude2d([(-0.55, -0.3), (0.55, -0.3), (0.55, 0.3), (-0.55, 0.3)], 0, 0.85) | bevel(top_rim, 0.03)
+_slope = box(1.1, 0.5, 0.08) | rot(-25, 0, 0) | move(0, 0.05, 0.98)
+_screen = box(0.8, 0.04, 0.5, at=(0, 0.25, 1.35)) | mat("screen_glow", color=(0.15, 0.9, 1.0), emissive=(0.1, 0.7, 0.85))
+_button = cyl(0.035, 0.03, segs=12, z0=0)
+_buttons = union([_button | move(-0.35 + 0.14 * k, -0.05, 1.0) for k in range(6)]) | mat("button_red", color=(0.95, 0.15, 0.1), emissive=(0.6, 0.05, 0.02))
+_console = union([_desk, _slope]) | mat("console_body", color=(0.18, 0.2, 0.23), metallic=0.4, roughness=0.55)
+consoles = inst(_console, at=[(-0.0, 3.4, 0)], group="tylon/consoles", name="console")
+console_screen = inst(_screen, at=[(0, 3.4, 0)], group="tylon/consoles", name="console_screen")
+console_buttons = inst(_buttons, at=[(0, 3.4, 0)], group="tylon/consoles", name="console_buttons")
+
+# --- Floor service grate segments along the back ---
+_grate = box(1.6, 0.9, 0.04, at=(0, 0, 0.02)) | mat("grate_metal", color=(0.3, 0.32, 0.34), metallic=0.75, roughness=0.6)
+grates = inst(_grate, at=[(x, 4.6, 0) for x in [-4.8, -3.2, -1.6, 0, 1.6, 3.2, 4.8]], group="tylon/floor", name="grate")

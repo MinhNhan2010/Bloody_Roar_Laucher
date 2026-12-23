@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyMotionLibrary, ensureMotionLibrary, getMotionStyle, resolveMotionClip } from './kumite3dMotion';
 import { getFighterVisualProfile } from '../../shared/fighterVisualProfiles.js';
 import {
   ModelCalibration,
@@ -1187,10 +1188,13 @@ export function createFighterSlot3D(
   } else if (dccRoot) {
     const hScale = p.heightScale * (isBeast ? 1.09 : 1.0);
     const mScale = p.muscleScale * (isBeast ? 1.14 : 1.0);
+    const builtInStyle = dccRoot.userData.builtInStyle === 'realistic' ? 'realistic' : 'stylized';
+    const accCount = Number(dccRoot.userData.accessories || 0);
+    const widen = builtInStyle === 'realistic' ? 1.0 : Math.sqrt(mScale);
     visualGroup = new THREE.Group();
-    visualGroup.scale.set(hScale * Math.sqrt(mScale), hScale, hScale * Math.sqrt(mScale));
+    visualGroup.scale.set(hScale * widen, hScale, hScale * widen);
     visualGroup.add(dccRoot);
-    sourceVersion = `${cleanId}:${form}:${flatShading ? 'ps1' : 'hd'}:blender-glb`;
+    sourceVersion = `${cleanId}:${form}:${flatShading ? 'ps1' : 'hd'}:blender-glb:${builtInStyle}:acc${accCount}`;
 
     dccRoot.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -1424,6 +1428,18 @@ export function poseFighterSlot3D(
 
   const move = f.moveName || '';
   const t = f.stateFrame;
+
+  // Spec-driven motion library (FK + foot planting + QA gate, see scripts/build-motion-library.mjs)
+  ensureMotionLibrary();
+  if (getMotionStyle() === 'library') {
+    const clipName = resolveMotionClip(f.state, move);
+    if (
+      clipName &&
+      applyMotionLibrary(j, clipName, t, timeSec, f.moveStartup, targetFaceYaw, { x: bx, y: by, z: bz }, yUnit)
+    ) {
+      return;
+    }
+  }
 
   if (f.state === 'idle') {
     const bob = Math.sin(timeSec * 4.5);

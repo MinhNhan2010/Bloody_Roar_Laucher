@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  Box,
   CheckCircle2,
   Cpu,
   Download,
@@ -24,6 +25,7 @@ import {
   getGameById,
 } from '../../shared/bloodyRoarCatalog.js';
 import { GameCatalogEntry, GymObservationState, LauncherStatusResponse } from '../types';
+import { ScultaStudioPanel } from './ScultaStudioPanel';
 
 interface RecompGymStudioViewProps {
   onStatusMessage?: (msg: string) => void;
@@ -88,6 +90,7 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
   const [gymObs, setGymObs] = useState<GymObservationState>(DEFAULT_OBS);
   const [gymBusy, setGymBusy] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [studioSubTab, setStudioSubTab] = useState<'recomp' | 'sculta'>('recomp');
 
   const fetchStatus = useCallback(async () => {
     setLoadingStatus(true);
@@ -455,9 +458,31 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
             <span>{banner.text}</span>
           </div>
         )}
+
+        <div className="btn-row" style={{ marginTop: 12, gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            id="tab-recomp-gym"
+            className={`btn ${studioSubTab === 'recomp' ? 'btn-primary' : ''}`}
+            onClick={() => setStudioSubTab('recomp')}
+          >
+            <Cpu size={15} /> BloodyRoar2Recomp &amp; RL Gym Studio
+          </button>
+          <button
+            type="button"
+            id="tab-sculta-studio"
+            className={`btn ${studioSubTab === 'sculta' ? 'btn-primary' : ''}`}
+            onClick={() => setStudioSubTab('sculta')}
+          >
+            <Box size={15} /> Sculta 3D Studio (Procedural CAD &amp; Phụ Kiện)
+          </button>
+        </div>
       </div>
 
-      {/* Main 2-column Studio */}
+      {studioSubTab === 'sculta' ? (
+        <ScultaStudioPanel onStatusMessage={onStatusMessage} />
+      ) : (
+      /* Main 2-column Studio */
       <div className="grid-2" style={{ alignItems: 'start' }}>
         {/* Left Column: BloodyRoar2Recomp v0.7.1 + mstan/recomp-ui */}
         <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -956,6 +981,7 @@ export const RecompGymStudioView: React.FC<RecompGymStudioViewProps> = ({ onStat
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

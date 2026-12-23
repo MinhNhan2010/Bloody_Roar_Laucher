@@ -1,0 +1,134 @@
+{
+ "notes": "Per-fighter signature accessories, INSPIRED by the fighters' classic looks (headbands, ninja masks, nurse cap, circlet, prayer beads...). Original geometry written in Sculta-Pipe; no logos, emblems or protected symbols (e.g. no red cross on the nurse cap). Pieces are rigid and ride a BR_* bone. forms defaults to both; head-wear that clashes with animal heads is human-only. Colours are RGB 0..1.",
+ "fighters": {
+  "yugo": [
+   { "type": "band", "anchor": "wrist", "side": "both", "h": 0.05, "color": [0.75, 0.08, 0.06] },
+   { "type": "dogtags", "color": [0.72, 0.72, 0.75] },
+   { "type": "belt", "color": [0.16, 0.1, 0.06], "accent": [0.75, 0.72, 0.65] }
+  ],
+  "alice": [
+   { "type": "cap_nurse", "color": [0.96, 0.96, 0.97], "accent": [0.95, 0.55, 0.7], "forms": ["human"] },
+   { "type": "choker", "color": [0.95, 0.55, 0.7] },
+   { "type": "band", "anchor": "wrist", "side": "both", "h": 0.035, "color": [0.97, 0.97, 0.98] }
+  ],
+  "long": [
+   { "type": "wraps", "anchor": "wrist", "side": "both", "color": [0.92, 0.9, 0.84] },
+   { "type": "sash", "color": [0.78, 0.12, 0.08], "tails": true },
+   { "type": "wraps", "anchor": "ankle", "side": "both", "color": [0.92, 0.9, 0.84] }
+  ],
+  "shenlong": [
+   { "type": "wraps", "anchor": "forearm", "side": "both", "color": [0.08, 0.08, 0.09] },
+   { "type": "sash", "color": [0.7, 0.05, 0.05], "tails": true },
+   { "type": "wraps", "anchor": "ankle", "side": "both", "color": [0.08, 0.08, 0.09] }
+  ],
+  "bakuryu": [
+   { "type": "mask", "color": [0.12, 0.12, 0.16], "forms": ["human"] },
+   { "type": "gauntlet", "side": "both", "color": [0.4, 0.42, 0.45], "metal": true },
+   { "type": "sash", "color": [0.2, 0.2, 0.28] },
+   { "type": "pouch", "color": [0.25, 0.2, 0.14] }
+  ],
+  "bakuryu1": [
+   { "type": "mask", "color": [0.2, 0.16, 0.12], "forms": ["human"] },
+   { "type": "gauntlet", "side": "both", "claws": true, "color": [0.35, 0.36, 0.4], "metal": true },
+   { "type": "sash", "color": [0.3, 0.12, 0.1] }
+  ],
+  "kohryu": [
+   { "type": "helmet", "visor": true, "color": [0.3, 0.31, 0.34], "accent": [1.0, 0.1, 0.05], "metal": true, "forms": ["human"] },
+   { "type": "pauldron", "side": "both", "color": [0.3, 0.31, 0.34], "metal": true },
+   { "type": "gauntlet", "side": "both", "color": [0.3, 0.31, 0.34], "metal": true }
+  ],
+  "uriko": [
+   { "type": "hairbow", "side": "both", "color": [0.95, 0.35, 0.45], "forms": ["human"] },
+   { "type": "bowtie", "color": [0.85, 0.12, 0.15] },
+   { "type": "band", "anchor": "wrist", "side": "both", "h": 0.03, "color": [0.95, 0.35, 0.45] }
+  ],
+  "stun": [
+   { "type": "visor", "color": [0.15, 0.18, 0.16], "accent": [0.3, 1.0, 0.45], "forms": ["human"] },
+   { "type": "gauntlet", "side": "both", "color": [0.2, 0.35, 0.22], "metal": true },
+   { "type": "belt", "color": [0.1, 0.12, 0.1], "accent": [0.3, 1.0, 0.45] }
+  ],
+  "xion": [
+   { "type": "glasses", "style": "shades", "color": [0.05, 0.05, 0.06], "forms": ["human"] },
+   { "type": "choker", "spikes": true, "color": [0.08, 0.08, 0.09], "accent": [0.8, 0.8, 0.85] },
+   { "type": "chainbelt", "color": [0.75, 0.75, 0.8] }
+  ],
+  "cronos": [
+   { "type": "circlet", "color": [0.9, 0.7, 0.2], "accent": [0.9, 0.1, 0.15], "metal": true },
+   { "type": "pauldron", "side": "both", "color": [0.9, 0.7, 0.2], "metal": true },
+   { "type": "band", "anchor": "upperArm", "side": "both", "h": 0.04, "color": [0.9, 0.7, 0.2], "metal": true }
+  ],
+  "reiji": [
+   { "type": "scarf", "color": [0.12, 0.12, 0.14], "tails": true },
+   { "type": "belt", "color": [0.1, 0.08, 0.07], "accent": [0.7, 0.7, 0.72] },
+   { "type": "earrings", "style": "stud", "side": "L", "color": [0.8, 0.8, 0.85], "metal": true, "forms": ["human"] }
+  ],
+  "gado": [
+   { "type": "beret", "color": [0.25, 0.3, 0.16], "forms": ["human"] },
+   { "type": "dogtags", "color": [0.7, 0.7, 0.72] },
+   { "type": "belt", "color": [0.22, 0.24, 0.14], "accent": [0.6, 0.6, 0.55] },
+   { "type": "pouch", "color": [0.25, 0.28, 0.16] }
+  ],
+  "shina": [
+   { "type": "headband", "tails": true, "color": [0.3, 0.34, 0.18] },
+   { "type": "sheath", "side": "R", "color": [0.12, 0.1, 0.08], "accent": [0.7, 0.7, 0.72] },
+   { "type": "gauntlet", "side": "both", "color": [0.15, 0.14, 0.12] },
+   { "type": "dogtags", "color": [0.7, 0.7, 0.72] }
+  ],
+  "busuzima": [
+   { "type": "glasses", "style": "goggles", "color": [0.3, 0.25, 0.2], "accent": [0.6, 0.9, 0.4], "forms": ["human"] },
+   { "type": "wraps", "anchor": "forearm", "side": "both", "color": [0.82, 0.78, 0.68] },
+   { "type": "choker", "color": [0.3, 0.45, 0.25] }
+  ],
+  "ganesha": [
+   { "type": "turban", "color": [0.95, 0.85, 0.55], "accent": [0.9, 0.15, 0.2], "forms": ["human"] },
+   { "type": "band", "anchor": "upperArm", "side": "both", "h": 0.05, "color": [0.9, 0.7, 0.2], "metal": true },
+   { "type": "necklace", "bead": 0.022, "color": [0.9, 0.7, 0.2], "metal": true },
+   { "type": "sash", "color": [0.9, 0.15, 0.2] }
+  ],
+  "fang": [
+   { "type": "headband", "tails": true, "color": [0.15, 0.3, 0.75] },
+   { "type": "band", "anchor": "wrist", "side": "both", "h": 0.045, "color": [0.15, 0.3, 0.75] },
+   { "type": "sash", "color": [0.1, 0.1, 0.12] }
+  ],
+  "uranus": [
+   { "type": "helmet", "visor": true, "color": [0.55, 0.5, 0.62], "accent": [0.75, 0.2, 1.0], "metal": true, "forms": ["human"] },
+   { "type": "pauldron", "side": "both", "color": [0.55, 0.5, 0.62], "metal": true },
+   { "type": "gauntlet", "side": "both", "color": [0.55, 0.5, 0.62], "metal": true }
+  ],
+  "nagi": [
+   { "type": "circlet", "color": [0.95, 0.95, 0.98], "accent": [0.95, 0.3, 0.55], "metal": true },
+   { "type": "band", "anchor": "upperArm", "side": "both", "h": 0.03, "color": [0.95, 0.3, 0.55] },
+   { "type": "choker", "gem": true, "color": [0.95, 0.95, 0.98], "accent": [0.95, 0.3, 0.55] }
+  ],
+  "jenny": [
+   { "type": "glasses", "style": "shades", "color": [0.08, 0.06, 0.08], "forms": ["human"] },
+   { "type": "choker", "color": [0.08, 0.06, 0.08] },
+   { "type": "earrings", "style": "hoop", "side": "both", "color": [0.85, 0.75, 0.4], "metal": true, "forms": ["human"] },
+   { "type": "belt", "color": [0.1, 0.05, 0.1], "accent": [0.85, 0.75, 0.4] }
+  ],
+  "fox": [
+   { "type": "earrings", "style": "hoop", "side": "both", "color": [0.9, 0.75, 0.3], "metal": true, "forms": ["human"] },
+   { "type": "choker", "gem": true, "color": [0.4, 0.1, 0.45], "accent": [0.9, 0.75, 0.3] },
+   { "type": "belt", "color": [0.4, 0.1, 0.45], "accent": [0.9, 0.75, 0.3] }
+  ],
+  "mitsuko": [
+   { "type": "hairpin", "color": [0.55, 0.2, 0.1], "accent": [0.95, 0.5, 0.6], "forms": ["human"] },
+   { "type": "sash", "wide": true, "bow": true, "color": [0.75, 0.2, 0.15] }
+  ],
+  "greg": [
+   { "type": "bowler", "color": [0.1, 0.09, 0.09], "forms": ["human"] },
+   { "type": "bowtie", "color": [0.7, 0.08, 0.1] },
+   { "type": "belt", "color": [0.15, 0.1, 0.07], "accent": [0.8, 0.7, 0.4] }
+  ],
+  "mana": [
+   { "type": "hairbow", "side": "back", "color": [0.85, 0.1, 0.1], "forms": ["human"] },
+   { "type": "sash", "color": [0.8, 0.1, 0.1], "tails": true },
+   { "type": "necklace", "bead": 0.012, "color": [0.95, 0.95, 0.95] }
+  ],
+  "ryoho": [
+   { "type": "necklace", "bead": 0.03, "large": true, "color": [0.35, 0.2, 0.1] },
+   { "type": "headband", "color": [0.95, 0.95, 0.92] },
+   { "type": "wraps", "anchor": "wrist", "side": "both", "color": [0.95, 0.95, 0.92] }
+  ]
+ }
+}
