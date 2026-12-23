@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  EmissiveFlashMaterial,
+  applyAnimeCelShadingToCharacter,
+  getHumanoitAnimeLook,
+} from './animeCelShader';
 import { applyMotionLibrary, ensureMotionLibrary, getMotionStyle, resolveMotionClip } from './kumite3dMotion';
 import { getFighterVisualProfile } from '../../shared/fighterVisualProfiles.js';
 import {
@@ -37,11 +42,11 @@ export interface Fighter3DSlot {
   sourceVersion: string;
   joints: RigJoints | null;
   mixer: THREE.AnimationMixer | null;
-  beastAuraMesh: THREE.Mesh;
-  guardShieldMesh: THREE.Mesh;
-  slashArcMesh: THREE.Mesh;
+  beastAuraMesh: THREE.Object3D;
+  guardShieldMesh: THREE.Object3D;
+  slashArcMesh: THREE.Object3D;
   shadowMesh: THREE.Mesh;
-  hitFlashMeshes: THREE.MeshStandardMaterial[];
+  hitFlashMeshes: EmissiveFlashMaterial[];
   baseHeights: { bodyCenter: number };
 }
 
@@ -76,7 +81,11 @@ const textureCache = new Map<string, THREE.CanvasTexture>();
 export function disposeObject3D(root: THREE.Object3D): void {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (mesh.geometry) {
+    if (
+      mesh.geometry &&
+      !mesh.userData?.sharedGeometry &&
+      !mesh.geometry.userData?.sharedCachedGeometry
+    ) {
       mesh.geometry.dispose();
     }
     if (mesh.material) {
@@ -419,7 +428,11 @@ function makeStandardMat(
 }
 
 function makeSculptedLimbGeom(profile: Array<[number, number]>, seg: number): THREE.LatheGeometry {
-  const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
+  const ordered =
+    profile.length >= 2 && profile[0][1] > profile[profile.length - 1][1]
+      ? [...profile].reverse()
+      : profile;
+  const pts = ordered.map(([r, y]) => new THREE.Vector2(r, y));
   return new THREE.LatheGeometry(pts, seg);
 }
 
@@ -1093,27 +1106,136 @@ export function extractRigJointsFromObject3D(root: THREE.Object3D): RigJoints | 
     return undefined;
   };
 
-  const hips = findJoint('BR_Hips', 'mixamorigHips', 'Bip01_Pelvis', 'Hips', 'Pelvis');
-  const torso = findJoint('BR_Torso', 'mixamorigSpine1', 'mixamorigSpine', 'Bip01_Spine1', 'Bip01_Spine', 'Spine1', 'Spine');
-  const head = findJoint('BR_Head', 'mixamorigHead', 'Bip01_Head', 'Head');
-  const shoulderL = findJoint('BR_ShoulderL', 'mixamorigLeftArm', 'Bip01_L_UpperArm', 'LeftArm', 'UpperArm_L');
-  const shoulderR = findJoint('BR_ShoulderR', 'mixamorigRightArm', 'Bip01_R_UpperArm', 'RightArm', 'UpperArm_R');
-  const hipL = findJoint('BR_HipL', 'mixamorigLeftUpLeg', 'Bip01_L_Thigh', 'LeftUpLeg', 'Thigh_L');
-  const hipR = findJoint('BR_HipR', 'mixamorigRightUpLeg', 'Bip01_R_Thigh', 'RightUpLeg', 'Thigh_R');
+  const hips = findJoint(
+    'BR_Hips',
+    'pelvis',
+    'mixamorigHips',
+    'Bip01_Pelvis',
+    'J_Bip_C_Hips',
+    'DEF-spine',
+    'Hips',
+    'Pelvis'
+  );
+  const torso = findJoint(
+    'BR_Torso',
+    'spine_02',
+    'spine_03',
+    'spine_01',
+    'mixamorigSpine1',
+    'mixamorigSpine',
+    'Bip01_Spine1',
+    'Bip01_Spine',
+    'J_Bip_C_Chest',
+    'J_Bip_C_Spine',
+    'DEF-spine.002',
+    'Spine1',
+    'Spine'
+  );
+  const head = findJoint(
+    'BR_Head',
+    'head',
+    'mixamorigHead',
+    'Bip01_Head',
+    'J_Bip_C_Head',
+    'DEF-spine.006',
+    'Head'
+  );
+  const shoulderL = findJoint(
+    'BR_ShoulderL',
+    'upperarm_l',
+    'mixamorigLeftArm',
+    'Bip01_L_UpperArm',
+    'J_Bip_L_UpperArm',
+    'DEF-upper_arm.L',
+    'LeftArm',
+    'UpperArm_L'
+  );
+  const shoulderR = findJoint(
+    'BR_ShoulderR',
+    'upperarm_r',
+    'mixamorigRightArm',
+    'Bip01_R_UpperArm',
+    'J_Bip_R_UpperArm',
+    'DEF-upper_arm.R',
+    'RightArm',
+    'UpperArm_R'
+  );
+  const hipL = findJoint(
+    'BR_HipL',
+    'thigh_l',
+    'mixamorigLeftUpLeg',
+    'Bip01_L_Thigh',
+    'J_Bip_L_UpperLeg',
+    'DEF-thigh.L',
+    'LeftUpLeg',
+    'Thigh_L'
+  );
+  const hipR = findJoint(
+    'BR_HipR',
+    'thigh_r',
+    'mixamorigRightUpLeg',
+    'Bip01_R_Thigh',
+    'J_Bip_R_UpperLeg',
+    'DEF-thigh.R',
+    'RightUpLeg',
+    'Thigh_R'
+  );
 
   if (!hips || !torso || !head || !shoulderL || !shoulderR || !hipL || !hipR) {
     return null;
   }
 
   const noop = new THREE.Group();
-  const neck = findJoint('BR_Neck', 'mixamorigNeck', 'Bip01_Neck', 'Neck') || noop;
-  const elbowL = findJoint('BR_ElbowL', 'mixamorigLeftForeArm', 'Bip01_L_Forearm', 'LeftForeArm', 'Forearm_L') || noop;
-  const elbowR = findJoint('BR_ElbowR', 'mixamorigRightForeArm', 'Bip01_R_Forearm', 'RightForeArm', 'Forearm_R') || noop;
-  const kneeL = findJoint('BR_KneeL', 'mixamorigLeftLeg', 'Bip01_L_Calf', 'LeftLeg', 'Shin_L') || noop;
-  const kneeR = findJoint('BR_KneeR', 'mixamorigRightLeg', 'Bip01_R_Calf', 'RightLeg', 'Shin_R') || noop;
-  const tailRoot = findJoint('BR_TailRoot', 'TailRoot', 'Tail');
-  const wingL = findJoint('BR_WingL', 'WingL');
-  const wingR = findJoint('BR_WingR', 'WingR');
+  const neck =
+    findJoint('BR_Neck', 'neck_01', 'mixamorigNeck', 'Bip01_Neck', 'J_Bip_C_Neck', 'DEF-spine.004', 'Neck') ||
+    noop;
+  const elbowL =
+    findJoint(
+      'BR_ElbowL',
+      'lowerarm_l',
+      'mixamorigLeftForeArm',
+      'Bip01_L_Forearm',
+      'J_Bip_L_LowerArm',
+      'DEF-forearm.L',
+      'LeftForeArm',
+      'Forearm_L'
+    ) || noop;
+  const elbowR =
+    findJoint(
+      'BR_ElbowR',
+      'lowerarm_r',
+      'mixamorigRightForeArm',
+      'Bip01_R_Forearm',
+      'J_Bip_R_LowerArm',
+      'DEF-forearm.R',
+      'RightForeArm',
+      'Forearm_R'
+    ) || noop;
+  const kneeL =
+    findJoint(
+      'BR_KneeL',
+      'calf_l',
+      'mixamorigLeftLeg',
+      'Bip01_L_Calf',
+      'J_Bip_L_LowerLeg',
+      'DEF-shin.L',
+      'LeftLeg',
+      'Shin_L'
+    ) || noop;
+  const kneeR =
+    findJoint(
+      'BR_KneeR',
+      'calf_r',
+      'mixamorigRightLeg',
+      'Bip01_R_Calf',
+      'J_Bip_R_LowerLeg',
+      'DEF-shin.R',
+      'RightLeg',
+      'Shin_R'
+    ) || noop;
+  const tailRoot = findJoint('BR_TailRoot', 'TailRoot', 'Tail', 'tail_01');
+  const wingL = findJoint('BR_WingL', 'WingL', 'wing_l');
+  const wingR = findJoint('BR_WingR', 'WingR', 'wing_r');
 
   return {
     hips,
@@ -1139,11 +1261,47 @@ export function extractRigJointsFromObject3D(root: THREE.Object3D): RigJoints | 
   };
 }
 
+function makeBeastKiRingTexture(auraColor: string): THREE.CanvasTexture {
+  const key = `beast_ki_ring:${auraColor}`;
+  return getOrMakeCanvasTexture(key, (ctx) => {
+    ctx.clearRect(0, 0, 256, 256);
+    const cx = 128;
+    const cy = 128;
+
+    // 16 jagged outward anime Ki flame teeth
+    ctx.beginPath();
+    for (let i = 0; i < 32; i += 1) {
+      const ang = (i / 32) * Math.PI * 2;
+      const rad = i % 2 === 0 ? 122 : 84;
+      const px = cx + Math.cos(ang) * rad;
+      const py = cy + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const grad = ctx.createRadialGradient(cx, cy, 52, cx, cy, 124);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    grad.addColorStop(0.55, `${auraColor}`);
+    grad.addColorStop(0.92, '#ffffff');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Crisp inner anime shockwave ring
+    ctx.strokeStyle = '#fffbeb';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+}
+
 export function createFighterSlot3D(
   fighterId: string,
   isBeast: boolean,
   flatShading = false,
-  overrideCalibration?: Partial<ModelCalibration>
+  overrideCalibration?: Partial<ModelCalibration>,
+  animeCel = !flatShading
 ): Fighter3DSlot {
   const cleanId = fighterId === 'bakuryu2' ? 'bakuryu' : fighterId;
   const p = getFighterVisualProfile(cleanId) as VisualProfileShape;
@@ -1155,16 +1313,19 @@ export function createFighterSlot3D(
   let visualGroup: THREE.Group;
   let joints: RigJoints | null = null;
   let mixer: THREE.AnimationMixer | null = null;
-  const hitFlashMeshes: THREE.MeshStandardMaterial[] = [];
+  const hitFlashMeshes: EmissiveFlashMaterial[] = [];
   let isCustom = false;
-  let sourceVersion = `${cleanId}:${form}:${flatShading ? 'ps1' : 'hd'}:proc`;
+  const animeLook = getHumanoitAnimeLook();
+  const headPropTag = animeCel && !flatShading ? `:hp${animeLook.headProportion.toFixed(2)}` : '';
+  const shadeTag = `${flatShading ? 'ps1' : animeCel ? 'anime' : 'hd'}${headPropTag}`;
+  let sourceVersion = `${cleanId}:${form}:${shadeTag}:proc`;
 
   if (custom) {
     isCustom = true;
     const cal: ModelCalibration = { ...custom.record.calibration, ...overrideCalibration };
     const targetHeight = 1.72 * p.heightScale * (isBeast ? 1.1 : 1.0);
     visualGroup = prepareNormalizedModelRoot(custom.parsed, cal, targetHeight);
-    sourceVersion = `${cleanId}:${form}:${custom.record.updatedAt}:${JSON.stringify(cal)}`;
+    sourceVersion = `${cleanId}:${form}:${shadeTag}:${custom.record.updatedAt}:${JSON.stringify(cal)}`;
     visualGroup.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && m.material) {
@@ -1194,7 +1355,7 @@ export function createFighterSlot3D(
     visualGroup = new THREE.Group();
     visualGroup.scale.set(hScale * widen, hScale, hScale * widen);
     visualGroup.add(dccRoot);
-    sourceVersion = `${cleanId}:${form}:${flatShading ? 'ps1' : 'hd'}:blender-glb:${builtInStyle}:acc${accCount}`;
+    sourceVersion = `${cleanId}:${form}:${shadeTag}:blender-glb:${builtInStyle}:acc${accCount}`;
 
     dccRoot.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -1224,64 +1385,136 @@ export function createFighterSlot3D(
     hitFlashMeshes.push(...built.hitFlashMeshes);
   }
 
+  // Apply Classic Commercial Japanese Anime Cel-Shading + Inked Outlines + Humanoit Stylized Head Proportion
+  if (animeCel && !flatShading) {
+    const allowCel = !isCustom || !(custom?.record.calibration.unlitMode);
+    if (allowCel) {
+      hitFlashMeshes.length = 0;
+      const celMats = applyAnimeCelShadingToCharacter(visualGroup, {
+        isBeast,
+        rimColor: isBeast ? p.eyeGlowColor || '#ff9e3d' : '#fff0cf',
+        outlineScale: isCustom ? 0.85 : 1.0,
+      });
+      hitFlashMeshes.push(...celMats);
+    }
+    if (joints?.head && !isCustom) {
+      const headBoost = isBeast
+        ? 1.0 + (animeLook.headProportion - 1.0) * 0.45
+        : animeLook.headProportion;
+      joints.head.scale.setScalar(headBoost);
+    }
+  }
+
   root.add(visualGroup);
 
-  // Dark elliptical floor shadow beneath fighter
+  // Dark inked elliptical floor shadow beneath fighter
   const shadowMesh = new THREE.Mesh(
-    new THREE.CircleGeometry(0.46, 20),
-    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.42, depthWrite: false })
+    new THREE.CircleGeometry(0.48, 22),
+    new THREE.MeshBasicMaterial({ color: '#050203', transparent: true, opacity: 0.52, depthWrite: false })
   );
   shadowMesh.rotation.x = -Math.PI / 2;
   shadowMesh.position.y = 0.012;
   root.add(shadowMesh);
 
-  // Beast Aura Shell
-  const beastAuraMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.75, 16, 12),
+  // Classic Anime Beast Spirit Ki Aura (Jagged Ground Shockwave Ring + Rising Cel Flame Wisps)
+  const auraColor = p.eyeGlowColor || p.furSecondary || '#f59e0b';
+  const beastAuraGroup = new THREE.Group();
+  const kiRingTex = makeBeastKiRingTexture(auraColor);
+  const groundKiDisc = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.48, 1.48),
     new THREE.MeshBasicMaterial({
-      color: p.furSecondary || '#f59e0b',
+      map: kiRingTex,
       transparent: true,
-      opacity: 0.16,
-      wireframe: true,
-      depthWrite: false,
-    })
-  );
-  beastAuraMesh.scale.set(0.85, 1.35, 0.85);
-  beastAuraMesh.position.y = 0.95;
-  beastAuraMesh.visible = false;
-  root.add(beastAuraMesh);
-
-  // Guard 3D Energy Shield
-  const guardShieldMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.65, 0.65, 1.45, 12, 1, true, -0.7, 1.4),
-    new THREE.MeshBasicMaterial({
-      color: '#38bdf8',
-      transparent: true,
-      opacity: 0.42,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
-  );
-  guardShieldMesh.position.y = 0.92;
-  guardShieldMesh.rotation.y = Math.PI / 2;
-  guardShieldMesh.visible = false;
-  root.add(guardShieldMesh);
-
-  // Attack / Beast Drive Crescent Slash Energy Wave (flat RingGeometry crescent, AdditiveBlending)
-  const slashArcMesh = new THREE.Mesh(
-    new THREE.RingGeometry(0.48, 0.78, 22, 1, -0.85, 1.7),
-    new THREE.MeshBasicMaterial({
-      color: p.eyeGlowColor || '#f59e0b',
-      transparent: true,
-      opacity: 0.62,
+      opacity: 0.82,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
   );
-  slashArcMesh.position.set(0.28, 1.05, 0.08);
-  slashArcMesh.visible = false;
-  root.add(slashArcMesh);
+  groundKiDisc.rotation.x = -Math.PI / 2;
+  groundKiDisc.position.y = 0.022;
+  beastAuraGroup.add(groundKiDisc);
+
+  // 6 subtle rising Ki flame blades around lower stance (never obscures fighter face!)
+  for (let k = 0; k < 6; k += 1) {
+    const ang = (k / 6) * Math.PI * 2;
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.065, 0.52, 4),
+      new THREE.MeshBasicMaterial({
+        color: k % 2 === 0 ? auraColor : '#fde68a',
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    flame.position.set(Math.cos(ang) * 0.44, 0.28 + (k % 2) * 0.08, Math.sin(ang) * 0.44);
+    flame.rotation.z = -Math.cos(ang) * 0.14;
+    flame.rotation.x = Math.sin(ang) * 0.14;
+    beastAuraGroup.add(flame);
+  }
+  beastAuraGroup.visible = false;
+  root.add(beastAuraGroup);
+
+  // Anime Ki Guard Crest
+  const guardShieldGroup = new THREE.Group();
+  const guardArc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.62, 0.62, 1.38, 14, 1, true, -0.68, 1.36),
+    new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  const guardRim = new THREE.Mesh(
+    new THREE.RingGeometry(0.54, 0.62, 18),
+    new THREE.MeshBasicMaterial({
+      color: '#e0f2fe',
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  guardRim.rotation.y = Math.PI / 2;
+  guardShieldGroup.add(guardArc, guardRim);
+  guardShieldGroup.position.y = 0.94;
+  guardShieldGroup.visible = false;
+  root.add(guardShieldGroup);
+
+  // Dual-Layer Anime Cel Crescent Slash Wave (Vivid Beast Outer Trail + White-Hot Core Blade)
+  const slashGroup = new THREE.Group();
+  const outerSlash = new THREE.Mesh(
+    new THREE.RingGeometry(0.44, 0.82, 24, 1, -0.92, 1.84),
+    new THREE.MeshBasicMaterial({
+      color: p.eyeGlowColor || '#ef4444',
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  const innerCoreSlash = new THREE.Mesh(
+    new THREE.RingGeometry(0.66, 0.79, 24, 1, -0.82, 1.64),
+    new THREE.MeshBasicMaterial({
+      color: '#fffef5',
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  innerCoreSlash.position.z = 0.01;
+  slashGroup.add(outerSlash, innerCoreSlash);
+  slashGroup.position.set(0.28, 1.05, 0.08);
+  slashGroup.visible = false;
+  root.add(slashGroup);
 
   return {
     root,
@@ -1292,9 +1525,9 @@ export function createFighterSlot3D(
     sourceVersion,
     joints,
     mixer,
-    beastAuraMesh,
-    guardShieldMesh,
-    slashArcMesh,
+    beastAuraMesh: beastAuraGroup,
+    guardShieldMesh: guardShieldGroup,
+    slashArcMesh: slashGroup,
     shadowMesh,
     hitFlashMeshes,
     baseHeights: { bodyCenter: 0.95 * p.heightScale },
@@ -1322,9 +1555,9 @@ export function poseFighterSlot3D(
 
   slot.beastAuraMesh.visible = f.isBeast;
   if (f.isBeast) {
-    slot.beastAuraMesh.rotation.y = timeSec * 2.4;
-    const pulse = 1 + Math.sin(timeSec * 8) * 0.06;
-    slot.beastAuraMesh.scale.set(0.82 * pulse, 1.35 * pulse, 0.82 * pulse);
+    slot.beastAuraMesh.rotation.y = timeSec * 2.1;
+    const pulse = 1 + Math.sin(timeSec * 9) * 0.08;
+    slot.beastAuraMesh.scale.set(pulse, 0.92 + Math.sin(timeSec * 12) * 0.14, pulse);
   }
 
   slot.guardShieldMesh.visible = f.state === 'guard';
@@ -1334,7 +1567,7 @@ export function poseFighterSlot3D(
   const isHitFlash = f.state === 'hitstun' && Math.floor(f.stateFrame / 2) % 2 === 0;
   for (const m of slot.hitFlashMeshes) {
     m.emissive.set(isHitFlash ? '#fb923c' : slot.isBeast ? '#2a0808' : '#000000');
-    m.emissiveIntensity = isHitFlash ? 0.28 : slot.isBeast ? 0.14 : 0;
+    m.emissiveIntensity = isHitFlash ? 0.32 : slot.isBeast ? 0.12 : 0;
   }
 
   const inAttackWindow =
@@ -1347,17 +1580,17 @@ export function poseFighterSlot3D(
     const isLow = move.includes('LOW');
     const isKick = move.includes('KICK');
     slot.slashArcMesh.position.set(
-      dir * 0.3,
+      dir * 0.32,
       isLow ? 0.3 : isKick ? 0.96 : 1.15,
       0.1
     );
-    const sweepPhase = ((f.stateFrame - (f.moveStartup || 0)) % 12) * 0.06;
+    const sweepPhase = ((f.stateFrame - (f.moveStartup || 0)) % 12) * 0.07;
     if (isLow) {
       slot.slashArcMesh.rotation.set(Math.PI / 2, 0, dir === 1 ? sweepPhase : Math.PI - sweepPhase);
     } else {
       slot.slashArcMesh.rotation.set(0.16, dir === 1 ? 0 : Math.PI, -0.22 + sweepPhase);
     }
-    const s = f.state === 'drive' ? 1.32 : 0.92;
+    const s = f.state === 'drive' ? 1.38 : 0.96;
     slot.slashArcMesh.scale.setScalar(s);
   }
 

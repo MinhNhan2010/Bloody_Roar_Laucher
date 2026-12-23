@@ -16,6 +16,7 @@ import {
   stepMatch,
 } from '../../shared/kumiteEngine.js';
 import { OnlinePlayer, PlayerProfile, RoomState } from '../types';
+import { getAnimePortraitDataUrl } from '../lib/animePortraits';
 import { Kumite3DArenaCanvas, Kumite3DArenaHandle } from './Kumite3DArenaCanvas';
 import { Model3DManagerModal } from './Model3DManagerModal';
 
@@ -532,6 +533,11 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
           <div className="matchup-versus">
             {!isOnlineKumite ? (
               <>
+                <img
+                  src={getAnimePortraitDataUrl(p1FighterId, false)}
+                  alt=""
+                  className="anime-avatar"
+                />
                 <select
                   id="kumite-p1-select"
                   className="select-compact"
@@ -553,23 +559,30 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
                 <span className="vs-emblem">VS</span>
 
                 {mode !== 'arcade' ? (
-                  <select
-                    id="kumite-p2-select"
-                    className="select-compact"
-                    aria-label="Đấu sĩ P2"
-                    value={p2FighterId}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setP2FighterId(next);
-                      startFreshMatch(mode, arcadeStage, p1FighterId, next);
-                    }}
-                  >
-                    {KUMITE_FIGHTERS.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {mode === 'local2p' ? 'P2' : 'CPU'}: {f.name} ({f.beast})
-                      </option>
-                    ))}
-                  </select>
+                  <>
+                    <select
+                      id="kumite-p2-select"
+                      className="select-compact"
+                      aria-label="Đấu sĩ P2"
+                      value={p2FighterId}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setP2FighterId(next);
+                        startFreshMatch(mode, arcadeStage, p1FighterId, next);
+                      }}
+                    >
+                      {KUMITE_FIGHTERS.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {mode === 'local2p' ? 'P2' : 'CPU'}: {f.name} ({f.beast})
+                        </option>
+                      ))}
+                    </select>
+                    <img
+                      src={getAnimePortraitDataUrl(p2FighterId, false)}
+                      alt=""
+                      className="anime-avatar mirrored"
+                    />
+                  </>
                 ) : (
                   <span className="tag warn mono">
                     Ải {arcadeStage}/5 • {stageInfo.gameLabel}

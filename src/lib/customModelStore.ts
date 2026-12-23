@@ -924,9 +924,13 @@ export function setBuiltInModelStyle(style: BuiltInModelStyle): void {
 function prepareBuiltInScene(scene: THREE.Group, realistic: boolean): THREE.Group {
   scene.userData.builtInStyle = realistic ? 'realistic' : 'stylized';
   scene.traverse((obj) => {
-    if ((obj as THREE.SkinnedMesh).isSkinnedMesh || (obj as THREE.Mesh).isMesh) {
+    const m = obj as THREE.Mesh;
+    if ((obj as THREE.SkinnedMesh).isSkinnedMesh || m.isMesh) {
       obj.frustumCulled = false;
       obj.castShadow = true;
+      if (m.geometry) {
+        m.geometry.userData.sharedCachedGeometry = true;
+      }
     }
   });
   return scene;
@@ -956,6 +960,21 @@ export function setAccessoriesEnabled(on: boolean): void {
   notifyListeners();
 }
 
+const BR_ACCESSORY_BONE_ALIASES: Record<string, string[]> = {
+  BR_Hips: ['pelvis', 'mixamorigHips', 'J_Bip_C_Hips', 'Hips'],
+  BR_Torso: ['spine_02', 'spine_03', 'mixamorigSpine1', 'J_Bip_C_Chest', 'Spine1'],
+  BR_Neck: ['neck_01', 'mixamorigNeck', 'J_Bip_C_Neck', 'Neck'],
+  BR_Head: ['head', 'mixamorigHead', 'J_Bip_C_Head', 'Head'],
+  BR_ShoulderL: ['upperarm_l', 'mixamorigLeftArm', 'J_Bip_L_UpperArm', 'LeftArm'],
+  BR_ShoulderR: ['upperarm_r', 'mixamorigRightArm', 'J_Bip_R_UpperArm', 'RightArm'],
+  BR_ElbowL: ['lowerarm_l', 'mixamorigLeftForeArm', 'J_Bip_L_LowerArm', 'LeftForeArm'],
+  BR_ElbowR: ['lowerarm_r', 'mixamorigRightForeArm', 'J_Bip_R_LowerArm', 'RightForeArm'],
+  BR_HipL: ['thigh_l', 'mixamorigLeftUpLeg', 'J_Bip_L_UpperLeg', 'LeftUpLeg'],
+  BR_HipR: ['thigh_r', 'mixamorigRightUpLeg', 'J_Bip_R_UpperLeg', 'RightUpLeg'],
+  BR_KneeL: ['calf_l', 'mixamorigLeftLeg', 'J_Bip_L_LowerLeg', 'LeftLeg'],
+  BR_KneeR: ['calf_r', 'mixamorigRightLeg', 'J_Bip_R_LowerLeg', 'RightLeg'],
+};
+
 export function attachAccessoriesToRig(rig: THREE.Object3D, accessories: THREE.Object3D): number {
   rig.updateMatrixWorld(true);
   accessories.updateMatrixWorld(true);
@@ -965,9 +984,19 @@ export function attachAccessoriesToRig(rig: THREE.Object3D, accessories: THREE.O
   for (const top of tops) {
     const boneName = top.name.replace(/\.\d{3}$/, '');
     if (!boneName.startsWith('BR_')) continue;
+    const candidates = [boneName, ...(BR_ACCESSORY_BONE_ALIASES[boneName] || [])].map((s) =>
+      s.toLowerCase()
+    );
     let bone: THREE.Object3D | undefined;
     rig.traverse((o) => {
-      if (!bone && o.name === boneName && ((o as THREE.Bone).isBone || o.type === 'Object3D')) bone = o;
+      if (
+        !bone &&
+        o.name &&
+        candidates.includes(o.name.replace(/\.\d{3}$/, '').toLowerCase()) &&
+        ((o as THREE.Bone).isBone || o.type === 'Object3D')
+      ) {
+        bone = o;
+      }
     });
     if (!bone) continue;
     // Place the node at the bone head (rig space) then re-parent keeping its world transform.
@@ -982,10 +1011,14 @@ export function attachAccessoriesToRig(rig: THREE.Object3D, accessories: THREE.O
     top.name = `ACC_${boneName.slice(3)}`;
     top.userData.isAccessory = true;
     top.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
         o.castShadow = true;
         o.frustumCulled = false;
         o.userData.isAccessory = true;
+        if (m.geometry) {
+          m.geometry.userData.sharedCachedGeometry = true;
+        }
       }
     });
     n += 1;

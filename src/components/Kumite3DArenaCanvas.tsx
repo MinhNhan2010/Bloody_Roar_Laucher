@@ -6,6 +6,7 @@ import {
   renderMatchCanvas,
   renderMatchHud,
 } from '../../shared/kumiteEngine.js';
+import { getAnimePortraitCanvas } from '../lib/animePortraits';
 import { ensureCustomModelsInitialized } from '../lib/customModelStore';
 import {
   ArenaCameraPreset,
@@ -33,6 +34,10 @@ const HUD_PALETTE = {
   ok: '#2f9e66',
 };
 
+const HUD_OPTIONS = {
+  getPortraitCanvas: getAnimePortraitCanvas,
+};
+
 export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3DArenaCanvasProps>(
   ({ canvasId, onOpenModelManager }, ref) => {
     const stackRef = useRef<HTMLDivElement | null>(null);
@@ -40,7 +45,7 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
     const hudCanvasRef = useRef<HTMLCanvasElement | null>(null);
     const controllerRef = useRef<Kumite3DController | null>(null);
 
-    const [renderMode, setRenderMode] = useState<ArenaRenderMode>('3d-hd');
+    const [renderMode, setRenderMode] = useState<ArenaRenderMode>('anime');
     const [cameraPreset, setCameraPreset] = useState<ArenaCameraPreset>('arcade');
     const [stageId, setStageId] = useState<ArenaStageId>('cage');
     const [webglFailed, setWebglFailed] = useState(false);
@@ -110,11 +115,11 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
           if (!hudCtx) return;
 
           if (renderMode === '2d' || webglFailed || !controllerRef.current) {
-            renderMatchCanvas(hudCtx, match, HUD_PALETTE);
+            renderMatchCanvas(hudCtx, match, HUD_PALETTE, HUD_OPTIONS);
           } else {
             controllerRef.current.renderFrame(match);
             hudCtx.clearRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
-            renderMatchHud(hudCtx, match, HUD_PALETTE);
+            renderMatchHud(hudCtx, match, HUD_PALETTE, HUD_OPTIONS);
           }
         },
       }),
@@ -154,12 +159,21 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
             <div className="segmented" role="group" aria-label="Chế độ hiển thị sàn đấu">
               <button
                 type="button"
+                id={`${canvasId}-mode-anime`}
+                className={`seg-btn ${renderMode === 'anime' && !webglFailed ? 'active' : ''}`}
+                disabled={webglFailed}
+                onClick={() => setRenderMode('anime')}
+              >
+                Anime Cel
+              </button>
+              <button
+                type="button"
                 id={`${canvasId}-mode-3d-hd`}
                 className={`seg-btn ${renderMode === '3d-hd' && !webglFailed ? 'active' : ''}`}
                 disabled={webglFailed}
                 onClick={() => setRenderMode('3d-hd')}
               >
-                3D HD
+                3D PBR
               </button>
               <button
                 type="button"

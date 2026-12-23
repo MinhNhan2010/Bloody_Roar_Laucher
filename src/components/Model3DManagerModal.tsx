@@ -42,6 +42,13 @@ import {
   updateCustomModelCalibration,
 } from '../lib/customModelStore';
 import {
+  HumanoitAnimeLookSettings,
+  applyHumanoitAnimePreset,
+  getHumanoitAnimeLook,
+  setHumanoitAnimeLook,
+} from '../lib/animeCelShader';
+import { getAnimePortraitDataUrl } from '../lib/animePortraits';
+import {
   Fighter3DSlot,
   createFighterSlot3D,
   disposeObject3D,
@@ -94,6 +101,10 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   const [modelStyle, setModelStyle] = useState(getBuiltInModelStyle());
   const [motionStyle, setMotionStyleState] = useState<MotionStyle>(getMotionStyle());
   const [accessoriesOn, setAccessoriesOn] = useState<boolean>(getAccessoriesEnabled());
+  const [animeShading, setAnimeShading] = useState<boolean>(true);
+  const [humanoitLook, setHumanoitLookState] = useState<HumanoitAnimeLookSettings>(() =>
+    getHumanoitAnimeLook()
+  );
   const [serverModelFiles, setServerModelFiles] = useState<
     Array<{ name: string; sizeBytes: number; fighterId?: string; form?: string }>
   >([]);
@@ -221,7 +232,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
       envTarget = pmremGen.fromScene(envScene, 0.04);
       envScene.dispose();
       scene.environment = envTarget.texture;
-      scene.environmentIntensity = 0.65;
+      scene.environmentIntensity = animeShading ? 0.2 : 0.65;
     } catch {
       // Optional PMREM
     }
@@ -249,7 +260,9 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     const slot: Fighter3DSlot = createFighterSlot3D(
       cleanFighterId,
       selectedForm === 'beast',
-      false
+      false,
+      undefined,
+      animeShading
     );
     scene.add(slot.root);
 
@@ -311,7 +324,19 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
       disposeObject3D(scene);
       renderer.dispose();
     };
-  }, [isOpen, previewTab, cleanFighterId, selectedForm, poseMode, autoRotate, recordsTick, motionStyle, accessoriesOn]);
+  }, [
+    isOpen,
+    previewTab,
+    cleanFighterId,
+    selectedForm,
+    poseMode,
+    autoRotate,
+    recordsTick,
+    motionStyle,
+    accessoriesOn,
+    animeShading,
+    humanoitLook.headProportion,
+  ]);
 
   if (!isOpen) return null;
 
@@ -424,7 +449,13 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
     setUploadStatus(null);
     let slotToDispose: Fighter3DSlot | null = null;
     try {
-      slotToDispose = createFighterSlot3D(cleanFighterId, selectedForm === 'beast', false);
+      slotToDispose = createFighterSlot3D(
+        cleanFighterId,
+        selectedForm === 'beast',
+        false,
+        undefined,
+        false
+      );
       const glbBuffer = await exportObjectToGlbArrayBuffer(slotToDispose.visualGroup);
       const blob = new Blob([glbBuffer], { type: 'model/gltf-binary' });
       const url = URL.createObjectURL(blob);
@@ -522,11 +553,17 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
         <div className="grid-equal" style={{ gap: 16 }}>
           {/* Left Column: 360° Fighter Turntable + Pose + Style/Motion Bar */}
           <div className="stack-sm">
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <img
+                src={getAnimePortraitDataUrl(cleanFighterId, selectedForm === 'beast')}
+                alt=""
+                className="anime-avatar"
+                style={{ width: 32, height: 32 }}
+              />
               <select
                 id="model-manager-fighter-select"
                 className="select-compact"
-                style={{ flex: 1, minWidth: 190 }}
+                style={{ flex: 1, minWidth: 180 }}
                 aria-label="Chọn đấu sĩ 3D"
                 value={cleanFighterId}
                 onChange={(e) => {
@@ -665,11 +702,30 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
               </button>
             </div>
 
-            {/* Clean Built-in Style, Accessories & FK Motion Controls */}
+            {/* Clean Built-in Style, Anime Cel, Accessories & FK Motion Controls */}
             <div className="spec-box stack-sm" id="panel-model-style">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                <span className="spec-label" style={{ marginBottom: 0 }}>Kiểu Model &amp; Phụ Kiện</span>
+                <span className="spec-label" style={{ marginBottom: 0 }}>Đổ Bóng &amp; Model</span>
                 <div className="btn-row">
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      id="btn-turntable-anime"
+                      className={`seg-btn ${animeShading ? 'active' : ''}`}
+                      onClick={() => setAnimeShading(true)}
+                    >
+                      Anime Cel
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-turntable-pbr"
+                      className={`seg-btn ${!animeShading ? 'active' : ''}`}
+                      onClick={() => setAnimeShading(false)}
+                    >
+                      3D PBR
+                    </button>
+                  </div>
+
                   <div className="segmented">
                     <button
                       type="button"
@@ -694,7 +750,12 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                       Stylized
                     </button>
                   </div>
+                </div>
+              </div>
 
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                <span className="spec-label" style={{ marginBottom: 0 }}>Phụ Kiện &amp; FK</span>
+                <div className="btn-row">
                   <div className="segmented">
                     <button
                       type="button"
@@ -721,35 +782,32 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                       Tắt
                     </button>
                   </div>
-                </div>
-              </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                <span className="spec-label" style={{ marginBottom: 0 }}>Chuyển Động FK</span>
-                <div className="segmented">
-                  <button
-                    type="button"
-                    id="btn-motion-library"
-                    className={`seg-btn ${motionStyle === 'library' ? 'active' : ''}`}
-                    onClick={() => {
-                      setMotionStyle('library');
-                      setMotionStyleState('library');
-                      void ensureMotionLibrary();
-                    }}
-                  >
-                    18 Clip FK
-                  </button>
-                  <button
-                    type="button"
-                    id="btn-motion-classic"
-                    className={`seg-btn ${motionStyle === 'classic' ? 'active' : ''}`}
-                    onClick={() => {
-                      setMotionStyle('classic');
-                      setMotionStyleState('classic');
-                    }}
-                  >
-                    Cổ Điển
-                  </button>
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      id="btn-motion-library"
+                      className={`seg-btn ${motionStyle === 'library' ? 'active' : ''}`}
+                      onClick={() => {
+                        setMotionStyle('library');
+                        setMotionStyleState('library');
+                        void ensureMotionLibrary();
+                      }}
+                    >
+                      18 Clip FK
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-motion-classic"
+                      className={`seg-btn ${motionStyle === 'classic' ? 'active' : ''}`}
+                      onClick={() => {
+                        setMotionStyle('classic');
+                        setMotionStyleState('classic');
+                      }}
+                    >
+                      Cổ Điển
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -789,7 +847,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                 className={`subtab-btn ${vaultTab === 'dcc' ? 'active' : ''}`}
                 onClick={() => setVaultTab('dcc')}
               >
-                Blender / DCC
+                Humanoit / DCC
               </button>
             </div>
 
@@ -1211,35 +1269,158 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
             )}
 
             {vaultTab === 'dcc' && (
-              <div className="spec-box stack-md">
-                <div>
-                  <div className="spec-label">Xuất Nhân Vật Kèm Khung Xương 15 Khớp BR_*</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10 }}>
-                    Xuất mẫu đấu sĩ hiện tại ra định dạng <code>.GLB</code> để điêu khắc, thêm trang phục hoặc gắn phụ kiện trong Blender, Maya, 3ds Max rồi nạp lại vào game.
+              <div className="stack-sm">
+                <div className="spec-box stack-sm" id="panel-humanoit-anime">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="spec-label" style={{ marginBottom: 0 }}>
+                      Humanoit Anime Cel Shader (MIT)
+                    </span>
+                    <a
+                      href="https://github.com/azakhary/humanoit"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-sm"
+                    >
+                      <ExternalLink size={11} /> azakhary/humanoit
+                    </a>
                   </div>
-                  <button
-                    type="button"
-                    id="btn-export-fighter-glb"
-                    className="btn btn-amber"
-                    disabled={busyImport}
-                    onClick={() => void handleExportGlbForDcc()}
-                  >
-                    <Download size={13} /> Xuất .GLB Sang Blender / Maya / 3ds Max
-                  </button>
+
+                  <div className="segmented">
+                    {(
+                      [
+                        ['classic90s', 'Anime 90s'],
+                        ['humanoitCel', 'Humanoit Cel'],
+                        ['seinenManga', 'Seinen Manga'],
+                      ] as Array<[HumanoitAnimeLookSettings['preset'], string]>
+                    ).map(([presetKey, label]) => (
+                      <button
+                        key={presetKey}
+                        type="button"
+                        id={`btn-anime-preset-${presetKey}`}
+                        className={`seg-btn ${humanoitLook.preset === presetKey ? 'active' : ''}`}
+                        onClick={() => {
+                          setAnimeShading(true);
+                          setHumanoitLookState(applyHumanoitAnimePreset(presetKey));
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="spec-grid">
+                    <div>
+                      <div className="spec-label">Nét Mực Ink: {Math.round(humanoitLook.ink)}%</div>
+                      <input
+                        id="slider-humanoit-ink"
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={2}
+                        value={humanoitLook.ink}
+                        onChange={(e) =>
+                          setHumanoitLookState(setHumanoitAnimeLook({ ink: Number(e.target.value) }))
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <div className="spec-label">Bậc Cel: {Math.round(humanoitLook.bands)}%</div>
+                      <input
+                        id="slider-humanoit-bands"
+                        type="range"
+                        min={10}
+                        max={100}
+                        step={2}
+                        value={humanoitLook.bands}
+                        onChange={(e) =>
+                          setHumanoitLookState(setHumanoitAnimeLook({ bands: Number(e.target.value) }))
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <div className="spec-label">Độ Ấm Da: {Math.round(humanoitLook.warmth)}%</div>
+                      <input
+                        id="slider-humanoit-warmth"
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={2}
+                        value={humanoitLook.warmth}
+                        onChange={(e) =>
+                          setHumanoitLookState(
+                            setHumanoitAnimeLook({ warmth: Number(e.target.value) })
+                          )
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                    <div>
+                      <div className="spec-label">Bóng Tóc/Mắt: {Math.round(humanoitLook.highlight)}%</div>
+                      <input
+                        id="slider-humanoit-highlight"
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={2}
+                        value={humanoitLook.highlight}
+                        onChange={(e) =>
+                          setHumanoitLookState(
+                            setHumanoitAnimeLook({ highlight: Number(e.target.value) })
+                          )
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="spec-label">
+                      Tỷ Lệ Đầu Anime (Humanoit Head Ratio): {humanoitLook.headProportion.toFixed(2)}x
+                    </div>
+                    <input
+                      id="slider-humanoit-head"
+                      type="range"
+                      min={1.0}
+                      max={1.18}
+                      step={0.01}
+                      value={humanoitLook.headProportion}
+                      onChange={(e) =>
+                        setHumanoitLookState(
+                          setHumanoitAnimeLook({ headProportion: Number(e.target.value) })
+                        )
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    Tự động nhận khớp <code>.GLB</code> xuất từ <strong>Humanoit</strong> (<code>pelvis</code>, <code>spine_02</code>, <code>upperarm_l</code>, <code>lowerarm_l</code>, <code>thigh_l</code>, <code>calf_l</code>) &amp; VRM sang 18 đòn FK <code>BR_*</code>. Based on Humanoit by Avetis Zakharyan (MIT).
+                  </div>
                 </div>
 
-                <div>
-                  <div className="spec-label" style={{ marginBottom: 6 }}>
-                    Bộ Script Chuẩn Hóa Rig &amp; BYOD
+                <div className="spec-box stack-sm">
+                  <div className="spec-label" style={{ marginBottom: 0 }}>
+                    Xuất Khung Xương 15 Khớp BR_* &amp; Script DCC
                   </div>
                   <div className="btn-row">
+                    <button
+                      type="button"
+                      id="btn-export-fighter-glb"
+                      className="btn btn-sm btn-amber"
+                      disabled={busyImport}
+                      onClick={() => void handleExportGlbForDcc()}
+                    >
+                      <Download size={12} /> Xuất .GLB (Blender / Maya / 3ds Max)
+                    </button>
                     <a
                       id="btn-dl-dcc-blender"
                       href="/api/dcc/script/blender_zoanthrope_rig.py"
                       download="blender_zoanthrope_rig.py"
                       className="btn btn-sm"
                     >
-                      Blender Rig (.py)
+                      Blender (.py)
                     </a>
                     <a
                       id="btn-dl-dcc-maya"
@@ -1247,7 +1428,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                       download="maya_zoanthrope_rig.py"
                       className="btn btn-sm"
                     >
-                      Maya Rig (.py)
+                      Maya (.py)
                     </a>
                     <a
                       id="btn-dl-dcc-max"
@@ -1263,15 +1444,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                       download="blender_byod_normalize.py"
                       className="btn btn-sm"
                     >
-                      Chuẩn Hóa BYOD (.py)
-                    </a>
-                    <a
-                      id="btn-dl-dcc-readme"
-                      href="/api/dcc/script/README-DCC-VI.md"
-                      download="README-DCC-VI.md"
-                      className="btn btn-sm"
-                    >
-                      Hướng Dẫn (.md)
+                      BYOD (.py)
                     </a>
                   </div>
                 </div>

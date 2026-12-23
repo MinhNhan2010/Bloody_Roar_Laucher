@@ -1244,6 +1244,32 @@ table.data-table {
   border-color: rgba(212, 161, 58, 0.55);
 }
 
+.anime-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  border: 1px solid #b68b3a;
+  background: #0b0708;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.anime-avatar.mirrored {
+  transform: scaleX(-1);
+}
+
+.anime-avatar-sm {
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  border: 1px solid var(--border-strong);
+  background: #0b0708;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
 /* ==========================================================================
    RESPONSIVE BREAKPOINTS
    ========================================================================== */

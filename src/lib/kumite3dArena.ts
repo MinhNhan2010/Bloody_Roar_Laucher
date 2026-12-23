@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ARENA_LEFT, ARENA_RIGHT, GROUND_Y } from '../../shared/kumiteEngine.js';
+import {
+  classifyMeshPart,
+  convertToAnimeCelMaterial,
+  createAnimeOutlineMaterial,
+  getHumanoitAnimeLook,
+} from './animeCelShader';
 import { subscribeCustomModels } from './customModelStore';
 import {
   Fighter3DSlot,
@@ -10,7 +16,7 @@ import {
   poseFighterSlot3D,
 } from './kumite3dBuilder';
 
-export type ArenaRenderMode = '3d-hd' | '3d-ps1' | '2d';
+export type ArenaRenderMode = 'anime' | '3d-hd' | '3d-ps1' | '2d';
 export type ArenaCameraPreset = 'arcade' | 'close' | 'wide';
 export type ArenaStageId = 'cage' | 'shrine' | 'tylon';
 
@@ -22,6 +28,12 @@ interface DebrisPiece {
   rx: number;
   ry: number;
   life: number;
+}
+
+interface ShockwaveRing {
+  mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
 }
 
 export interface Kumite3DController {
@@ -44,6 +56,202 @@ function mapY(y: number): number {
   return Math.max(-2.4, (GROUND_Y - y) / 48);
 }
 
+/**
+ * Hand-painted style classic 90s anime panoramic backdrops (1024x512) for the 3 iconic stages.
+ */
+function makeAnimeBackdropTexture(stageId: ArenaStageId): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    if (stageId === 'cage') {
+      // Neo-Tokyo Underground Zoanthrope Steel Viaduct & Midnight Skyline (BR3 style)
+      const sky = ctx.createLinearGradient(0, 0, 0, 512);
+      sky.addColorStop(0, '#100a14');
+      sky.addColorStop(0.45, '#241118');
+      sky.addColorStop(0.82, '#2d1616');
+      sky.addColorStop(1, '#0f090b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Distant Neo-Tokyo skyscraper silhouettes + warm amber/crimson anime window grids
+      const buildings = [
+        [20, 130, 88],
+        [116, 86, 104],
+        [232, 148, 76],
+        [320, 74, 118],
+        [454, 118, 112],
+        [580, 68, 124],
+        [716, 122, 92],
+        [820, 92, 108],
+        [936, 142, 74],
+      ];
+      for (const [bx, by, bw] of buildings) {
+        ctx.fillStyle = '#140d13';
+        ctx.fillRect(bx, by, bw, 380);
+        ctx.strokeStyle = '#070406';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(bx, by, bw, 380);
+
+        for (let wy = by + 16; wy < 410; wy += 18) {
+          for (let wx = bx + 10; wx < bx + bw - 12; wx += 16) {
+            if (((wx * 13 + wy * 7) % 11) < 5) {
+              ctx.fillStyle = ((wx + wy) % 3 === 0) ? '#f59e0b88' : '#ef444466';
+              ctx.fillRect(wx, wy, 8, 5);
+            }
+          }
+        }
+      }
+
+      // Dramatic diagonal anime searchlight beams
+      for (const [sx, tx, col] of [
+        [180, 420, 'rgba(245, 158, 11, 0.11)'],
+        [840, 560, 'rgba(220, 38, 38, 0.12)'],
+        [512, 512, 'rgba(255, 240, 200, 0.08)'],
+      ] as const) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(sx - 90, 0);
+        ctx.lineTo(sx + 90, 0);
+        ctx.lineTo(tx + 30, 512);
+        ctx.lineTo(tx - 30, 512);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Heavy industrial viaduct arch & hazard caution band along lower wall
+      ctx.fillStyle = '#191316';
+      ctx.fillRect(0, 388, 1024, 124);
+      ctx.fillStyle = '#d4a13a';
+      ctx.fillRect(0, 388, 1024, 12);
+      ctx.fillStyle = '#140c0d';
+      for (let hx = -20; hx < 1060; hx += 36) {
+        ctx.beginPath();
+        ctx.moveTo(hx, 388);
+        ctx.lineTo(hx + 18, 388);
+        ctx.lineTo(hx + 6, 400);
+        ctx.lineTo(hx - 12, 400);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (stageId === 'shrine') {
+      // Classic 90s Anime Crimson Blood-Moon & Misty Mountain Pagoda Dojo (BR2 style)
+      const sky = ctx.createLinearGradient(0, 0, 0, 512);
+      sky.addColorStop(0, '#0c0f24');
+      sky.addColorStop(0.45, '#1d1734');
+      sky.addColorStop(0.8, '#3d1924');
+      sky.addColorStop(1, '#140b10');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Giant cel-painted Full Moon with crater shading
+      const moonGrad = ctx.createRadialGradient(512, 168, 20, 512, 168, 138);
+      moonGrad.addColorStop(0, '#fff9e6');
+      moonGrad.addColorStop(0.72, '#fcd34d');
+      moonGrad.addColorStop(0.95, '#ea580c');
+      moonGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      ctx.fillStyle = moonGrad;
+      ctx.beginPath();
+      ctx.arc(512, 168, 138, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#1a0d12';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(512, 168, 108, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Stylized 90s anime horizontal cloud bands drifting across the moon
+      ctx.fillStyle = 'rgba(24, 17, 36, 0.78)';
+      for (const [cx, cy, cw, ch] of [
+        [340, 142, 210, 18],
+        [520, 198, 250, 22],
+        [160, 220, 220, 16],
+        [680, 126, 210, 16],
+      ]) {
+        ctx.beginPath();
+        ctx.roundRect(cx, cy, cw, ch, 9);
+        ctx.fill();
+      }
+
+      // Layered mountain & five-story pagoda silhouettes
+      ctx.fillStyle = '#141020';
+      ctx.beginPath();
+      ctx.moveTo(0, 420);
+      ctx.lineTo(140, 290);
+      ctx.lineTo(290, 360);
+      ctx.lineTo(440, 310);
+      ctx.lineTo(610, 355);
+      ctx.lineTo(790, 276);
+      ctx.lineTo(920, 340);
+      ctx.lineTo(1024, 300);
+      ctx.lineTo(1024, 512);
+      ctx.lineTo(0, 512);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pagoda silhouette on right peak
+      ctx.fillStyle = '#0b0812';
+      for (let tier = 0; tier < 4; tier += 1) {
+        const tw = 96 - tier * 16;
+        const ty = 280 - tier * 26;
+        ctx.beginPath();
+        ctx.moveTo(790 - tw * 0.65, ty);
+        ctx.lineTo(790 + tw * 0.65, ty);
+        ctx.lineTo(790 + tw * 0.42, ty - 12);
+        ctx.lineTo(790 - tw * 0.42, ty - 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(790 - tw * 0.34, ty, tw * 0.68, 16);
+      }
+    } else {
+      // Classic 90s Cyberpunk Bio-Genetics Lab Mural (Tylon Lab — Akira / BR4 style)
+      const labBg = ctx.createLinearGradient(0, 0, 0, 512);
+      labBg.addColorStop(0, '#051319');
+      labBg.addColorStop(0.55, '#0b222b');
+      labBg.addColorStop(1, '#060e12');
+      ctx.fillStyle = labBg;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // Inked bulkhead ribs & glowing bio-conduit pipes
+      for (let rx = 64; rx < 1024; rx += 128) {
+        ctx.fillStyle = '#0f1e26';
+        ctx.fillRect(rx - 18, 0, 36, 512);
+        ctx.strokeStyle = '#04090c';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(rx - 18, 0, 36, 512);
+
+        ctx.fillStyle = '#14b8a666';
+        ctx.fillRect(rx - 4, 40, 8, 340);
+      }
+
+      // Central Tylon DNA / Zoanthrope monitor display grid
+      ctx.fillStyle = 'rgba(13, 148, 136, 0.16)';
+      ctx.fillRect(352, 84, 320, 180);
+      ctx.strokeStyle = '#2dd4bf';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(352, 84, 320, 180);
+
+      // DNA helix wave on lab screen
+      ctx.strokeStyle = '#5eead4';
+      ctx.lineWidth = 2.5;
+      for (const phase of [0, Math.PI]) {
+        ctx.beginPath();
+        for (let x = 370; x <= 654; x += 8) {
+          const y = 174 + Math.sin((x - 370) * 0.045 + phase) * 44;
+          if (x === 370) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeFloorTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -51,14 +259,15 @@ function makeFloorTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const grad = ctx.createRadialGradient(256, 256, 24, 256, 256, 265);
-    grad.addColorStop(0, '#2a2023');
-    grad.addColorStop(1, '#151012');
+    grad.addColorStop(0, '#312325');
+    grad.addColorStop(0.7, '#1d1517');
+    grad.addColorStop(1, '#110c0e');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Metallic stone grid tiles
-    ctx.strokeStyle = '#3b3033';
-    ctx.lineWidth = 2;
+    // Bold inked anime floor slab seams
+    ctx.strokeStyle = '#0b0708';
+    ctx.lineWidth = 3.5;
     for (let i = 0; i <= 512; i += 64) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
@@ -68,26 +277,47 @@ function makeFloorTexture(): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    // Center Zoanthrope Crimson Ring & Emblem
+    // Painted cel highlights along slab edges
+    ctx.strokeStyle = 'rgba(255, 236, 209, 0.09)';
+    ctx.lineWidth = 1.5;
+    for (let i = 2; i <= 512; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 512);
+      ctx.moveTo(0, i);
+      ctx.lineTo(512, i);
+      ctx.stroke();
+    }
+
+    // Outer & Inner Zoanthrope Tournament Crest Rings (ink-bordered)
+    ctx.strokeStyle = '#0c0607';
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    ctx.arc(256, 256, 158, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.strokeStyle = '#dc2626';
     ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.arc(256, 256, 154, 0, Math.PI * 2);
+    ctx.arc(256, 256, 158, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = '#f59e0b99';
+    ctx.strokeStyle = '#eab308';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(256, 256, 112, 0, Math.PI * 2);
+    ctx.arc(256, 256, 118, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Triple Beast Claw emblem in center
-    ctx.strokeStyle = '#ef4444cc';
-    ctx.lineWidth = 6;
+    // Sharp Triple Beast Claw Slash Crest in Center
     for (let i = -1; i <= 1; i += 1) {
       ctx.beginPath();
-      ctx.moveTo(196 + i * 26, 190);
-      ctx.lineTo(262 + i * 26, 322);
+      ctx.moveTo(188 + i * 28, 182);
+      ctx.quadraticCurveTo(226 + i * 28, 252, 268 + i * 28, 332);
+      ctx.strokeStyle = '#0b0506';
+      ctx.lineWidth = 11;
+      ctx.stroke();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 6;
       ctx.stroke();
     }
   }
@@ -103,9 +333,19 @@ function makeChainlinkTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, 128, 128);
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
-    ctx.lineWidth = 3;
-    for (let i = -128; i <= 256; i += 24) {
+    ctx.strokeStyle = 'rgba(18, 12, 14, 0.85)';
+    ctx.lineWidth = 5;
+    for (let i = -128; i <= 256; i += 32) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 128, 128);
+      ctx.moveTo(i, 128);
+      ctx.lineTo(i + 128, 0);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(214, 206, 198, 0.42)';
+    ctx.lineWidth = 2;
+    for (let i = -128; i <= 256; i += 32) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
       ctx.lineTo(i + 128, 128);
@@ -117,7 +357,7 @@ function makeChainlinkTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 2);
+  tex.repeat.set(4, 2);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -132,13 +372,13 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.12;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#120b0d');
-  scene.fog = new THREE.Fog('#120b0d', 11, 28);
+  scene.background = new THREE.Color('#120a0d');
+  scene.fog = new THREE.Fog('#120a0d', 13, 30);
 
-  // PMREM Studio Reflections for crisp armor/claws/wet floor highlights
+  // PMREM Studio Reflections (lowered in Anime Cel mode so cel steps stay razor-sharp)
   let pmremGenerator: THREE.PMREMGenerator | null = null;
   let envRT: THREE.WebGLRenderTarget | null = null;
   try {
@@ -147,21 +387,21 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
     envRT = pmremGenerator.fromScene(roomEnv, 0.04);
     roomEnv.dispose();
     scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.65;
+    scene.environmentIntensity = 0.22;
   } catch {
-    // Graceful fallback without PMREM if environment texture allocation fails
+    // Graceful fallback without PMREM
   }
 
   // Close-Up Arcade Framing Camera
-  const camera = new THREE.PerspectiveCamera(34, 860 / 330, 0.1, 80);
-  camera.position.set(0, 1.16, 4.4);
+  const camera = new THREE.PerspectiveCamera(34, 860 / 345, 0.1, 80);
+  camera.position.set(0, 1.16, 4.35);
 
-  // Studio Fighting Stage Lighting
-  const hemiLight = new THREE.HemisphereLight('#f8fafc', '#1c1210', 1.25);
+  // Art-Directed Anime Cel Stage Lighting (Crisp key + warm/cool dual rim lights)
+  const hemiLight = new THREE.HemisphereLight('#fff5ea', '#241318', 1.15);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight('#fff7ed', 2.25);
-  keyLight.position.set(2.2, 8.5, 6.0);
+  const keyLight = new THREE.DirectionalLight('#fff8eb', 2.45);
+  keyLight.position.set(2.4, 8.2, 6.2);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.near = 1;
@@ -172,71 +412,89 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   keyLight.shadow.camera.bottom = -2.5;
   scene.add(keyLight);
 
-  const rimCrimson = new THREE.DirectionalLight('#ef4444', 1.25);
-  rimCrimson.position.set(-6, 4, -4);
+  const rimCrimson = new THREE.DirectionalLight('#ef4444', 1.45);
+  rimCrimson.position.set(-6, 4.2, -4.2);
   scene.add(rimCrimson);
 
-  const rimAmber = new THREE.DirectionalLight('#f59e0b', 1.05);
-  rimAmber.position.set(6, 4, -4);
+  const rimAmber = new THREE.DirectionalLight('#fbbf24', 1.25);
+  rimAmber.position.set(6, 4.2, -4.2);
   scene.add(rimAmber);
 
-  const p1Light = new THREE.PointLight('#f59e0b', 0, 4.5);
-  const p2Light = new THREE.PointLight('#ef4444', 0, 4.5);
+  const p1Light = new THREE.PointLight('#f59e0b', 0, 4.8);
+  const p2Light = new THREE.PointLight('#ef4444', 0, 4.8);
   scene.add(p1Light, p2Light);
 
-  // Elevated Reflective Fighting Stage Platform
+  // Stage Platform & Painted Anime Panoramic Mural Backdrops
   const stageGroup = new THREE.Group();
   scene.add(stageGroup);
 
   const floorTex = makeFloorTexture();
   const chainlinkTex = makeChainlinkTexture();
+  const backdropCageTex = makeAnimeBackdropTexture('cage');
+  const backdropShrineTex = makeAnimeBackdropTexture('shrine');
+  const backdropTylonTex = makeAnimeBackdropTexture('tylon');
 
   const deck = new THREE.Mesh(
     new THREE.BoxGeometry(WORLD_HALF_SPAN * 2 + 0.65, 0.36, 5.2),
     [
-      new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.55, metalness: 0.25 }),
-      new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.55, metalness: 0.25 }),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.34, metalness: 0.28 }),
-      new THREE.MeshStandardMaterial({ color: '#09090b' }),
-      new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.45, metalness: 0.2 }),
-      new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.55 }),
+      new THREE.MeshToonMaterial({ color: '#5c2415' }),
+      new THREE.MeshToonMaterial({ color: '#5c2415' }),
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.42, metalness: 0.22 }),
+      new THREE.MeshBasicMaterial({ color: '#080607' }),
+      new THREE.MeshToonMaterial({ color: '#7f1d1d' }),
+      new THREE.MeshToonMaterial({ color: '#3b150c' }),
     ]
   );
   deck.position.y = -0.18;
   deck.receiveShadow = true;
   stageGroup.add(deck);
 
-  // Deep Sub-Floor
+  // Inked black anime trim around the fighting ring edge
+  const deckOutline = new THREE.Mesh(
+    new THREE.BoxGeometry(WORLD_HALF_SPAN * 2 + 0.69, 0.38, 5.24),
+    createAnimeOutlineMaterial(0.012, '#0b0506')
+  );
+  deckOutline.position.y = -0.18;
+  stageGroup.add(deckOutline);
+
   const abyss = new THREE.Mesh(
     new THREE.PlaneGeometry(52, 42),
-    new THREE.MeshStandardMaterial({ color: '#090708', roughness: 0.92 })
+    new THREE.MeshBasicMaterial({ color: '#070506' })
   );
   abyss.rotation.x = -Math.PI / 2;
   abyss.position.y = -2.4;
   stageGroup.add(abyss);
 
-  // Hazard floor perimeter strips
   for (const zEdge of [-2.48, 2.48]) {
     const trim = new THREE.Mesh(
       new THREE.BoxGeometry(WORLD_HALF_SPAN * 2 + 0.65, 0.055, 0.14),
-      new THREE.MeshStandardMaterial({
-        color: '#f59e0b',
-        emissive: '#b45309',
-        emissiveIntensity: 0.4,
-        roughness: 0.3,
-        metalness: 0.5,
+      new THREE.MeshToonMaterial({
+        color: '#eab308',
+        emissive: '#9a5806',
+        emissiveIntensity: 0.35,
       })
     );
     trim.position.set(0, 0.015, zEdge);
     stageGroup.add(trim);
   }
 
-  // === Stage 1: Lồng Thép Ngầm BR3 ('cage') ===
+  // Panoramic curved/wide anime painted backdrop plane
+  const makeBackdropPlane = (tex: THREE.CanvasTexture, zPos: number) => {
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 10.5),
+      new THREE.MeshBasicMaterial({ map: tex, fog: false })
+    );
+    plane.position.set(0, 3.2, zPos);
+    return plane;
+  };
+
+  // === Stage 1: Lồng Thép Ngầm Neo-Tokyo BR3 ('cage') ===
   const stageCageGroup = new THREE.Group();
+  stageCageGroup.add(makeBackdropPlane(backdropCageTex, -8.4));
   for (let i = -3; i <= 3; i += 1) {
     const col = new THREE.Mesh(
       new THREE.BoxGeometry(0.42, 7.2, 0.42),
-      new THREE.MeshStandardMaterial({ color: '#272022', roughness: 0.5, metalness: 0.55 })
+      new THREE.MeshToonMaterial({ color: '#272024' })
     );
     col.position.set(i * 1.95, 2.8, -4.1);
     col.userData.scultaReplace = true;
@@ -255,66 +513,30 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
     new THREE.MeshBasicMaterial({
       map: chainlinkTex,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.44,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
   );
-  backFence.position.set(0, 1.75, -2.52);
+  backFence.position.set(0, 1.75, -2.55);
   stageCageGroup.add(backFence);
 
   const trussBeam = new THREE.Mesh(
     new THREE.BoxGeometry(12.2, 0.24, 0.28),
-    new THREE.MeshStandardMaterial({ color: '#3f3f46', metalness: 0.8, roughness: 0.35 })
+    new THREE.MeshToonMaterial({ color: '#3f383c' })
   );
   trussBeam.position.set(0, 3.55, -2.5);
   trussBeam.userData.scultaReplace = true;
   stageCageGroup.add(trussBeam);
-
-  for (const fx of [-2.4, 0, 2.4]) {
-    const spotCone = new THREE.Mesh(
-      new THREE.ConeGeometry(1.1, 3.6, 16, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: fx === 0 ? '#ef4444' : '#fbbf24',
-        transparent: true,
-        opacity: 0.09,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    spotCone.position.set(fx, 1.9, -1.6);
-    stageCageGroup.add(spotCone);
-  }
   scene.add(stageCageGroup);
 
-  // === Stage 2: Võ Đường Đêm Trăng BR2 ('shrine') ===
+  // === Stage 2: Võ Đường Đêm Trăng Máu BR2 ('shrine') ===
   const stageShrineGroup = new THREE.Group();
-  const moonDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(1.65, 32),
-    new THREE.MeshBasicMaterial({ color: '#fef3c7' })
-  );
-  moonDisc.position.set(0, 3.0, -7.2);
-  stageShrineGroup.add(moonDisc);
-
-  const moonGlow = new THREE.Mesh(
-    new THREE.CircleGeometry(2.35, 32),
-    new THREE.MeshBasicMaterial({
-      color: '#fde68a',
-      transparent: true,
-      opacity: 0.2,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
-  moonGlow.position.set(0, 3.0, -7.25);
-  stageShrineGroup.add(moonGlow);
-
-  // Torii / Dojo Pillars & Warm Lanterns
+  stageShrineGroup.add(makeBackdropPlane(backdropShrineTex, -8.4));
   for (const sx of [-2.8, 2.8]) {
     const woodPillar = new THREE.Mesh(
       new THREE.CylinderGeometry(0.18, 0.22, 5.2, 12),
-      new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.5 })
+      new THREE.MeshToonMaterial({ color: '#991b1b' })
     );
     woodPillar.position.set(sx, 2.4, -3.4);
     woodPillar.userData.scultaReplace = true;
@@ -322,7 +544,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
 
     const lantern = new THREE.Mesh(
       new THREE.BoxGeometry(0.24, 0.36, 0.24),
-      new THREE.MeshBasicMaterial({ color: '#fbbf24' })
+      new THREE.MeshBasicMaterial({ color: '#fde047' })
     );
     lantern.position.set(sx * 0.72, 1.65, -2.55);
     lantern.userData.scultaReplace = true;
@@ -330,16 +552,38 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   }
   const toriiTop = new THREE.Mesh(
     new THREE.BoxGeometry(6.8, 0.28, 0.32),
-    new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.45 })
+    new THREE.MeshToonMaterial({ color: '#b91c1c' })
   );
   toriiTop.position.set(0, 4.35, -3.4);
   toriiTop.userData.scultaReplace = true;
   stageShrineGroup.add(toriiTop);
+
+  // Drifting Anime Sakura / Crimson Ember Petals in Shrine & Arena
+  const petalCount = 42;
+  const petalPositions = new Float32Array(petalCount * 3);
+  for (let i = 0; i < petalCount; i += 1) {
+    petalPositions[i * 3] = (Math.random() - 0.5) * 11;
+    petalPositions[i * 3 + 1] = 0.2 + Math.random() * 3.8;
+    petalPositions[i * 3 + 2] = -3.2 + Math.random() * 4.4;
+  }
+  const petalGeom = new THREE.BufferGeometry();
+  petalGeom.setAttribute('position', new THREE.BufferAttribute(petalPositions, 3));
+  const petalPoints = new THREE.Points(
+    petalGeom,
+    new THREE.PointsMaterial({
+      color: '#fda4af',
+      size: 0.085,
+      transparent: true,
+      opacity: 0.75,
+    })
+  );
+  stageShrineGroup.add(petalPoints);
   stageShrineGroup.visible = false;
   scene.add(stageShrineGroup);
 
   // === Stage 3: Phòng Thí Nghiệm Tylon BR4 ('tylon') ===
   const stageTylonGroup = new THREE.Group();
+  stageTylonGroup.add(makeBackdropPlane(backdropTylonTex, -8.4));
   for (let i = -2; i <= 2; i += 1) {
     if (i === 0) continue;
     const tubeGlass = new THREE.Mesh(
@@ -347,14 +591,14 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       new THREE.MeshBasicMaterial({
         color: '#2dd4bf',
         transparent: true,
-        opacity: 0.24,
+        opacity: 0.26,
         blending: THREE.AdditiveBlending,
       })
     );
     tubeGlass.position.set(i * 1.9, 1.7, -3.6);
     const cap = new THREE.Mesh(
       new THREE.CylinderGeometry(0.5, 0.5, 0.22, 16),
-      new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.85, roughness: 0.25 })
+      new THREE.MeshToonMaterial({ color: '#334155' })
     );
     cap.position.set(i * 1.9, 3.45, -3.6);
     tubeGlass.userData.scultaReplace = true;
@@ -363,16 +607,14 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   }
   const bioRing = new THREE.Mesh(
     new THREE.BoxGeometry(10.8, 0.1, 0.12),
-    new THREE.MeshBasicMaterial({ color: '#14b8a6' })
+    new THREE.MeshBasicMaterial({ color: '#2dd4bf' })
   );
   bioRing.position.set(0, 2.75, -2.55);
   stageTylonGroup.add(bioRing);
   stageTylonGroup.visible = false;
   scene.add(stageTylonGroup);
 
-  // Sculta-generated stage props (assets/sculta/*.sculta -> public/models/arena/*.glb).
-  // Loaded asynchronously; when a set loads, the primitive placeholders it replaces are
-  // hidden while effects (spot cones, moon, chain-link, bio ring) stay. Silent fallback.
+  // Sculta-generated stage props with clean cel-shaded appearance
   let arenaDisposed = false;
   const scultaLoader = new GLTFLoader();
   const loadScultaStageProps = (group: THREE.Group, stageId: ArenaStageId) => {
@@ -390,10 +632,24 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
           m.castShadow = true;
           m.receiveShadow = true;
           const mats = Array.isArray(m.material) ? m.material : [m.material];
-          for (const mt of mats) {
+          const nextMats = mats.map((mt) => {
             const std = mt as THREE.MeshStandardMaterial;
-            if (std && std.transparent) std.depthWrite = false;
-          }
+            if (std && std.transparent && (std.opacity ?? 1) < 0.85) {
+              std.depthWrite = false;
+              return std;
+            }
+            return convertToAnimeCelMaterial(
+              mt,
+              classifyMeshPart(
+                m.name || '',
+                mt.name || '',
+                typeof std?.metalness === 'number' ? std.metalness : 0,
+                false
+              ),
+              { rimColor: '#fde68a', outlineScale: 0 }
+            );
+          });
+          m.material = Array.isArray(m.material) ? nextMats : nextMats[0];
         });
         for (const child of [...group.children]) {
           if (child.userData.scultaReplace) child.visible = false;
@@ -410,25 +666,23 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   loadScultaStageProps(stageShrineGroup, 'shrine');
   loadScultaStageProps(stageTylonGroup, 'tylon');
 
-  // Destructible Cage Walls (Left & Right)
+  // Destructible Left & Right Cage Walls (Cel-Shaded + Ink Rim)
   const buildWallGroup = (xPos: number) => {
     const grp = new THREE.Group();
     grp.position.set(xPos, 0, 0);
     for (const zPost of [-1.85, 0, 1.85]) {
       const post = new THREE.Mesh(
         new THREE.CylinderGeometry(0.095, 0.115, 2.6, 10),
-        new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.8, roughness: 0.28 })
+        new THREE.MeshToonMaterial({ color: '#52525b' })
       );
       post.position.set(0, 1.3, zPost);
       post.castShadow = true;
       grp.add(post);
     }
-    const barMat = new THREE.MeshStandardMaterial({
+    const barMat = new THREE.MeshToonMaterial({
       color: '#f59e0b',
-      emissive: '#d97706',
-      emissiveIntensity: 0.45,
-      metalness: 0.55,
-      roughness: 0.3,
+      emissive: '#b45309',
+      emissiveIntensity: 0.4,
     });
     for (let h = 0.5; h <= 2.25; h += 0.56) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 3.9), barMat);
@@ -441,7 +695,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
         map: chainlinkTex,
         color: '#fbbf24',
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.28,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
@@ -458,16 +712,36 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   let wasLeftBroken = false;
   let wasRightBroken = false;
   const debrisPieces: DebrisPiece[] = [];
+  const shockwaves: ShockwaveRing[] = [];
+
+  const spawnShockwaveRing = (wx: number, wy: number, hexColor: string, vertical = false) => {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.34, 24),
+      new THREE.MeshBasicMaterial({
+        color: hexColor,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    ring.position.set(wx, wy, 0.16);
+    if (!vertical) {
+      ring.rotation.x = -Math.PI / 2;
+    }
+    scene.add(ring);
+    shockwaves.push({ mesh: ring, life: 16, maxLife: 16 });
+  };
 
   const spawnWallDebris = (xWorld: number) => {
     const dir = xWorld < 0 ? -1 : 1;
-    for (let i = 0; i < 14; i += 1) {
+    spawnShockwaveRing(xWorld, 1.15, '#fbbf24', true);
+    for (let i = 0; i < 16; i += 1) {
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(0.22, 0.22, 0.22),
-        new THREE.MeshStandardMaterial({
-          color: i % 2 === 0 ? '#78716c' : '#f59e0b',
-          roughness: 0.5,
-          metalness: 0.4,
+        new THREE.MeshToonMaterial({
+          color: i % 2 === 0 ? '#57534e' : '#f59e0b',
         })
       );
       mesh.position.set(xWorld, 0.5 + Math.random() * 1.9, (Math.random() - 0.5) * 2.5);
@@ -484,25 +758,44 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
     }
   };
 
-  // 3D Impact Spark Pool
-  const sparkPool: THREE.Mesh[] = [];
-  const sparkGeom = new THREE.OctahedronGeometry(0.085, 0);
+  // Sharp 4-Point Anime Cross-Star Hitspark Pool
+  const sparkPool: THREE.Group[] = [];
+  const spikeGeomH = new THREE.OctahedronGeometry(0.06, 0);
+  spikeGeomH.scale(3.4, 0.42, 0.42);
+  const spikeGeomV = new THREE.OctahedronGeometry(0.06, 0);
+  spikeGeomV.scale(0.42, 3.4, 0.42);
+
   for (let i = 0; i < 40; i += 1) {
-    const m = new THREE.Mesh(
-      sparkGeom,
-      new THREE.MeshBasicMaterial({ color: '#f59e0b', blending: THREE.AdditiveBlending })
-    );
-    m.visible = false;
-    scene.add(m);
-    sparkPool.push(m);
+    const starGrp = new THREE.Group();
+    const matOuter = new THREE.MeshBasicMaterial({
+      color: '#f59e0b',
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const matCore = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const hMesh = new THREE.Mesh(spikeGeomH, matOuter);
+    const vMesh = new THREE.Mesh(spikeGeomV, matOuter);
+    const coreMesh = new THREE.Mesh(spikeGeomH, matCore);
+    coreMesh.scale.setScalar(0.55);
+    coreMesh.rotation.z = Math.PI / 4;
+    starGrp.add(hMesh, vMesh, coreMesh);
+    starGrp.userData.outerMat = matOuter;
+    starGrp.visible = false;
+    scene.add(starGrp);
+    sparkPool.push(starGrp);
   }
 
-  let renderMode: ArenaRenderMode = '3d-hd';
+  let renderMode: ArenaRenderMode = 'anime';
   let cameraPreset: ArenaCameraPreset = 'arcade';
   let activeStage: ArenaStageId = 'cage';
   let viewWidth = 860;
-  let viewHeight = 330;
+  let viewHeight = 345;
   let dirtyForceRebuild = false;
+  let prevSparkCount = 0;
 
   let p1Slot: Fighter3DSlot | null = null;
   let p2Slot: Fighter3DSlot | null = null;
@@ -521,6 +814,7 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   };
 
   const applyRendererSizing = () => {
+    scene.environmentIntensity = renderMode === 'anime' ? 0.2 : 0.62;
     if (renderMode === '3d-ps1') {
       renderer.setPixelRatio(1);
       renderer.setSize(384, 160, false);
@@ -539,14 +833,23 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
     fighter: any
   ): { slot: Fighter3DSlot; sig: string } => {
     const flat = renderMode === '3d-ps1';
+    const anime = renderMode === 'anime';
     const cleanId = fighter.fighterId === 'bakuryu2' ? 'bakuryu' : fighter.fighterId;
-    const nextSig = `${cleanId}:${fighter.isBeast ? 'b' : 'h'}:${flat ? 'ps1' : 'hd'}`;
+    const hpTag = anime ? `:hp${getHumanoitAnimeLook().headProportion.toFixed(2)}` : '';
+    const modeTag = `${flat ? 'ps1' : anime ? 'anime' : 'hd'}${hpTag}`;
+    const nextSig = `${cleanId}:${fighter.isBeast ? 'b' : 'h'}:${modeTag}`;
     if (!current || prevSig !== nextSig || dirtyForceRebuild) {
       if (current) {
         scene.remove(current.root);
         disposeObject3D(current.root);
       }
-      const next = createFighterSlot3D(cleanId, Boolean(fighter.isBeast), flat);
+      const next = createFighterSlot3D(
+        cleanId,
+        Boolean(fighter.isBeast),
+        flat,
+        undefined,
+        anime
+      );
       scene.add(next.root);
       return { slot: next, sig: nextSig };
     }
@@ -556,9 +859,8 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
   return {
     setMode: (mode: ArenaRenderMode) => {
       if (mode === renderMode) return;
-      const flatChanged = (mode === '3d-ps1') !== (renderMode === '3d-ps1');
       renderMode = mode;
-      if (flatChanged) dirtyForceRebuild = true;
+      dirtyForceRebuild = true;
       applyRendererSizing();
     },
     setCameraPreset: (preset: ArenaCameraPreset) => {
@@ -605,21 +907,36 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
       poseFighterSlot3D(p1Slot, match.p1, timeSec, dtSec);
       poseFighterSlot3D(p2Slot, match.p2, timeSec, dtSec);
 
-      // Dynamic Beast / Stage Lighting & Super-Freeze
+      // Animate drifting petals in Shrine stage
+      if (activeStage === 'shrine') {
+        const posAttr = petalGeom.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < petalCount; i += 1) {
+          let py = posAttr.getY(i) - dtSec * 0.45;
+          let px = posAttr.getX(i) + Math.sin(timeSec * 1.6 + i) * dtSec * 0.35;
+          if (py < 0.05) {
+            py = 3.9;
+            px = (Math.random() - 0.5) * 11;
+          }
+          posAttr.setXY(i, px, py);
+        }
+        posAttr.needsUpdate = true;
+      }
+
+      // Dynamic Beast Lighting & Super-Freeze Dimming
       p1Light.position.set(x1, y1 + 1.2, 1.0);
-      p1Light.intensity = match.p1.isBeast ? 2.5 : 0.4;
+      p1Light.intensity = match.p1.isBeast ? 2.6 : 0.45;
       p2Light.position.set(x2, y2 + 1.2, 1.0);
-      p2Light.intensity = match.p2.isBeast ? 2.5 : 0.4;
+      p2Light.intensity = match.p2.isBeast ? 2.6 : 0.45;
 
       const inSuper = (match.superFreeze || 0) > 0;
       const stageBg =
-        activeStage === 'shrine' ? '#0b1124' : activeStage === 'tylon' ? '#06181e' : '#120b0d';
+        activeStage === 'shrine' ? '#0c0f24' : activeStage === 'tylon' ? '#051319' : '#120a0d';
       (scene.background as THREE.Color).set(inSuper ? '#040103' : stageBg);
       if (scene.fog instanceof THREE.Fog) {
         scene.fog.color.set(inSuper ? '#040103' : stageBg);
       }
-      hemiLight.intensity = inSuper ? 0.45 : 1.25;
-      keyLight.intensity = inSuper ? 0.8 : 2.25;
+      hemiLight.intensity = inSuper ? 0.45 : 1.15;
+      keyLight.intensity = inSuper ? 0.9 : 2.45;
 
       // Destructible Left/Right Walls + Debris
       leftWall.grp.visible = !match.leftWallBroken;
@@ -658,30 +975,48 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
         }
       }
 
-      // Sync 3D Sparks
+      // Sync Anime Cross-Star Hitsparks + Burst Shockwave Ring on Fresh Heavy Impact
       const sparks = Array.isArray(match.sparks) ? match.sparks : [];
+      if (sparks.length >= prevSparkCount + 6 && sparks[0]) {
+        const first = sparks[sparks.length - 1];
+        spawnShockwaveRing(mapX(first.x), Math.max(0.2, mapY(first.y)), first.color || '#fbbf24', true);
+      }
+      prevSparkCount = sparks.length;
+
       for (let i = 0; i < sparkPool.length; i += 1) {
-        const sm = sparkPool[i];
+        const sg = sparkPool[i];
         if (i < sparks.length) {
           const s = sparks[i];
-          sm.visible = true;
-          sm.position.set(mapX(s.x), mapY(s.y), ((i % 3) - 1) * 0.18);
-          (sm.material as THREE.MeshBasicMaterial).color.set(s.color || '#f59e0b');
-          const sc = 0.65 + (s.life / 18) * 1.15;
-          sm.scale.setScalar(sc);
-          sm.rotation.x += 0.2;
-          sm.rotation.y += 0.3;
+          sg.visible = true;
+          sg.position.set(mapX(s.x), mapY(s.y), ((i % 3) - 1) * 0.14 + 0.12);
+          (sg.userData.outerMat as THREE.MeshBasicMaterial).color.set(s.color || '#f59e0b');
+          const sc = 0.72 + (s.life / 18) * 1.35;
+          sg.scale.setScalar(sc);
+          sg.rotation.z = (i * 0.55) + s.life * 0.14;
         } else {
-          sm.visible = false;
+          sg.visible = false;
+        }
+      }
+
+      for (let i = shockwaves.length - 1; i >= 0; i -= 1) {
+        const sw = shockwaves[i];
+        sw.life -= 1;
+        const progress = 1 - sw.life / sw.maxLife;
+        sw.mesh.scale.setScalar(1 + progress * 4.2);
+        (sw.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, (1 - progress) * 0.85);
+        if (sw.life <= 0) {
+          scene.remove(sw.mesh);
+          disposeObject3D(sw.mesh);
+          shockwaves.splice(i, 1);
         }
       }
 
       // Close-Up Arcade Camera Tracking + Shake
       const midX = (x1 + x2) * 0.5;
       const dist = Math.abs(x1 - x2);
-      const baseZ = cameraPreset === 'close' ? 3.25 : cameraPreset === 'wide' ? 6.2 : 4.05;
-      const targetZ = Math.min(7.0, Math.max(3.15, baseZ + dist * 0.42)) - (inSuper ? 0.85 : 0);
-      const targetY = cameraPreset === 'close' ? 1.04 : 1.16;
+      const baseZ = cameraPreset === 'close' ? 3.2 : cameraPreset === 'wide' ? 6.1 : 3.98;
+      const targetZ = Math.min(6.9, Math.max(3.1, baseZ + dist * 0.42)) - (inSuper ? 0.85 : 0);
+      const targetY = cameraPreset === 'close' ? 1.04 : 1.15;
 
       const shakeX = (match.shakeFrames || 0) > 0 ? (Math.random() - 0.5) * 0.2 : 0;
       const shakeY = (match.shakeFrames || 0) > 0 ? (Math.random() - 0.5) * 0.14 : 0;
@@ -710,9 +1045,18 @@ export function createKumite3DArena(canvas: HTMLCanvasElement): Kumite3DControll
         scene.remove(d.mesh);
         disposeObject3D(d.mesh);
       }
+      for (const sw of shockwaves) {
+        scene.remove(sw.mesh);
+        disposeObject3D(sw.mesh);
+      }
       floorTex.dispose();
       chainlinkTex.dispose();
-      sparkGeom.dispose();
+      backdropCageTex.dispose();
+      backdropShrineTex.dispose();
+      backdropTylonTex.dispose();
+      petalGeom.dispose();
+      spikeGeomH.dispose();
+      spikeGeomV.dispose();
       envRT?.dispose();
       pmremGenerator?.dispose();
       disposeObject3D(scene);

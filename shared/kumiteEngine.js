@@ -1161,7 +1161,7 @@ function drawFighterBody(ctx, f, palette) {
   ctx.restore();
 }
 
-export function renderMatchCanvas(ctx, match, palette = {}) {
+export function renderMatchCanvas(ctx, match, palette = {}, hudOptions = {}) {
   const colors = {
     bg: palette.bg || '#141110',
     fg: palette.fg || '#f2eee9',
@@ -1215,11 +1215,11 @@ export function renderMatchCanvas(ctx, match, palette = {}) {
     ctx.fillRect(s.x - 2, s.y - 2, 5, 5);
   }
 
-  renderMatchHud(ctx, match, colors);
+  renderMatchHud(ctx, match, colors, hudOptions);
   ctx.restore();
 }
 
-export function renderMatchHud(ctx, match, palette = {}) {
+export function renderMatchHud(ctx, match, palette = {}, hudOptions = {}) {
   const colors = {
     bg: palette.bg || '#141110',
     fg: palette.fg || '#f2eee9',
@@ -1229,88 +1229,363 @@ export function renderMatchHud(ctx, match, palette = {}) {
     ok: palette.ok || '#22c55e',
   };
 
-  // Top Arcade HUD (Health + Blue Recoverable HP + Beast Gauge + Timer)
-  const barW = 310;
-  // P1 Bar (right-aligned toward center)
-  ctx.fillStyle = '#00000066';
-  ctx.fillRect(36, 18, barW, 16);
-  ctx.fillStyle = '#38bdf888'; // Recoverable blue health
-  ctx.fillRect(
-    36 + barW * (1 - match.p1.recoverableHp / MAX_HP),
-    18,
-    barW * (match.p1.recoverableHp / MAX_HP),
-    16
-  );
-  ctx.fillStyle = colors.primary;
-  ctx.fillRect(36 + barW * (1 - match.p1.hp / MAX_HP), 18, barW * (match.p1.hp / MAX_HP), 16);
-
-  // P2 Bar (left-aligned from center)
-  const p2BarX = ARENA_WIDTH - 36 - barW;
-  ctx.fillStyle = '#00000066';
-  ctx.fillRect(p2BarX, 18, barW, 16);
-  ctx.fillStyle = '#38bdf888';
-  ctx.fillRect(p2BarX, 18, barW * (match.p2.recoverableHp / MAX_HP), 16);
-  ctx.fillStyle = colors.ok;
-  ctx.fillRect(p2BarX, 18, barW * (match.p2.hp / MAX_HP), 16);
-
-  // Beast Gauges
-  ctx.fillStyle = '#00000066';
-  ctx.fillRect(36, 38, 200, 7);
-  ctx.fillRect(ARENA_WIDTH - 236, 38, 200, 7);
-  ctx.fillStyle = match.p1.isBeast || match.p1.beastGauge >= 50 ? colors.warn : colors.muted;
-  ctx.fillRect(36 + 200 * (1 - match.p1.beastGauge / 100), 38, 200 * (match.p1.beastGauge / 100), 7);
-  ctx.fillStyle = match.p2.isBeast || match.p2.beastGauge >= 50 ? colors.warn : colors.muted;
-  ctx.fillRect(ARENA_WIDTH - 236, 38, 200 * (match.p2.beastGauge / 100), 7);
-
-  // Round Win Dots & Timer
-  const secs = Math.ceil(match.timerFrames / 60);
-  ctx.fillStyle = colors.fg;
-  ctx.font = 'bold 22px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(String(secs).padStart(2, '0'), ARENA_WIDTH / 2, 36);
-
-  ctx.font = 'bold 12px sans-serif';
-  ctx.textAlign = 'left';
+  const getPortrait =
+    typeof hudOptions?.getPortraitCanvas === 'function' ? hudOptions.getPortraitCanvas : null;
   const p1Def = getKumiteFighter(match.p1.fighterId);
-  ctx.fillText(
-    `${match.p1.label} • ${p1Def.name}${match.p1.isBeast ? ` [${p1Def.beast.toUpperCase()}]` : ''} (${match.p1Wins}★)`,
-    36,
-    60
+  const p2Def = getKumiteFighter(match.p2.fighterId);
+  const pulse = 0.5 + 0.5 * Math.sin((match.frameCount || 0) * 0.18);
+
+  const drawSlantedRect = (x, y, w, h, slant) => {
+    ctx.beginPath();
+    ctx.moveTo(x + slant, y);
+    ctx.lineTo(x + w + slant, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+  };
+
+  const drawOutlinedText = (text, x, y, fill, stroke = '#090405', lineW = 3.2) => {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = lineW;
+    ctx.strokeStyle = stroke;
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = fill;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  };
+
+  const drawPortraitFrame = (x, y, size, fighter, def, mirror) => {
+    const beastActive = Boolean(fighter.isBeast);
+    ctx.save();
+    // Outer metallic bevel plate
+    ctx.fillStyle = '#090607';
+    ctx.fillRect(x - 2, y - 2, size + 4, size + 4);
+    ctx.strokeStyle = beastActive ? '#f59e0b' : '#b68b3a';
+    ctx.lineWidth = beastActive ? 2.4 : 1.8;
+    ctx.strokeRect(x - 1, y - 1, size + 2, size + 2);
+
+    const portraitImg = getPortrait ? getPortrait(fighter.fighterId, beastActive) : null;
+    if (portraitImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, size, size);
+      ctx.clip();
+      if (mirror) {
+        ctx.translate(x + size, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(portraitImg, 0, 0, size, size);
+      } else {
+        ctx.drawImage(portraitImg, x, y, size, size);
+      }
+      ctx.restore();
+    } else {
+      ctx.fillStyle = beastActive ? '#3b1112' : '#1c1517';
+      ctx.fillRect(x, y, size, size);
+      ctx.fillStyle = colors.fg;
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText((def?.name || 'BR').slice(0, 2).toUpperCase(), x + size / 2, y + size / 2 + 6);
+    }
+
+    // Top inner glass highlight + form tag corner
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(x, y, size, 4);
+    if (beastActive) {
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.88)';
+      ctx.fillRect(x, y + size - 11, size, 11);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BEAST', x + size / 2, y + size - 2.5);
+    }
+    ctx.restore();
+  };
+
+  // 1. P1 & P2 Anime Portrait Frames
+  const pSize = 50;
+  drawPortraitFrame(12, 10, pSize, match.p1, p1Def, false);
+  drawPortraitFrame(ARENA_WIDTH - 12 - pSize, 10, pSize, match.p2, p2Def, true);
+
+  // 2. Slanted Commercial Arcade Lifebars (anchored symmetrically toward center timer)
+  const barW = 316;
+  const barH = 16;
+  const barY = 13;
+  const p1BarX = 68;
+  const p2BarX = ARENA_WIDTH - 68 - barW;
+
+  const drawLifebar = (bx, fighter, alignRight) => {
+    const slant = alignRight ? 8 : -8;
+    const hpRatio = Math.max(0, Math.min(1, fighter.hp / MAX_HP));
+    const recRatio = Math.max(hpRatio, Math.min(1, fighter.recoverableHp / MAX_HP));
+    const lowDanger = hpRatio > 0 && hpRatio < 0.26;
+
+    // Outer dark iron trough
+    drawSlantedRect(bx - 2, barY - 2, barW + 4, barH + 4, slant);
+    ctx.fillStyle = 'rgba(8, 5, 6, 0.86)';
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = lowDanger && pulse > 0.5 ? '#ef4444' : '#b68b3a';
+    ctx.stroke();
+
+    // Recoverable Zoanthrope Cyan-Silver Health
+    if (recRatio > 0) {
+      const rw = barW * recRatio;
+      const rx = alignRight ? bx + (barW - rw) : bx;
+      drawSlantedRect(rx, barY, rw, barH, slant);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.fill();
+    }
+
+    // Active Arcade Lifebar Fill (Gold -> Amber -> Crimson gradient)
+    if (hpRatio > 0) {
+      const hw = barW * hpRatio;
+      const hx = alignRight ? bx + (barW - hw) : bx;
+      const grad = ctx.createLinearGradient(bx, barY, bx + barW, barY);
+      if (alignRight) {
+        grad.addColorStop(0, '#991b1b');
+        grad.addColorStop(0.45, '#dc2626');
+        grad.addColorStop(0.8, '#f59e0b');
+        grad.addColorStop(1, '#fde047');
+      } else {
+        grad.addColorStop(0, '#fde047');
+        grad.addColorStop(0.2, '#f59e0b');
+        grad.addColorStop(0.55, '#dc2626');
+        grad.addColorStop(1, '#991b1b');
+      }
+      drawSlantedRect(hx, barY, hw, barH, slant);
+      ctx.fillStyle = lowDanger && pulse > 0.55 ? '#ef4444' : grad;
+      ctx.fill();
+
+      // Top cel specular glass shine
+      drawSlantedRect(hx, barY, hw, 4.5, slant * 0.35);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.fill();
+    }
+
+    // Subtle 25% metallic tick notches
+    ctx.strokeStyle = 'rgba(12, 7, 8, 0.55)';
+    ctx.lineWidth = 1;
+    for (let t = 1; t <= 3; t += 1) {
+      const tx = bx + (barW * t) / 4;
+      ctx.beginPath();
+      ctx.moveTo(tx + slant, barY);
+      ctx.lineTo(tx, barY + barH);
+      ctx.stroke();
+    }
+  };
+
+  drawLifebar(p1BarX, match.p1, true);
+  drawLifebar(p2BarX, match.p2, false);
+
+  // 3. Blazing Zoanthrope BEAST Gauge + Fighter Nameplates
+  const gaugeW = 204;
+  const gaugeH = 7;
+  const gaugeY = 34;
+  const drawBeastGauge = (gx, fighter, alignRight) => {
+    const ratio = Math.max(0, Math.min(1, fighter.beastGauge / 100));
+    const ready = fighter.isBeast || fighter.beastGauge >= 50;
+    const slant = alignRight ? 5 : -5;
+    drawSlantedRect(gx, gaugeY, gaugeW, gaugeH, slant);
+    ctx.fillStyle = 'rgba(9, 6, 7, 0.82)';
+    ctx.fill();
+    ctx.strokeStyle = ready ? '#f59e0b' : '#574c46';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    if (ratio > 0) {
+      const fw = gaugeW * ratio;
+      const fx = alignRight ? gx + (gaugeW - fw) : gx;
+      const gGrad = ctx.createLinearGradient(gx, gaugeY, gx + gaugeW, gaugeY);
+      if (fighter.isBeast) {
+        gGrad.addColorStop(0, '#dc2626');
+        gGrad.addColorStop(0.5, '#f97316');
+        gGrad.addColorStop(1, '#fef08a');
+      } else if (ready) {
+        gGrad.addColorStop(0, '#d97706');
+        gGrad.addColorStop(1, '#fde047');
+      } else {
+        gGrad.addColorStop(0, '#64748b');
+        gGrad.addColorStop(1, '#94a3b8');
+      }
+      drawSlantedRect(fx, gaugeY, fw, gaugeH, slant);
+      ctx.fillStyle = gGrad;
+      ctx.fill();
+    }
+
+    // Beast status micro-tag
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = alignRight ? 'left' : 'right';
+    const statusLabel = fighter.isBeast
+      ? 'ZOANTHROPE'
+      : ready
+      ? 'BEAST READY'
+      : `BEAST ${Math.round(fighter.beastGauge)}%`;
+    drawOutlinedText(
+      statusLabel,
+      alignRight ? gx - 4 : gx + gaugeW + 4,
+      gaugeY + 7,
+      fighter.isBeast ? '#fca5a5' : ready ? '#fde047' : '#cbd5e1',
+      '#090405',
+      2.5
+    );
+  };
+
+  drawBeastGauge(p1BarX + (barW - gaugeW), match.p1, true);
+  drawBeastGauge(p2BarX, match.p2, false);
+
+  // Fighter & Beast Nameplates + Round Win Diamonds
+  ctx.font = 'bold 11.5px sans-serif';
+  ctx.textAlign = 'left';
+  drawOutlinedText(
+    `${p1Def.name.toUpperCase()}  ·  ${p1Def.beast.toUpperCase()}`,
+    p1BarX + 2,
+    56,
+    match.p1.isBeast ? '#fde68a' : colors.fg,
+    '#080405',
+    3
   );
 
   ctx.textAlign = 'right';
-  const p2Def = getKumiteFighter(match.p2.fighterId);
-  ctx.fillText(
-    `(${match.p2Wins}★) ${match.p2.label} • ${p2Def.name}${match.p2.isBeast ? ` [${p2Def.beast.toUpperCase()}]` : ''}`,
-    ARENA_WIDTH - 36,
-    60
+  drawOutlinedText(
+    `${p2Def.beast.toUpperCase()}  ·  ${p2Def.name.toUpperCase()}`,
+    p2BarX + barW - 2,
+    56,
+    match.p2.isBeast ? '#fde68a' : colors.fg,
+    '#080405',
+    3
   );
 
-  // Combo Callouts
+  // Round Win Gems flanking the center timer
+  const roundsNeeded = match.roundsToWin || 2;
+  const drawWinGems = (anchorX, dir, wins) => {
+    for (let i = 0; i < roundsNeeded; i += 1) {
+      const cx = anchorX + dir * i * 13;
+      const cy = 47;
+      const won = i < wins;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 5);
+      ctx.lineTo(cx + 5, cy);
+      ctx.lineTo(cx, cy + 5);
+      ctx.lineTo(cx - 5, cy);
+      ctx.closePath();
+      ctx.fillStyle = won ? '#ef4444' : 'rgba(24, 18, 18, 0.85)';
+      ctx.fill();
+      ctx.strokeStyle = won ? '#fde047' : '#786c64';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
+  };
+  drawWinGems(ARENA_WIDTH / 2 - 34, -1, match.p1Wins);
+  drawWinGems(ARENA_WIDTH / 2 + 34, 1, match.p2Wins);
+
+  // 4. Center Octagonal Metallic Arcade Timer Plate
+  const secs = Math.max(0, Math.ceil(match.timerFrames / 60));
+  const cx = ARENA_WIDTH / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx - 21, 9);
+  ctx.lineTo(cx + 21, 9);
+  ctx.lineTo(cx + 27, 16);
+  ctx.lineTo(cx + 27, 36);
+  ctx.lineTo(cx + 20, 43);
+  ctx.lineTo(cx - 20, 43);
+  ctx.lineTo(cx - 27, 36);
+  ctx.lineTo(cx - 27, 16);
+  ctx.closePath();
+  ctx.fillStyle = '#0c0809';
+  ctx.fill();
+  ctx.strokeStyle = secs <= 10 ? '#ef4444' : '#c59b45';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.font = 'bold 21px monospace';
+  ctx.textAlign = 'center';
+  drawOutlinedText(
+    String(secs).padStart(2, '0'),
+    cx,
+    33,
+    secs <= 10 ? '#fca5a5' : '#fef3c7',
+    '#050203',
+    3
+  );
+  ctx.restore();
+
+  // 5. Anime Super Freeze Cut-In Strip (Beast Drive / Zoanthrope Burst)
+  if (match.superFreeze > 0) {
+    const p1Super =
+      match.p1.state === 'beastDrive' || match.p1.state === 'transform' || match.p1.stateTimer > 0;
+    const actor = p1Super ? match.p1 : match.p2;
+    const actorDef = p1Super ? p1Def : p2Def;
+    const cutY = 74;
+    const cutH = 54;
+    ctx.save();
+    ctx.fillStyle = 'rgba(14, 5, 7, 0.88)';
+    ctx.fillRect(0, cutY, ARENA_WIDTH, cutH);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, cutY);
+    ctx.lineTo(ARENA_WIDTH, cutY);
+    ctx.moveTo(0, cutY + cutH);
+    ctx.lineTo(ARENA_WIDTH, cutY + cutH);
+    ctx.stroke();
+
+    // Horizontal anime speedlines across the cut-in bar
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+    for (let sy = cutY + 5; sy < cutY + cutH - 3; sy += 7) {
+      ctx.fillRect((sy * 37) % 120, sy, 260 + ((sy * 53) % 340), 2);
+    }
+
+    const cutPortrait = getPortrait ? getPortrait(actor.fighterId, true) : null;
+    if (cutPortrait) {
+      const px = p1Super ? 56 : ARENA_WIDTH - 56 - cutH;
+      ctx.drawImage(cutPortrait, px, cutY, cutH, cutH);
+    }
+
+    ctx.textAlign = p1Super ? 'left' : 'right';
+    ctx.font = 'italic bold 22px sans-serif';
+    const superTitle =
+      actor.state === 'beastDrive'
+        ? `BEAST DRIVE · ${(actorDef.driveName || 'HYPER FANG').toUpperCase()}!`
+        : `BEASTORIZE · ${actorDef.beast.toUpperCase()} AWAKENS!`;
+    drawOutlinedText(
+      superTitle,
+      p1Super ? 124 : ARENA_WIDTH - 124,
+      cutY + 35,
+      '#fef08a',
+      '#7f1d1d',
+      4
+    );
+    ctx.restore();
+  }
+
+  // 6. Heavy Inked Arcade Combo Callouts
   if (match.p2.comboReceived >= 2) {
     ctx.textAlign = 'left';
-    ctx.fillStyle = colors.warn;
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(`${match.p2.comboReceived} HIT COMBO!`, 36, 86);
+    ctx.font = 'italic bold 18px sans-serif';
+    drawOutlinedText(`${match.p2.comboReceived} HITS!`, 18, 86, '#fde047', '#7f1d1d', 4);
   }
   if (match.p1.comboReceived >= 2) {
     ctx.textAlign = 'right';
-    ctx.fillStyle = colors.warn;
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(`${match.p1.comboReceived} HIT COMBO!`, ARENA_WIDTH - 36, 86);
+    ctx.font = 'italic bold 18px sans-serif';
+    drawOutlinedText(`${match.p1.comboReceived} HITS!`, ARENA_WIDTH - 18, 86, '#fde047', '#7f1d1d', 4);
   }
 
-  // Center Announcer Callout
+  // 7. Center Announcer Callout (ROUND 1 / FIGHT! / K.O.!)
   if (match.callout && match.calloutTimer > 0) {
+    ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(0,0,0,0.62)';
-    ctx.fillRect(ARENA_WIDTH / 2 - 190, ARENA_HEIGHT / 2 - 34, 380, 52);
-    ctx.strokeStyle = colors.warn;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(ARENA_WIDTH / 2 - 190, ARENA_HEIGHT / 2 - 34, 380, 52);
-    ctx.fillStyle = colors.fg;
-    ctx.font = 'bold 24px sans-serif';
-    ctx.fillText(match.callout, ARENA_WIDTH / 2, ARENA_HEIGHT / 2);
+    drawSlantedRect(ARENA_WIDTH / 2 - 186, ARENA_HEIGHT / 2 - 32, 372, 48, 10);
+    ctx.fillStyle = 'rgba(10, 6, 7, 0.82)';
+    ctx.fill();
+    ctx.strokeStyle = '#d4a13a';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.font = 'italic bold 25px sans-serif';
+    drawOutlinedText(match.callout, ARENA_WIDTH / 2 + 4, ARENA_HEIGHT / 2 + 1, '#fef3c7', '#7f1d1d', 4.5);
+    ctx.restore();
   }
 }
 

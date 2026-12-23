@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { BLOODY_ROAR_GAMES, ZOANTHROPE_FIGHTERS } from '../../shared/bloodyRoarCatalog.js';
 import { GameCatalogEntry } from '../types';
+import { getAnimePortraitDataUrl } from '../lib/animePortraits';
 import { formatBytes, scanBrowserDiscFile, VerifiedDiscInfo } from '../lib/discScanner';
 import { BrowserPs1Arena } from './BrowserPs1Arena';
 
@@ -147,7 +148,12 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
             </div>
             <div className="tag-list">
               {roster.map((f) => (
-                <span key={f!.id} className="tag">
+                <span key={f!.id} className="tag" style={{ paddingLeft: 4 }}>
+                  <img
+                    src={getAnimePortraitDataUrl(f!.id, false)}
+                    alt=""
+                    className="anime-avatar-sm"
+                  />
                   <strong>{f!.name}</strong>
                   <span style={{ color: 'var(--text-muted)' }}>· {f!.beast}</span>
                 </span>
