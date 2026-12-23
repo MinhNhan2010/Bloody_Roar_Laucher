@@ -950,10 +950,7 @@ export function formatComboTokenForDevice(token, device = 'xbox') {
     .replace(/^B\+/, '← + ')
     .replace(/^D\+/, '↓ + ')
     .replace(/^U\+/, '↑ + ')
-    .replace(/\bP\b/g, glyphs.P)
-    .replace(/\bK\b/g, glyphs.K)
-    .replace(/\bB\b/g, glyphs.B)
-    .replace(/\bG\b/g, glyphs.G);
+    .replace(/\b([PKBG])\b/g, (_, key) => glyphs[key] || key);
 }
 
 export function formatChainForDevice(chainSteps, device = 'xbox') {

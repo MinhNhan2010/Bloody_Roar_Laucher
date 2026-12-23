@@ -1035,6 +1035,7 @@ console.log('4. Testing 3D Profiles, 50 Blender GLBs, 25 Fighters Roster, FBX In
   assert.equal(seenPrimaryRoutes.size, 25, 'All 25 fighters must have 25 distinct primary combo chains');
   assert.ok(formatChainForDevice(FIGHTER_COMBO_PROFILES.yugo.primaryChain, 'playstation').includes('□'));
   assert.ok(formatChainForDevice(FIGHTER_COMBO_PROFILES.yugo.primaryChain, 'xbox').includes('X'));
+  assert.equal(formatChainForDevice([{ input: 'D+K' }, { input: 'B' }], 'switch'), '↓ + B  ▸  A');
 
   // Test Geometric AABB Hitbox Collision, High-Crush Crouch Ducking, QCF Motion & Frame Data Advantage
   {
