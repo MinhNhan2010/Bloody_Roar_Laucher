@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Box, Camera, Layers, Sparkles } from 'lucide-react';
+import { Camera, Layers, Sparkles } from 'lucide-react';
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
@@ -25,12 +25,12 @@ interface Kumite3DArenaCanvasProps {
 }
 
 const HUD_PALETTE = {
-  bg: '#110e0d',
-  fg: '#f3efe9',
+  bg: '#0e0b0b',
+  fg: '#efeae2',
   muted: '#8d8278',
-  primary: '#da221b',
-  warn: '#f4a520',
-  ok: '#2bb673',
+  primary: '#c41e1a',
+  warn: '#d4a13a',
+  ok: '#2f9e66',
 };
 
 export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3DArenaCanvasProps>(
@@ -138,51 +138,53 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
         ? 'Cận Cảnh'
         : cameraPreset === 'wide'
         ? 'Toàn Sân'
-        : 'Arcade 2.5D';
+        : '2.5D Chuẩn';
 
     const stageLabel =
       stageId === 'shrine'
         ? 'Võ Đường BR2'
         : stageId === 'tylon'
-        ? 'Phòng Lab Tylon'
+        ? 'Lab Tylon'
         : 'Lồng Thép BR3';
 
     return (
       <div>
         <div className="arena-3d-toolbar">
           <div className="btn-row">
-            <button
-              type="button"
-              id={`${canvasId}-mode-3d-hd`}
-              className={`btn btn-sm ${renderMode === '3d-hd' && !webglFailed ? 'btn-primary' : ''}`}
-              disabled={webglFailed}
-              onClick={() => setRenderMode('3d-hd')}
-            >
-              <Box size={13} />
-              3D HD (GC/PS2)
-            </button>
-            <button
-              type="button"
-              id={`${canvasId}-mode-3d-ps1`}
-              className={`btn btn-sm ${renderMode === '3d-ps1' && !webglFailed ? 'btn-amber' : ''}`}
-              disabled={webglFailed}
-              onClick={() => setRenderMode('3d-ps1')}
-            >
-              3D PS1 GTE
-            </button>
-            <button
-              type="button"
-              id={`${canvasId}-mode-2d`}
-              className={`btn btn-sm ${renderMode === '2d' || webglFailed ? 'btn-emerald' : ''}`}
-              onClick={() => setRenderMode('2d')}
-            >
-              2D Cổ Điển
-            </button>
+            <div className="segmented" role="group" aria-label="Chế độ hiển thị sàn đấu">
+              <button
+                type="button"
+                id={`${canvasId}-mode-3d-hd`}
+                className={`seg-btn ${renderMode === '3d-hd' && !webglFailed ? 'active' : ''}`}
+                disabled={webglFailed}
+                onClick={() => setRenderMode('3d-hd')}
+              >
+                3D HD
+              </button>
+              <button
+                type="button"
+                id={`${canvasId}-mode-3d-ps1`}
+                className={`seg-btn ${renderMode === '3d-ps1' && !webglFailed ? 'active-amber' : ''}`}
+                disabled={webglFailed}
+                onClick={() => setRenderMode('3d-ps1')}
+              >
+                PS1 GTE
+              </button>
+              <button
+                type="button"
+                id={`${canvasId}-mode-2d`}
+                className={`seg-btn ${renderMode === '2d' || webglFailed ? 'active' : ''}`}
+                onClick={() => setRenderMode('2d')}
+              >
+                2D
+              </button>
+            </div>
+
             {renderMode !== '2d' && !webglFailed && (
               <>
                 <button type="button" className="btn btn-sm" onClick={cycleCamera}>
-                  <Camera size={13} />
-                  Góc Máy: {cameraLabel}
+                  <Camera size={12} />
+                  {cameraLabel}
                 </button>
                 <button
                   type="button"
@@ -190,8 +192,8 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
                   className="btn btn-sm"
                   onClick={cycleStage}
                 >
-                  <Layers size={13} />
-                  Sân: {stageLabel}
+                  <Layers size={12} />
+                  {stageLabel}
                 </button>
               </>
             )}
@@ -203,8 +205,8 @@ export const Kumite3DArenaCanvas = React.forwardRef<Kumite3DArenaHandle, Kumite3
             className="btn btn-sm btn-amber"
             onClick={onOpenModelManager}
           >
-            <Sparkles size={13} />
-            Model 3D Gốc &amp; Tinh Chỉnh (25 Đấu Sĩ)
+            <Sparkles size={12} />
+            Tủ Model 3D
           </button>
         </div>
 

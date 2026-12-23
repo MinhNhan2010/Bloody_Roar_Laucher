@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Award, History, Save, Trophy, UserCheck } from 'lucide-react';
+import { History, Save, Trophy, UserCheck } from 'lucide-react';
 import {
   BLOODY_ROAR_GAMES,
   REGIONS,
@@ -47,24 +47,24 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   return (
     <div className="grid-2">
       {/* Left: Elo Leaderboard + Match History */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="stack-md">
         <div className="panel">
           <div className="panel-header">
-            <h2 className="panel-title">
-              <Trophy size={18} style={{ color: 'var(--accent-amber)' }} />
-              Bảng Xếp Hạng Elo Toàn Sảnh
-            </h2>
-            <span className="tag mono">Hệ số K = 32</span>
+            <h1 className="panel-title">
+              <Trophy size={16} style={{ color: 'var(--accent-amber)' }} />
+              Bảng Xếp Hạng Đấu Sĩ
+            </h1>
+            <span className="tag mono">Elo K=32</span>
           </div>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Hạng</th>
+                  <th>#</th>
                   <th>Đấu Sĩ</th>
-                  <th>Zoanthrope Chính</th>
+                  <th>Zoanthrope</th>
                   <th>Khu Vực</th>
-                  <th>Thắng / Thua</th>
+                  <th>W – L</th>
                   <th>Elo</th>
                 </tr>
               </thead>
@@ -74,7 +74,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                   const isMe = entry.sessionId === profile.sessionId;
                   return (
                     <tr key={entry.sessionId}>
-                      <td className="mono">#{idx + 1}</td>
+                      <td className="mono">{idx + 1}</td>
                       <td>
                         <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span className={`dot ${entry.online ? 'online' : ''}`} />
@@ -87,7 +87,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                       </td>
                       <td>{entry.region}</td>
                       <td className="mono">
-                        {entry.wins}W - {entry.losses}L
+                        {entry.wins}–{entry.losses}
                       </td>
                       <td className="mono" style={{ fontWeight: 700, color: 'var(--accent-amber)' }}>
                         {entry.elo}
@@ -103,39 +103,28 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         <div className="panel">
           <div className="panel-header">
             <h2 className="panel-title">
-              <History size={18} style={{ color: 'var(--accent-crimson)' }} />
-              Lịch Sử Trận Đấu Gần Đây
+              <History size={15} style={{ color: 'var(--accent-crimson)' }} />
+              Nhật Ký Trận Đấu
             </h2>
           </div>
           {recentMatches.length === 0 ? (
-            <p style={{ color: 'var(--text-secondary)' }}>Chưa có trận đấu nào được ghi nhận.</p>
+            <div style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>
+              Chưa có trận đấu xếp hạng nào được ghi nhận.
+            </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="stack-sm">
               {recentMatches.map((m) => (
-                <div
-                  key={m.id}
-                  style={{
-                    padding: '10px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--bg-input)',
-                    border: '1px solid var(--border-subtle)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: 8,
-                  }}
-                >
+                <div key={m.id} className="list-row">
                   <div>
                     <div style={{ fontWeight: 600 }}>
                       {m.hostName}{' '}
                       <span className="mono" style={{ color: 'var(--accent-amber)' }}>
-                        {m.hostScore} – {m.guestScore}
+                        {m.hostScore}–{m.guestScore}
                       </span>{' '}
                       {m.guestName}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {m.gameTitle} ({m.discSerial} • {m.discRegion}) • {m.transport} • {m.avgPingMs} ms
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                      {m.gameTitle} ({m.discSerial}) • {m.avgPingMs}ms
                     </div>
                   </div>
                   <div className="tag-list mono">
@@ -153,21 +142,19 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         </div>
       </div>
 
-      {/* Right: Fighter Profile Editor */}
+      {/* Right: Fighter Profile Card */}
       <div className="panel">
         <div className="panel-header">
           <h2 className="panel-title">
-            <UserCheck size={18} style={{ color: 'var(--accent-emerald)' }} />
-            Hồ Sơ Đấu Sĩ Của Bạn
+            <UserCheck size={16} style={{ color: 'var(--accent-emerald)' }} />
+            Thẻ Đấu Sĩ
           </h2>
-          <span className="tag warn mono">
-            <Award size={12} /> {profile.elo} Elo
-          </span>
+          <span className="tag warn mono">{profile.elo} Elo</span>
         </div>
 
         <form onSubmit={handleSave}>
           <div className="field">
-            <label htmlFor="profile-callsign">Biệt danh thi đấu (Callsign)</label>
+            <label htmlFor="profile-callsign">Biệt Danh (Callsign)</label>
             <input
               id="profile-callsign"
               type="text"
@@ -179,7 +166,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           </div>
 
           <div className="field">
-            <label htmlFor="profile-fighter">Nhân vật Zoanthrope đại diện</label>
+            <label htmlFor="profile-fighter">Nhân Vật Đại Diện</label>
             <select
               id="profile-fighter"
               className="select"
@@ -188,14 +175,14 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             >
               {ZOANTHROPE_FIGHTERS.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name} — Hóa thú: {f.beast} ({f.style})
+                  {f.name} — {f.beast} ({f.style})
                 </option>
               ))}
             </select>
           </div>
 
           <div className="field">
-            <label htmlFor="profile-game">Phần game sở trường</label>
+            <label htmlFor="profile-game">Phần Sở Trường</label>
             <select
               id="profile-game"
               className="select"
@@ -211,7 +198,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           </div>
 
           <div className="field">
-            <label htmlFor="profile-region">Khu vực máy chủ ưu tiên</label>
+            <label htmlFor="profile-region">Khu Vực</label>
             <select
               id="profile-region"
               className="select"
@@ -226,9 +213,14 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             </select>
           </div>
 
-          <button type="submit" id="btn-save-profile" className="btn btn-primary" style={{ width: '100%' }}>
-            <Save size={15} />
-            {savedFlag ? 'Đã Cập Nhật Hồ Sơ!' : 'Lưu Hồ Sơ Đấu Sĩ'}
+          <button
+            type="submit"
+            id="btn-save-profile"
+            className="btn btn-primary"
+            style={{ width: '100%' }}
+          >
+            <Save size={14} />
+            {savedFlag ? 'Đã Lưu Hồ Sơ' : 'Lưu Hồ Sơ'}
           </button>
         </form>
       </div>

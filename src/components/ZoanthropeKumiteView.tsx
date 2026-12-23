@@ -1,12 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Bot,
-  Flame,
   RotateCcw,
-  ShieldAlert,
-  Swords,
   Trophy,
-  Users,
   Volume2,
   VolumeX,
   Zap,
@@ -453,13 +448,13 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
   const stageInfo = ARCADE_LADDER_STAGES[arcadeStage - 1] || ARCADE_LADDER_STAGES[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="stack-md">
       {challengerBanner && (
-        <div className="alert-banner error" role="alert" style={{ borderWidth: 2 }}>
+        <div className="alert-banner error" role="alert">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Zap size={20} style={{ color: 'var(--accent-amber)' }} />
+            <Zap size={18} style={{ color: 'var(--accent-amber)' }} />
             <div>
-              <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15, letterSpacing: '0.04em' }}>
+              <strong style={{ fontFamily: 'var(--font-display)', letterSpacing: '0.06em' }}>
                 HERE COMES A NEW CHALLENGER!
               </strong>
               <div style={{ fontSize: 12 }}>{challengerBanner}</div>
@@ -471,376 +466,337 @@ export const ZoanthropeKumiteView: React.FC<ZoanthropeKumiteViewProps> = ({
         </div>
       )}
 
-      {/* Mode & Fighter Controls */}
-      <div className="panel">
-        <div className="panel-header">
-          <div>
-            <h2 className="panel-title">
-              <Swords size={18} style={{ color: 'var(--accent-crimson)' }} />
-              Đấu Trường Zoanthrope — VS Máy &amp; Challenger
-            </h2>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-              {mode === 'arcade'
-                ? `Tháp Arcade 5 Phần • Ải ${arcadeStage}/5: ${stageInfo.gameLabel}`
-                : mode === 'local2p'
-                ? 'Chế độ 2 Người Cùng Máy (P1: WASD+Z/X/C/Q/V • P2: Phím mũi tên+1/2/3/0/4 hoặc Tay cầm)'
-                : mode === 'online'
-                ? `Đấu Challenger Online: ${activeRoom?.hostName} vs ${activeRoom?.guestName} • Ping ${pingMs ?? '--'} ms`
-                : 'Đánh trực tiếp với CPU AI hoặc bật chế độ chờ người chơi khác đột nhập thách đấu'}
+      {/* Full-Width Classic Arcade Stage */}
+      <section className="kumite-stage" aria-label="Sàn đấu 3D Zoanthrope">
+        <div className="matchup-bar">
+          <div className="btn-row">
+            <div className="segmented" role="group" aria-label="Chế độ đấu">
+              <button
+                type="button"
+                id="mode-cpu"
+                className={`seg-btn ${mode === 'cpu' ? 'active' : ''}`}
+                disabled={isOnlineKumite}
+                onClick={() => {
+                  setMode('cpu');
+                  startFreshMatch('cpu');
+                }}
+              >
+                VS CPU
+              </button>
+              <button
+                type="button"
+                id="mode-arcade"
+                className={`seg-btn ${mode === 'arcade' ? 'active' : ''}`}
+                disabled={isOnlineKumite}
+                onClick={() => {
+                  setMode('arcade');
+                  setArcadeStage(1);
+                  startFreshMatch('arcade', 1);
+                }}
+              >
+                Arcade
+              </button>
+              <button
+                type="button"
+                id="mode-local2p"
+                className={`seg-btn ${mode === 'local2p' ? 'active' : ''}`}
+                disabled={isOnlineKumite}
+                onClick={() => {
+                  setMode('local2p');
+                  startFreshMatch('local2p');
+                }}
+              >
+                2P Versus
+              </button>
             </div>
+
+            {!isOnlineKumite && (mode === 'cpu' || mode === 'arcade') && (
+              <select
+                id="kumite-diff-select"
+                className="select-compact"
+                aria-label="Độ khó máy"
+                value={difficulty}
+                onChange={(e) => {
+                  const nextDiff = e.target.value as Difficulty;
+                  setDifficulty(nextDiff);
+                  matchRef.current.difficulty = nextDiff;
+                }}
+              >
+                <option value="easy">AI: Dễ</option>
+                <option value="normal">AI: Chuẩn</option>
+                <option value="hard">AI: Siêu Thú</option>
+              </select>
+            )}
+          </div>
+
+          <div className="matchup-versus">
+            {!isOnlineKumite ? (
+              <>
+                <select
+                  id="kumite-p1-select"
+                  className="select-compact"
+                  aria-label="Đấu sĩ P1"
+                  value={p1FighterId}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setP1FighterId(next);
+                    startFreshMatch(mode, arcadeStage, next, p2FighterId);
+                  }}
+                >
+                  {KUMITE_FIGHTERS.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      P1: {f.name} ({f.beast})
+                    </option>
+                  ))}
+                </select>
+
+                <span className="vs-emblem">VS</span>
+
+                {mode !== 'arcade' ? (
+                  <select
+                    id="kumite-p2-select"
+                    className="select-compact"
+                    aria-label="Đấu sĩ P2"
+                    value={p2FighterId}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setP2FighterId(next);
+                      startFreshMatch(mode, arcadeStage, p1FighterId, next);
+                    }}
+                  >
+                    {KUMITE_FIGHTERS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {mode === 'local2p' ? 'P2' : 'CPU'}: {f.name} ({f.beast})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="tag warn mono">
+                    Ải {arcadeStage}/5 • {stageInfo.gameLabel}
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="tag warn mono">
+                  {activeRoom?.hostName} VS {activeRoom?.guestName} • {pingMs ?? '--'}ms
+                </span>
+                <button type="button" className="btn btn-sm" onClick={onLeaveOnlineMatch}>
+                  Thoát Trận
+                </button>
+              </>
+            )}
           </div>
 
           <div className="btn-row">
-            <button
-              type="button"
-              id="mode-cpu"
-              className={`btn btn-sm ${mode === 'cpu' ? 'btn-primary' : ''}`}
-              disabled={isOnlineKumite}
-              onClick={() => {
-                setMode('cpu');
-                startFreshMatch('cpu');
-              }}
-            >
-              <Bot size={14} />
-              VS Máy (CPU)
-            </button>
-            <button
-              type="button"
-              id="mode-arcade"
-              className={`btn btn-sm ${mode === 'arcade' ? 'btn-primary' : ''}`}
-              disabled={isOnlineKumite}
-              onClick={() => {
-                setMode('arcade');
-                setArcadeStage(1);
-                startFreshMatch('arcade', 1);
-              }}
-            >
-              <Flame size={14} />
-              Arcade 5 Phần
-            </button>
-            <button
-              type="button"
-              id="mode-local2p"
-              className={`btn btn-sm ${mode === 'local2p' ? 'btn-primary' : ''}`}
-              disabled={isOnlineKumite}
-              onClick={() => {
-                setMode('local2p');
-                startFreshMatch('local2p');
-              }}
-            >
-              <Users size={14} />
-              2P Challenger
-            </button>
+            <span className="tag ok mono">{fpsDisplay} FPS</span>
+            {!isOnlineKumite && (
+              <button
+                type="button"
+                id="btn-kumite-restart"
+                className="btn btn-sm"
+                onClick={() => startFreshMatch(mode, arcadeStage)}
+              >
+                <RotateCcw size={12} />
+                Đấu Lại
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-sm"
               onClick={() => setMuted((m) => !m)}
               title="Bật/Tắt âm thanh"
             >
-              {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
             </button>
           </div>
         </div>
 
-        {/* Fighter & AI Bar */}
-        {!isOnlineKumite && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-              gap: 10,
-              alignItems: 'end',
-            }}
-          >
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="kumite-p1-select">Đấu sĩ P1 ({profile.callsign})</label>
-              <select
-                id="kumite-p1-select"
-                className="select"
-                value={p1FighterId}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setP1FighterId(next);
-                  startFreshMatch(mode, arcadeStage, next, p2FighterId);
-                }}
-              >
-                {KUMITE_FIGHTERS.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} ({f.beast} • {f.era})
-                  </option>
-                ))}
-              </select>
-            </div>
+        <div style={{ position: 'relative' }}>
+          <Kumite3DArenaCanvas
+            ref={arena3dRef}
+            canvasId="kumite-arena-canvas"
+            onOpenModelManager={() => setShowModelModal(true)}
+          />
 
-            {mode !== 'arcade' && (
-              <div className="field" style={{ marginBottom: 0 }}>
-                <label htmlFor="kumite-p2-select">
-                  {mode === 'local2p' ? 'Đấu sĩ Challenger P2' : 'Đấu sĩ Máy (CPU)'}
-                </label>
-                <select
-                  id="kumite-p2-select"
-                  className="select"
-                  value={p2FighterId}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setP2FighterId(next);
-                    startFreshMatch(mode, arcadeStage, p1FighterId, next);
-                  }}
-                >
-                  {KUMITE_FIGHTERS.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name} ({f.beast} • {f.era})
-                    </option>
-                  ))}
-                </select>
+          {matchResultBanner && (
+            <div className="victory-overlay">
+              <Trophy size={30} style={{ color: 'var(--accent-amber)' }} />
+              <div className="victory-title">
+                {matchResultBanner.winnerSlot === 1
+                  ? `${matchResultBanner.p1Name} WINS`
+                  : `${matchResultBanner.p2Name} WINS`}
               </div>
-            )}
-
-            {(mode === 'cpu' || mode === 'arcade') && (
-              <div className="field" style={{ marginBottom: 0 }}>
-                <label htmlFor="kumite-diff-select">Độ khó máy (AI)</label>
-                <select
-                  id="kumite-diff-select"
-                  className="select"
-                  value={difficulty}
-                  onChange={(e) => {
-                    const nextDiff = e.target.value as Difficulty;
-                    setDifficulty(nextDiff);
-                    matchRef.current.difficulty = nextDiff;
-                  }}
-                >
-                  <option value="easy">Dễ (Làm quen chiêu)</option>
-                  <option value="normal">Chuẩn Arcade</option>
-                  <option value="hard">Siêu Thú (Phản đòn &amp; Beast Drive)</option>
-                </select>
+              <div className="mono" style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>
+                Tỷ số: {matchResultBanner.p1Wins} – {matchResultBanner.p2Wins}
+                {mode === 'online' ? ' • Đã cập nhật Elo' : ''}
               </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                id="btn-kumite-restart"
-                className="btn btn-amber"
-                onClick={() => startFreshMatch(mode, arcadeStage)}
-              >
-                <RotateCcw size={14} />
-                Đấu Lại Trận
-              </button>
-              <label className="mod-item" style={{ padding: '7px 10px' }}>
-                <span className="mod-left" style={{ fontSize: 12 }}>
-                  <input
-                    type="checkbox"
-                    checked={acceptingChallenges}
-                    onChange={(e) => setAcceptingChallenges(e.target.checked)}
-                  />
-                  <span>Nhận Thách Đấu Online</span>
-                </span>
-              </label>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Main Arena Canvas + Online Challengers Side Panel */}
-      <div className="grid-2">
-        <div className="arena-frame-box">
-          <div className="arena-hud">
-            <div className="btn-row">
-              <span className="tag ok mono">{fpsDisplay} FPS</span>
-              <span className="tag mono">Tường Phá Hủy • Ring Out • Beast Drive</span>
-              {isOnlineKumite && (
-                <span className="tag warn mono">
-                  {isHostOnline ? 'P1 Host' : 'P2 Challenger'} • {pingMs ?? '--'} ms
-                </span>
-              )}
-            </div>
-            {isOnlineKumite && (
-              <button type="button" className="btn btn-sm" onClick={onLeaveOnlineMatch}>
-                Thoát Trận Online
-              </button>
-            )}
-          </div>
-
-          <div style={{ position: 'relative' }}>
-            <Kumite3DArenaCanvas
-              ref={arena3dRef}
-              canvasId="kumite-arena-canvas"
-              onOpenModelManager={() => setShowModelModal(true)}
-            />
-
-            {matchResultBanner && (
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'rgba(10, 8, 8, 0.78)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 12,
-                  padding: 16,
-                  textAlign: 'center',
-                }}
-              >
-                <Trophy size={34} style={{ color: 'var(--accent-amber)' }} />
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700 }}>
-                  {matchResultBanner.winnerSlot === 1
-                    ? `${matchResultBanner.p1Name} CHIẾN THẮNG!`
-                    : `${matchResultBanner.p2Name} CHIẾN THẮNG!`}
-                </div>
-                <div className="mono" style={{ color: 'var(--text-secondary)' }}>
-                  Tỷ số: {matchResultBanner.p1Wins} – {matchResultBanner.p2Wins}
-                  {mode === 'online' ? ' (Đã tự động cập nhật điểm Elo)' : ''}
-                </div>
-                <div className="btn-row">
-                  {mode === 'arcade' && matchResultBanner.winnerSlot === 1 && arcadeStage < 5 ? (
+              <div className="btn-row">
+                {mode === 'arcade' && matchResultBanner.winnerSlot === 1 && arcadeStage < 5 ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      const next = arcadeStage + 1;
+                      setArcadeStage(next);
+                      startFreshMatch('arcade', next);
+                    }}
+                  >
+                    Ải Tiếp Theo ({arcadeStage + 1}/5)
+                  </button>
+                ) : (
+                  !isOnlineKumite && (
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={() => {
-                        const next = arcadeStage + 1;
-                        setArcadeStage(next);
-                        startFreshMatch('arcade', next);
-                      }}
+                      onClick={() => startFreshMatch(mode, arcadeStage)}
                     >
-                      Lên Ải Tiếp Theo ({arcadeStage + 1}/5)
+                      Tái Đấu
                     </button>
-                  ) : (
-                    !isOnlineKumite && (
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => startFreshMatch(mode, arcadeStage)}
-                      >
-                        Tái Đấu Ngay
-                      </button>
-                    )
-                  )}
-                </div>
+                  )
+                )}
               </div>
+            </div>
+          )}
+        </div>
+
+        <div className="stage-command-strip">
+          <div className="keybind-list">
+            <span>
+              <kbd className="kbd">WASD</kbd>Di chuyển
+            </span>
+            <span>
+              <kbd className="kbd">Z</kbd>Đấm
+            </span>
+            <span>
+              <kbd className="kbd">X</kbd>Đá
+            </span>
+            <span>
+              <kbd className="kbd">C</kbd>Hóa Thú
+            </span>
+            <span>
+              <kbd className="kbd">Q</kbd>Thủ / Vật
+            </span>
+            <span>
+              <kbd className="kbd">V</kbd>Beast Drive
+            </span>
+            {mode === 'local2p' && (
+              <span>
+                <kbd className="kbd">P2</kbd>Mũi tên + 1/2/3/0/4
+              </span>
             )}
           </div>
 
-          {/* Click / Touch Combat Controls */}
-          <div className="pad-grid" style={{ justifyContent: 'space-between' }}>
-            <div className="btn-row">
-              {(
-                [
-                  ['left', '← Lùi (A)'],
-                  ['right', '→ Tiến (D)'],
-                  ['up', '↑ Nhảy (W)'],
-                  ['down', '↓ Ngồi (S)'],
-                  ['punch', 'Đấm (Z)'],
-                  ['kick', 'Đá (X)'],
-                  ['beast', 'Hóa Thú (C)'],
-                  ['guard', 'Thủ / Ném (Q)'],
-                  ['drive', 'Beast Drive (V)'],
-                ] as Array<[keyof ButtonMap, string]>
-              ).map(([btnKey, label]) => (
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 12,
+              color: 'var(--text-secondary)',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={acceptingChallenges}
+              onChange={(e) => setAcceptingChallenges(e.target.checked)}
+            />
+            <span>Nhận thách đấu Online ({challengablePlayers.length})</span>
+          </label>
+        </div>
+      </section>
+
+      {/* Online Challengers Strip (shown cleanly when opponents are active) */}
+      {challengablePlayers.length > 0 && (
+        <div className="section-bar" style={{ marginBottom: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Zap size={15} style={{ color: 'var(--accent-amber)' }} />
+            <span
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 700,
+                fontSize: 12,
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase',
+              }}
+            >
+              Đấu sĩ sẵn sàng thách đấu ({challengablePlayers.length})
+            </span>
+          </div>
+          <div className="btn-row">
+            {challengablePlayers.map((p) => {
+              const fighter = getKumiteFighter(p.favoriteFighter);
+              return (
                 <button
-                  key={btnKey}
+                  key={p.sessionId}
                   type="button"
-                  className="btn btn-sm"
-                  onMouseDown={() => setTouchBtn(btnKey, true)}
-                  onMouseUp={() => setTouchBtn(btnKey, false)}
-                  onMouseLeave={() => setTouchBtn(btnKey, false)}
-                  onTouchStart={(e) => {
-                    e.preventDefault();
-                    setTouchBtn(btnKey, true);
-                  }}
-                  onTouchEnd={() => setTouchBtn(btnKey, false)}
+                  className="btn btn-sm btn-primary"
+                  onClick={() => onChallengePlayer(p.sessionId, p1FighterId)}
                 >
-                  {label}
+                  <span className="dot online" />
+                  {p.callsign} ({fighter.beast} • {p.elo}) — Thách Đấu
                 </button>
-              ))}
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Collapsible Touch Controls & Move Command List */}
+      <details className="classic-details">
+        <summary>Phím Cảm Ứng &amp; Bảng Chiêu Thức Zoanthrope</summary>
+        <div className="classic-details-body stack-sm">
+          <div className="btn-row">
+            {(
+              [
+                ['left', '← Lùi'],
+                ['right', '→ Tiến'],
+                ['up', '↑ Nhảy'],
+                ['down', '↓ Ngồi'],
+                ['punch', 'Đấm (Z)'],
+                ['kick', 'Đá (X)'],
+                ['beast', 'Hóa Thú (C)'],
+                ['guard', 'Thủ / Vật (Q)'],
+                ['drive', 'Beast Drive (V)'],
+              ] as Array<[keyof ButtonMap, string]>
+            ).map(([btnKey, label]) => (
+              <button
+                key={btnKey}
+                type="button"
+                className="btn btn-sm"
+                onMouseDown={() => setTouchBtn(btnKey, true)}
+                onMouseUp={() => setTouchBtn(btnKey, false)}
+                onMouseLeave={() => setTouchBtn(btnKey, false)}
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  setTouchBtn(btnKey, true);
+                }}
+                onTouchEnd={() => setTouchBtn(btnKey, false)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="spec-grid" style={{ marginTop: 4 }}>
+            <div className="spec-box">
+              <div className="spec-label">Đòn Cơ Bản &amp; Phá Thủ</div>
+              <div className="spec-value" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                <code>Z → Z → Z</code> Combo 3 Đấm • <code>S + X</code> Quét chân thấp •{' '}
+                <code>Tiến + Q</code> Vật phá thủ
+              </div>
+            </div>
+            <div className="spec-box">
+              <div className="spec-label">Hóa Thú, Tuyệt Chiêu &amp; Sàn Đấu</div>
+              <div className="spec-value" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                <code>C</code> Hóa Thú (hồi máu xanh) • <code>V</code> Beast Drive • Đánh văng phá tường{' '}
+                <em>Ring Out</em>
+              </div>
             </div>
           </div>
         </div>
-
-        {/* Live Challengers & Controls Guide */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="panel">
-            <div className="panel-header">
-              <h3 className="panel-title">
-                <Zap size={17} style={{ color: 'var(--accent-amber)' }} />
-                Thách Đấu Người Chơi Online ({challengablePlayers.length})
-              </h3>
-            </div>
-
-            {challengablePlayers.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                Hiện chưa có đấu sĩ online khác trong sảnh. Bạn có thể:
-                <ul style={{ margin: '8px 0 0 18px', padding: 0 }}>
-                  <li>Đấu ngay với <strong>Máy (CPU)</strong> hoặc vượt <strong>Tháp Arcade 5 Phần</strong> bên trái.</li>
-                  <li>Chuyển sang <strong>2P Challenger</strong> để 2 người đánh trên cùng bàn phím / 2 tay cầm.</li>
-                  <li>Mở thêm 1 tab trình duyệt nữa hoặc gửi link máy chủ cho bạn bè để thấy nút <strong>Thách Đấu!</strong> hiện tại đây.</li>
-                </ul>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {challengablePlayers.map((p) => {
-                  const fighter = getKumiteFighter(p.favoriteFighter);
-                  return (
-                    <div
-                      key={p.sessionId}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '9px 11px',
-                        background: 'var(--bg-input)',
-                        border: '1px solid var(--border-subtle)',
-                        borderRadius: 'var(--radius-sm)',
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span className="dot online" />
-                          {p.callsign}
-                          <span className="tag mono" style={{ padding: '1px 6px', fontSize: 10 }}>
-                            {p.elo} Elo
-                          </span>
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                          {fighter.name} ({fighter.beast}) •{' '}
-                          {p.activity === 'vs-cpu' ? 'Đang đánh với Máy' : 'Đang chờ'} •{' '}
-                          {p.pingMs ?? '--'} ms
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary"
-                        onClick={() => onChallengePlayer(p.sessionId, p1FighterId)}
-                      >
-                        Thách Đấu!
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="panel">
-            <div className="panel-header">
-              <h3 className="panel-title">
-                <ShieldAlert size={16} style={{ color: 'var(--accent-crimson)' }} />
-                Bảng Chiêu Thức Zoanthrope
-              </h3>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div><strong>Combo 3 Đấm:</strong> Nhấn <span className="mono">Z → Z → Z</span> (Đòn cuối đánh ngã)</div>
-              <div><strong>Quét Chân Phá Thủ Đứng:</strong> <span className="mono">S + X</span></div>
-              <div><strong>Vật / Phá Thủ (Throw):</strong> Tiến sát đối thủ đang thủ + <span className="mono">Tiến + Q</span></div>
-              <div><strong>Biến Hình Hóa Thú (Beastorize):</strong> Khi thanh vàng ≥ 50% bấm <span className="mono">C</span> (Sóng xung kích + hồi thanh máu xanh!)</div>
-              <div><strong>Tuyệt Chiêu Beast Drive:</strong> Khi đang Hóa Thú bấm <span className="mono">V</span></div>
-              <div><strong>Phá Tường &amp; Ring Out:</strong> Đánh văng đối thủ vào 2 cột tường để kích hoạt <em>WALL BREAK</em> rồi hất ra khỏi sàn!</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      </details>
 
       <Model3DManagerModal
         isOpen={showModelModal}

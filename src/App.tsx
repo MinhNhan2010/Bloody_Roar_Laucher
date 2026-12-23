@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Cpu, Disc, Download, Flame, Monitor, Swords, Trophy, Wifi } from 'lucide-react';
-import { BLOODY_ROAR_GAMES, ZOANTHROPE_FIGHTERS } from '../shared/bloodyRoarCatalog.js';
+import { Download } from 'lucide-react';
+import { BLOODY_ROAR_GAMES } from '../shared/bloodyRoarCatalog.js';
 import {
   DesktopHealth,
   GameCatalogEntry,
@@ -21,10 +21,9 @@ import { GameCatalogView } from './components/GameCatalogView';
 import { OnlineLobbyView } from './components/OnlineLobbyView';
 import { RoomArenaView } from './components/RoomArenaView';
 import { LeaderboardView } from './components/LeaderboardView';
-import { DesktopBridgeView } from './components/DesktopBridgeView';
-import { RecompGymStudioView } from './components/RecompGymStudioView';
+import { RecompGymStudioView, SystemStudioSubTab } from './components/RecompGymStudioView';
 
-type AppTab = 'kumite' | 'catalog' | 'lobby' | 'leaderboard' | 'desktop' | 'recomp';
+type AppTab = 'kumite' | 'catalog' | 'lobby' | 'leaderboard' | 'recomp';
 
 export const App: React.FC = () => {
   const games = BLOODY_ROAR_GAMES as GameCatalogEntry[];
@@ -32,6 +31,7 @@ export const App: React.FC = () => {
   const [sessionId] = useState<string>(() => getOrCreateSessionId());
 
   const [activeTab, setActiveTab] = useState<AppTab>('kumite');
+  const [systemSubTab, setSystemSubTab] = useState<SystemStudioSubTab>('recomp');
   const [selectedGameId, setSelectedGameId] = useState<string>(initialPrefs.favoriteGame || 'br2');
   const [selectedMods, setSelectedMods] = useState<Record<string, string[]>>(() => {
     const map: Record<string, string[]> = {};
@@ -344,26 +344,15 @@ export const App: React.FC = () => {
     [sendWs]
   );
 
-  const fighterObj = ZOANTHROPE_FIGHTERS.find((f) => f.id === profile.favoriteFighter);
-
   return (
     <div className="app-shell">
-      <div className="arcade-substrip">
-        <div className="arcade-substrip-inner">
-          <span>HUDSON SOFT / EIGHTING HERITAGE (1997–2003) • ZN-1 / PSX / PS2 / NGC / XBOX</span>
-          <span className="arcade-coin-tag">
-            BYOD VERIFIED • FREE PLAY 60HZ • {verifiedDiscs.length > 0 ? `ĐÃ NẠP ${verifiedDiscs.length} ĐĨA` : 'CHẾ ĐỘ KUMITE & MÃ NGUỒN MỞ'}
-          </span>
-        </div>
-      </div>
-
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand-group">
             <div className="brand-mark">BR</div>
             <div>
               <div className="brand-title">Bloody Roar</div>
-              <div className="brand-sub">5-in-1 Classic Arcade &amp; Recomp Launcher</div>
+              <div className="brand-sub">5-in-1 Classic Edition</div>
             </div>
           </div>
 
@@ -374,9 +363,7 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'kumite' ? 'active' : ''}`}
               onClick={() => setActiveTab('kumite')}
             >
-              <span className="nav-tab-roman">I</span>
-              <Flame size={14} />
-              Đấu Trường 3D
+              Đấu Trường
             </button>
             <button
               type="button"
@@ -384,9 +371,7 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'catalog' ? 'active' : ''}`}
               onClick={() => setActiveTab('catalog')}
             >
-              <span className="nav-tab-roman">II</span>
-              <Disc size={14} />
-              Kho 5 Phần
+              5 Phần Gốc
             </button>
             <button
               type="button"
@@ -394,11 +379,12 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'lobby' ? 'active' : ''}`}
               onClick={() => setActiveTab('lobby')}
             >
-              <span className="nav-tab-roman">III</span>
-              <Swords size={14} />
-              {activeRoom && activeRoom.runtimeMode !== 'kumite'
-                ? `Phòng (${activeRoom.roomCode})`
-                : `Sảnh Đấu (${rooms.length})`}
+              Online
+              <span className="nav-badge">
+                {activeRoom && activeRoom.runtimeMode !== 'kumite'
+                  ? activeRoom.roomCode
+                  : rooms.length}
+              </span>
             </button>
             <button
               type="button"
@@ -406,19 +392,7 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'leaderboard' ? 'active' : ''}`}
               onClick={() => setActiveTab('leaderboard')}
             >
-              <span className="nav-tab-roman">IV</span>
-              <Trophy size={14} />
               Xếp Hạng
-            </button>
-            <button
-              type="button"
-              id="tab-desktop"
-              className={`nav-tab ${activeTab === 'desktop' ? 'active' : ''}`}
-              onClick={() => setActiveTab('desktop')}
-            >
-              <span className="nav-tab-roman">V</span>
-              <Monitor size={14} />
-              Desktop 60Hz
             </button>
             <button
               type="button"
@@ -426,41 +400,34 @@ export const App: React.FC = () => {
               className={`nav-tab ${activeTab === 'recomp' ? 'active' : ''}`}
               onClick={() => setActiveTab('recomp')}
             >
-              <span className="nav-tab-roman">VI</span>
-              <Cpu size={14} />
-              Recomp • OpenKumite • Studio
+              Hệ Thống
             </button>
           </nav>
 
           <div className="status-cluster">
-            <a
-              id="btn-header-download-zip"
-              className="btn btn-sm btn-primary"
-              href="/api/portable/download"
-              download="BloodyRoar5in1-Portable-v1.0.0.zip"
-              title="Tải bản đóng gói Portable (.ZIP) về máy"
-              style={{ textDecoration: 'none' }}
-            >
-              <Download size={13} />
-              Portable (.ZIP)
-            </a>
             <span className="status-chip">
               <span className={`dot ${wsConnected ? 'online' : 'offline'}`} />
-              {wsConnected ? `ONLINE (${onlinePlayers.length})` : 'KẾT NỐI LẠI...'}
-              <Wifi size={12} style={{ marginLeft: 4 }} />
-              {pingMs ?? '--'}ms
+              {wsConnected ? `${onlinePlayers.length} online • ${pingMs ?? '--'}ms` : 'Offline'}
             </span>
             <button
               type="button"
               className="profile-pill"
               onClick={() => setActiveTab('leaderboard')}
-              title="Chỉnh sửa hồ sơ đấu sĩ"
+              title="Hồ sơ đấu sĩ"
             >
               <span>{profile.callsign}</span>
-              <span style={{ color: 'var(--accent-amber)' }}>
-                {fighterObj ? fighterObj.beast.toUpperCase() : ''} • {profile.elo}
-              </span>
+              <span className="profile-pill-elo">{profile.elo}</span>
             </button>
+            <a
+              id="btn-header-download-zip"
+              className="btn btn-sm btn-primary"
+              href="/api/portable/download"
+              download="BloodyRoar5in1-Portable-v1.0.0.zip"
+              title="Tải bản Portable (.ZIP)"
+            >
+              <Download size={12} />
+              .ZIP
+            </a>
           </div>
         </div>
       </header>
@@ -513,7 +480,10 @@ export const App: React.FC = () => {
               setSelectedGameId(gameId);
               setActiveTab('lobby');
             }}
-            onOpenDesktopTab={() => setActiveTab('desktop')}
+            onOpenDesktopTab={() => {
+              setSystemSubTab('desktop');
+              setActiveTab('recomp');
+            }}
           />
         )}
 
@@ -610,25 +580,21 @@ export const App: React.FC = () => {
           />
         )}
 
-        {activeTab === 'desktop' && (
-          <DesktopBridgeView
+        {activeTab === 'recomp' && (
+          <RecompGymStudioView
+            activeSubTab={systemSubTab}
+            onChangeSubTab={setSystemSubTab}
             desktopHealth={desktopHealth}
-            probing={probingDesktop}
+            probingDesktop={probingDesktop}
             onRefreshBridge={probeDesktopBridge}
           />
         )}
-
-        {activeTab === 'recomp' && <RecompGymStudioView />}
       </main>
 
       <footer className="arcade-footer">
         <div className="arcade-footer-inner">
-          <span className="mono">
-            BLOODY ROAR 5-IN-1 HYBRID LAUNCHER • BYOD ANTI-COPYRIGHT (KHÔNG ĐÓNG GÓI KÈM ROM/ISO BẢN QUYỀN)
-          </span>
-          <span className="mono" style={{ color: 'var(--accent-amber)' }}>
-            RUNTIMES: BR2RECOMP v0.7.1 • OPENKUMITEBEAST v0.2.0 • EXTREMERECOMP v1.0.5 • BR2-GYM v0.1.3 • SCULTA v0.4.7
-          </span>
+          <span className="mono">HUDSON SOFT / EIGHTING HERITAGE (1997–2003)</span>
+          <span className="mono">BYOD ZERO-ROM • PORTABLE v1.0.0</span>
         </div>
       </footer>
     </div>

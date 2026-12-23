@@ -1,11 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
-  Cpu,
   Disc,
   Play,
   ShieldAlert,
-  Sliders,
   Swords,
   Upload,
 } from 'lucide-react';
@@ -74,46 +72,8 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
   };
 
   return (
-    <div>
-      {/* Hero Banner */}
-      <section className="hero-banner">
-        <img
-          src="/assets/arena-banner.jpg"
-          alt="Đấu trường Zoanthrope Bloody Roar"
-          className="hero-bg-img"
-        />
-        <div className="hero-scrim" />
-        <div className="hero-content">
-          <div className="hero-kicker">HUDSON SOFT / EIGHTING ARCHIVE • 1997–2003 • BYOD EDITION</div>
-          <h1>Bloody Roar — Tuyển Tập 5 Phần Đối Kháng Cổ Điển</h1>
-          <p>
-            Hệ thống sảnh đấu trực tuyến kiểu Fightcade và trình khởi chạy đa runtime cho trọn bộ 5 phần{' '}
-            <strong>Bloody Roar</strong>: tích hợp <strong>BloodyRoar2Recomp</strong>,{' '}
-            <strong>OpenKumiteBeast (BR2 &amp; BR3)</strong>, <strong>ExtremeRecomp</strong> và bộ trích xuất model{' '}
-            <code>.glTF</code> trực tiếp từ đĩa hợp pháp của bạn.
-          </p>
-          <div className="btn-row">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onGoToLobbyWithGame(activeGame.id, matchedDiscForActive || undefined)}
-            >
-              <Swords size={16} />
-              Vào Sảnh Đấu Online ({activeGame.title})
-            </button>
-            <button
-              type="button"
-              className="btn btn-amber"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload size={16} />
-              Quét Đĩa BYOD Từ Máy
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 5-Game Selector Strip */}
+    <div className="stack-md">
+      {/* 5 Classic Episode Cards */}
       <div className="game-strip" role="tablist" aria-label="Chọn phần game Bloody Roar">
         {games.map((g) => {
           const hasDisc = verifiedDiscs.some((d) => d.gameId === g.id);
@@ -129,9 +89,11 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
                 setShowBrowserPractice(false);
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="game-order">EPISODE {romans[g.order - 1] || g.order} • {g.year}</span>
-                {hasDisc && <span className="tag ok">Đã có đĩa</span>}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <span className="game-order">
+                  PHẦN {romans[g.order - 1] || g.order} • {g.year}
+                </span>
+                {hasDisc && <span className="tag ok">Có đĩa</span>}
               </div>
               <div className="game-card-name">{g.title}</div>
               <div className="game-card-meta">{g.platforms.join(' / ')}</div>
@@ -140,193 +102,62 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
         })}
       </div>
 
-      {/* Main Detail & BYOD Scanner */}
+      {/* Selected Episode Workspace + BYOD Disc Slot */}
       <div className="grid-2">
-        <div className="panel">
-          <div className="panel-header">
-            <h2 className="panel-title">
-              <Cpu size={18} style={{ color: 'var(--accent-crimson)' }} />
-              Phân Tích Engine: {activeGame.title}
-            </h2>
-            <div className="tag-list">
+        <div className="panel stack-md">
+          <div className="panel-header" style={{ marginBottom: 0 }}>
+            <div>
+              <h1 className="panel-title" style={{ fontSize: 18 }}>
+                {activeGame.title}
+              </h1>
+              <div className="panel-sub">
+                {activeGame.year} • {activeGame.platforms.join(' / ')} • Runtime:{' '}
+                <strong>{activeGame.recompProject.name}</strong>
+              </div>
+            </div>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onGoToLobbyWithGame(activeGame.id, matchedDiscForActive || undefined)}
+              >
+                <Swords size={14} />
+                Đấu Online
+              </button>
               {activeGame.browserPlayable ? (
-                <span className="tag ok">Chơi ngay trên Web + Desktop 60 FPS</span>
+                <button
+                  type="button"
+                  className="btn btn-amber"
+                  onClick={() => setShowBrowserPractice((v) => !v)}
+                >
+                  <Play size={14} />
+                  {showBrowserPractice ? 'Đóng PS1 Web' : 'Chơi PS1 Trên Web'}
+                </button>
               ) : (
-                <span className="tag warn">Yêu cầu Desktop Launcher (60 FPS)</span>
+                <button type="button" className="btn" onClick={onOpenDesktopTab}>
+                  Cấu Hình Desktop 60Hz
+                </button>
               )}
             </div>
           </div>
 
-          <div className="spec-grid">
-            <div className="spec-box">
-              <div className="spec-label">Kiến trúc CPU / GPU gốc</div>
-              <div className="spec-value">{activeGame.cpuArchitecture}</div>
+          <div>
+            <div className="spec-label" style={{ marginBottom: 6 }}>
+              Dàn Đấu Sĩ Zoanthrope ({roster.length})
             </div>
-            <div className="spec-box">
-              <div className="spec-label">Định dạng Archive &amp; Tài nguyên</div>
-              <div className="spec-value">{activeGame.archiveFormats}</div>
-            </div>
-            <div className="spec-box">
-              <div className="spec-label">Ưu tiên 1: Native PC Recomp</div>
-              <div className="spec-value">{activeGame.recompProject.name}</div>
-            </div>
-            <div className="spec-box">
-              <div className="spec-label">Ưu tiên 2: Giả lập Fallback</div>
-              <div className="spec-value mono" style={{ textTransform: 'uppercase' }}>
-                {activeGame.recompProject.emulatorFallback.replace(/_/g, ' / ')}
-              </div>
-            </div>
-          </div>
-
-          <p style={{ color: 'var(--text-secondary)', marginTop: 0, marginBottom: 14 }}>
-            {activeGame.engineNotes}
-          </p>
-
-          <div className="field">
-            <label>Mã Serial Đĩa Hợp Lệ ({activeGame.discs.length} phiên bản)</label>
-            <div className="tag-list">
-              {activeGame.discs.map((d) => (
-                <span key={d.serial} className="tag mono">
-                  {d.platform} • {d.region} • {d.serial}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="field" style={{ marginTop: 14 }}>
-            <label>Dàn Đấu Sĩ Zoanthrope ({roster.length} nhân vật)</label>
             <div className="tag-list">
               {roster.map((f) => (
                 <span key={f!.id} className="tag">
                   <strong>{f!.name}</strong>
-                  <span style={{ color: 'var(--text-muted)' }}>({f!.beast})</span>
+                  <span style={{ color: 'var(--text-muted)' }}>· {f!.beast}</span>
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="btn-row" style={{ marginTop: 18 }}>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onGoToLobbyWithGame(activeGame.id, matchedDiscForActive || undefined)}
-            >
-              <Swords size={15} />
-              Tạo / Tìm Phòng Đấu Online
-            </button>
-            {activeGame.browserPlayable ? (
-              <button
-                type="button"
-                className="btn btn-amber"
-                onClick={() => setShowBrowserPractice((v) => !v)}
-              >
-                <Play size={15} />
-                {showBrowserPractice ? 'Ẩn Trình Chơi PS1 Trên Web' : 'Chơi Offline Ngay Trên Web (PS1)'}
-              </button>
-            ) : (
-              <button type="button" className="btn" onClick={onOpenDesktopTab}>
-                Cài Desktop Companion (60 FPS)
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: BYOD Dropzone + Mods */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div className="panel">
-            <div className="panel-header">
-              <h2 className="panel-title">
-                <Disc size={18} style={{ color: 'var(--accent-amber)' }} />
-                Kiểm Tra Đĩa BYOD
-              </h2>
-              <span className="tag mono">Zero-Upload</span>
-            </div>
-
-            <div
-              className={`dropzone ${dragging ? 'dragging' : ''}`}
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                handleFile(e.dataTransfer.files?.[0]);
-              }}
-            >
-              <Upload size={26} style={{ color: 'var(--accent-amber)', marginBottom: 8 }} />
-              <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                {scanning
-                  ? 'Đang đọc Header nhị phân & tính SHA-1...'
-                  : 'Kéo thả hoặc chọn file .BIN / .ISO / .GCM / .XISO / default.xbe'}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                Chỉ đọc phần Header (&lt; 1 MB) trực tiếp trên trình duyệt để trích xuất Serial &amp; Phân vùng
-              </div>
-              <input
-                ref={fileInputRef}
-                id="byod-disc-input"
-                type="file"
-                accept=".bin,.cue,.iso,.gcm,.xiso,.xbe"
-                style={{ display: 'none' }}
-                onChange={(e) => handleFile(e.target.files?.[0])}
-              />
-            </div>
-
-            {lastScanResult && (
-              <div
-                className={`alert-banner ${lastScanResult.verified ? 'ok' : 'warn'}`}
-                style={{ marginTop: 12, marginBottom: 0 }}
-              >
-                <div>
-                  {lastScanResult.verified ? (
-                    <>
-                      <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <CheckCircle2 size={15} />
-                        Xác thực thành công: {lastScanResult.gameTitle}
-                      </div>
-                      <div className="mono" style={{ fontSize: 12, marginTop: 3 }}>
-                        {lastScanResult.platform} • {lastScanResult.region} • {lastScanResult.serial} • FP:{' '}
-                        {lastScanResult.fingerprint} ({formatBytes(lastScanResult.fileSize)})
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <ShieldAlert size={15} />
-                        Chưa xác nhận được mã Bloody Roar
-                      </div>
-                      <div style={{ fontSize: 12, marginTop: 3 }}>{lastScanResult.message}</div>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {verifiedDiscs.length > 0 && (
-              <div style={{ marginTop: 14 }}>
-                <div className="spec-label" style={{ marginBottom: 6 }}>
-                  Đĩa đã xác thực trong phiên ({verifiedDiscs.length})
-                </div>
-                <div className="tag-list">
-                  {verifiedDiscs.map((d) => (
-                    <span key={`${d.serial}-${d.fingerprint}`} className="tag ok mono">
-                      {d.gameId?.toUpperCase()} • {d.serial} ({d.region})
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="panel">
-            <div className="panel-header">
-              <h2 className="panel-title">
-                <Sliders size={18} style={{ color: 'var(--accent-crimson)' }} />
-                Cấu Hình Mod ({activeGame.title})
-              </h2>
+          <div>
+            <div className="spec-label" style={{ marginBottom: 6 }}>
+              Tùy Chọn Mod ({activeGame.mods.length})
             </div>
             <div>
               {activeGame.mods.map((mod) => {
@@ -342,34 +173,160 @@ export const GameCatalogView: React.FC<GameCatalogViewProps> = ({
                       <span>{mod.label}</span>
                     </span>
                     {mod.netplayRestricted ? (
-                      <span className="tag warn">Tự tắt khi Netplay</span>
+                      <span className="tag warn">Chỉ Offline</span>
                     ) : (
-                      <span className="tag ok">Đồng bộ Netplay</span>
+                      <span className="tag ok">Hợp chuẩn Online</span>
                     )}
                   </label>
                 );
               })}
             </div>
           </div>
+
+          <details className="classic-details">
+            <summary>Thông Số Phần Cứng &amp; Mã Đĩa Hợp Lệ ({activeGame.discs.length})</summary>
+            <div className="classic-details-body stack-sm">
+              <div className="spec-grid">
+                <div className="spec-box">
+                  <div className="spec-label">Kiến Trúc Gốc</div>
+                  <div className="spec-value">{activeGame.cpuArchitecture}</div>
+                </div>
+                <div className="spec-box">
+                  <div className="spec-label">Định Dạng Tài Nguyên</div>
+                  <div className="spec-value">{activeGame.archiveFormats}</div>
+                </div>
+                <div className="spec-box">
+                  <div className="spec-label">Native PC Engine</div>
+                  <div className="spec-value">{activeGame.recompProject.name}</div>
+                </div>
+                <div className="spec-box">
+                  <div className="spec-label">Fallback Giả Lập</div>
+                  <div className="spec-value mono" style={{ textTransform: 'uppercase' }}>
+                    {activeGame.recompProject.emulatorFallback.replace(/_/g, ' / ')}
+                  </div>
+                </div>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                {activeGame.engineNotes}
+              </div>
+              <div className="tag-list">
+                {activeGame.discs.map((d) => (
+                  <span key={d.serial} className="tag mono">
+                    {d.platform} • {d.region} • {d.serial}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </details>
+        </div>
+
+        {/* Right: BYOD Disc Verification Slot */}
+        <div className="panel stack-md">
+          <div className="panel-header" style={{ marginBottom: 0 }}>
+            <div>
+              <h2 className="panel-title">
+                <Disc size={16} style={{ color: 'var(--accent-amber)' }} />
+                Khe Kiểm Tra Đĩa Gốc (BYOD)
+              </h2>
+              <div className="panel-sub">Quét mã Serial &amp; SHA-1 trực tiếp trên máy (Zero-Upload)</div>
+            </div>
+            <span className="tag mono">{verifiedDiscs.length} đĩa</span>
+          </div>
+
+          <div
+            className={`dropzone ${dragging ? 'dragging' : ''}`}
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              handleFile(e.dataTransfer.files?.[0]);
+            }}
+          >
+            <Upload size={22} style={{ color: 'var(--accent-amber)', marginBottom: 6 }} />
+            <div style={{ fontWeight: 600, marginBottom: 3 }}>
+              {scanning
+                ? 'Đang đọc Header & kiểm tra mã đĩa...'
+                : 'Chọn hoặc kéo thả file đĩa (.BIN / .ISO / .GCM / .XISO / .XBE)'}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+              Tự động nhận diện phiên bản, phân vùng và ghép đúng phòng Netplay
+            </div>
+            <input
+              ref={fileInputRef}
+              id="byod-disc-input"
+              type="file"
+              accept=".bin,.cue,.iso,.gcm,.xiso,.xbe"
+              style={{ display: 'none' }}
+              onChange={(e) => handleFile(e.target.files?.[0])}
+            />
+          </div>
+
+          {lastScanResult && (
+            <div
+              className={`alert-banner ${lastScanResult.verified ? 'ok' : 'warn'}`}
+              style={{ marginBottom: 0 }}
+            >
+              <div>
+                {lastScanResult.verified ? (
+                  <>
+                    <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <CheckCircle2 size={14} />
+                      {lastScanResult.gameTitle}
+                    </div>
+                    <div className="mono" style={{ fontSize: 11.5, marginTop: 2 }}>
+                      {lastScanResult.platform} • {lastScanResult.region} • {lastScanResult.serial} (
+                      {formatBytes(lastScanResult.fileSize)})
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <ShieldAlert size={14} />
+                      Không khớp mã đĩa Bloody Roar
+                    </div>
+                    <div style={{ fontSize: 11.5, marginTop: 2 }}>{lastScanResult.message}</div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {verifiedDiscs.length > 0 && (
+            <div>
+              <div className="spec-label" style={{ marginBottom: 6 }}>
+                Đĩa Đã Nạp Trong Phiên
+              </div>
+              <div className="tag-list">
+                {verifiedDiscs.map((d) => (
+                  <span key={`${d.serial}-${d.fingerprint}`} className="tag ok mono">
+                    {d.gameId?.toUpperCase()} • {d.serial} ({d.region})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {showBrowserPractice && activeGame.browserPlayable && (
-        <div style={{ marginTop: 20 }}>
-          <BrowserPs1Arena
-            game={activeGame}
-            localFile={activeLocalFile}
-            verifiedDisc={matchedDiscForActive}
-            onSelectLocalFile={(file, info) => onDiscVerified(info, file)}
-            isOnlineMatch={false}
-            isHost={true}
-            matchToken={null}
-            pingMs={null}
-            transportLabel="Chơi Offline (Local Wasm)"
-            remoteButtons={[]}
-            onSendInput={() => {}}
-          />
-        </div>
+        <BrowserPs1Arena
+          game={activeGame}
+          localFile={activeLocalFile}
+          verifiedDisc={matchedDiscForActive}
+          onSelectLocalFile={(file, info) => onDiscVerified(info, file)}
+          isOnlineMatch={false}
+          isHost={true}
+          matchToken={null}
+          pingMs={null}
+          transportLabel="Offline PS1 Wasm"
+          remoteButtons={[]}
+          onSendInput={() => {}}
+        />
       )}
     </div>
   );

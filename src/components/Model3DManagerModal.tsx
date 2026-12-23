@@ -113,6 +113,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
   } | null>(null);
 
   const [previewTab, setPreviewTab] = useState<'local' | 'sketchfab'>('local');
+  const [vaultTab, setVaultTab] = useState<'import' | 'calibrate' | 'dcc'>('import');
   const [activeEmbedUrl, setActiveEmbedUrl] = useState<string>('');
   const [sketchfabUrlInput, setSketchfabUrlInput] = useState<string>('');
   const [sketchfabTokenInput, setSketchfabTokenInput] = useState<string>(() => {
@@ -500,17 +501,17 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Kho Model 3D Gốc & Tinh Chỉnh Đấu Sĩ"
+      aria-label="Tủ Model 3D Đấu Sĩ"
     >
       <div className="modal-card model-modal-card">
         <div className="panel-header">
           <div>
             <h3 className="panel-title">
-              <Sparkles size={17} style={{ color: 'var(--accent-amber)' }} />
-              Tủ Model 3D Gốc &amp; Tinh Chỉnh Nhân Vật (25 Đấu Sĩ)
+              <Sparkles size={15} style={{ color: 'var(--accent-amber)' }} />
+              Tủ Model 3D Đấu Sĩ (25 Nhân Vật)
             </h3>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-              Hỗ trợ <strong>.ZIP</strong> (Models Resource PS1/GameCube/PS2, Sketchfab) &bull; <strong>.GLB / .GLTF</strong> &bull; <strong>.DAE</strong> &bull; <strong>.OBJ + .MTL</strong> &bull; Đang gắn {customRecordsCount} slot model gốc
+            <div className="panel-sub">
+              50 model Thực Tế + 50 phụ kiện Sculta • Đã nạp {customRecordsCount} model tùy chỉnh
             </div>
           </div>
           <button type="button" id="btn-close-3d-models" className="btn btn-sm" onClick={onClose}>
@@ -518,20 +519,14 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
           </button>
         </div>
 
-        <div className="grid-2" style={{ alignItems: 'start', gap: 18 }}>
-          {/* Left Column: 360 Preview + Pose Tester + Upload */}
-          <div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr auto',
-                gap: 8,
-                marginBottom: 10,
-              }}
-            >
+        <div className="grid-equal" style={{ gap: 16 }}>
+          {/* Left Column: 360° Fighter Turntable + Pose + Style/Motion Bar */}
+          <div className="stack-sm">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <select
                 id="model-manager-fighter-select"
-                className="select"
+                className="select-compact"
+                style={{ flex: 1, minWidth: 190 }}
                 aria-label="Chọn đấu sĩ 3D"
                 value={cleanFighterId}
                 onChange={(e) => {
@@ -541,16 +536,16 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
               >
                 {KUMITE_FIGHTERS.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.name} ({f.beast} &bull; {f.era})
+                    {f.name} ({f.beast} • {f.era})
                   </option>
                 ))}
               </select>
 
-              <div className="btn-row">
+              <div className="segmented">
                 <button
                   type="button"
                   id="btn-model-form-human"
-                  className={`btn btn-sm ${selectedForm === 'human' ? 'btn-primary' : ''}`}
+                  className={`seg-btn ${selectedForm === 'human' ? 'active' : ''}`}
                   onClick={() => setSelectedForm('human')}
                 >
                   Dạng Người
@@ -558,7 +553,7 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                 <button
                   type="button"
                   id="btn-model-form-beast"
-                  className={`btn btn-sm ${selectedForm === 'beast' ? 'btn-amber' : ''}`}
+                  className={`seg-btn ${selectedForm === 'beast' ? 'active-amber' : ''}`}
                   onClick={() => setSelectedForm('beast')}
                 >
                   Dạng Thú
@@ -567,24 +562,22 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
             </div>
 
             {resolvedEmbedUrl && (
-              <div className="btn-row" style={{ marginBottom: 8 }}>
+              <div className="segmented" style={{ alignSelf: 'flex-start' }}>
                 <button
                   type="button"
                   id="btn-preview-tab-local"
-                  className={`btn btn-sm ${previewTab === 'local' ? 'btn-primary' : ''}`}
+                  className={`seg-btn ${previewTab === 'local' ? 'active' : ''}`}
                   onClick={() => setPreviewTab('local')}
                 >
-                  <Box size={13} />
-                  Xem Trong Engine Sàn Đấu
+                  <Box size={11} /> Engine Sàn Đấu
                 </button>
                 <button
                   type="button"
                   id="btn-preview-tab-sketchfab"
-                  className={`btn btn-sm ${previewTab === 'sketchfab' ? 'btn-amber' : ''}`}
+                  className={`seg-btn ${previewTab === 'sketchfab' ? 'active-amber' : ''}`}
                   onClick={() => setPreviewTab('sketchfab')}
                 >
-                  <Eye size={13} />
-                  Xem 3D Gốc Sketchfab (Embed)
+                  <Eye size={11} /> Sketchfab 3D
                 </button>
               </div>
             )}
@@ -629,721 +622,423 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                       position: 'absolute',
                       left: 10,
                       bottom: 8,
-                      display: 'flex',
-                      gap: 6,
-                      flexWrap: 'wrap',
                       pointerEvents: 'none',
                     }}
                   >
                     <span className={`tag mono ${customEntry ? 'ok' : ''}`}>
-                      <Box size={11} />
-                      {customEntry
-                        ? `Model Gốc: ${customEntry.record.fileName}`
-                        : 'Model 3D Tích Hợp Chuẩn Wiki'}
+                      <Box size={10} />
+                      {customEntry ? customEntry.record.fileName : 'Model Tích Hợp'}
                     </span>
                   </div>
                 </>
               )}
             </div>
 
-            <div className="btn-row" style={{ marginTop: 10 }}>
-              {(
-                [
-                  ['idle', 'Thế Thủ'],
-                  ['punch', 'Combo Đấm'],
-                  ['kick', 'Đá Vòng Cầu'],
-                  ['beastorize', 'Hóa Thú!'],
-                  ['drive', 'Beast Drive!'],
-                ] as Array<[PreviewPose, string]>
-              ).map(([pKey, label]) => (
-                <button
-                  key={pKey}
-                  type="button"
-                  className={`btn btn-sm ${poseMode === pKey ? 'btn-primary' : ''}`}
-                  onClick={() => setPoseMode(pKey)}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+              <div className="segmented">
+                {(
+                  [
+                    ['idle', 'Thủ'],
+                    ['punch', 'Đấm'],
+                    ['kick', 'Đá'],
+                    ['beastorize', 'Hóa Thú'],
+                    ['drive', 'Beast Drive'],
+                  ] as Array<[PreviewPose, string]>
+                ).map(([pKey, label]) => (
+                  <button
+                    key={pKey}
+                    type="button"
+                    className={`seg-btn ${poseMode === pKey ? 'active' : ''}`}
+                    onClick={() => setPoseMode(pKey)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 className={`btn btn-sm ${autoRotate ? 'btn-emerald' : ''}`}
                 onClick={() => setAutoRotate((r) => !r)}
               >
-                <RefreshCw size={12} />
-                {autoRotate ? 'Đang Xoay 360°' : 'Dừng Xoay'}
+                <RefreshCw size={11} />
+                {autoRotate ? '360°' : 'Tĩnh'}
               </button>
             </div>
 
-            <div className="btn-row" style={{ marginTop: 12 }}>
-              <button
-                type="button"
-                id="btn-upload-custom-model"
-                className="btn btn-amber"
-                disabled={busyImport}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload size={14} />
-                {busyImport ? 'Đang giải nén & gắn texture...' : 'Nạp 1 Hoặc Nhiều Gói (.ZIP / .GLB / .FBX / .DAE / .OBJ)'}
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept=".zip,.glb,.gltf,.fbx,.dae,.obj"
-                style={{ display: 'none' }}
-                onChange={(e) => handleFileUpload(e.target.files)}
-              />
-              {customEntry && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={async () => {
-                    await removeCustomModel(cleanFighterId, selectedForm);
-                    setUploadStatus({ ok: true, msg: 'Đã khôi phục model 3D Blender/tích hợp mặc định.' });
-                  }}
-                >
-                  <Trash2 size={13} />
-                  Khôi Phục Mặc Định
-                </button>
-              )}
-            </div>
-
-            <div className="panel" style={{ padding: 12, marginTop: 10 }} id="panel-model-style">
-              <div className="spec-label" style={{ marginBottom: 6 }}>
-                Kiểu Model Tích Hợp &amp; Phụ Kiện Cá Nhân
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                <b>Thực tế</b>: 50 model người/thú dựng bằng Blender + MakeHuman kèm 50 bộ phụ kiện cá nhân Sculta gắn xương <code>BR_*</code>. <b>Stylized</b>: bản khối cũ nhẹ hơn. Model gốc bạn tự nhập luôn được ưu tiên.
-              </div>
-              <div className="btn-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  id="btn-style-realistic"
-                  className={`btn btn-sm ${modelStyle === 'realistic' ? 'btn-primary' : ''}`}
-                  onClick={() => {
-                    setBuiltInModelStyle('realistic');
-                    setModelStyle('realistic');
-                  }}
-                >
-                  Model Thực Tế
-                </button>
-                <button
-                  type="button"
-                  id="btn-style-stylized"
-                  className={`btn btn-sm ${modelStyle === 'stylized' ? 'btn-primary' : ''}`}
-                  onClick={() => {
-                    setBuiltInModelStyle('stylized');
-                    setModelStyle('stylized');
-                  }}
-                >
-                  Stylized
-                </button>
-                <button
-                  type="button"
-                  id="btn-accessories-on"
-                  className={`btn btn-sm ${accessoriesOn ? 'btn-emerald' : ''}`}
-                  disabled={modelStyle !== 'realistic'}
-                  onClick={() => {
-                    setAccessoriesEnabled(true);
-                    setAccessoriesOn(true);
-                  }}
-                >
-                  Phụ Kiện: Bật
-                </button>
-                <button
-                  type="button"
-                  id="btn-accessories-off"
-                  className={`btn btn-sm ${!accessoriesOn ? 'btn-primary' : ''}`}
-                  disabled={modelStyle !== 'realistic'}
-                  onClick={() => {
-                    setAccessoriesEnabled(false);
-                    setAccessoriesOn(false);
-                  }}
-                >
-                  Phụ Kiện: Tắt
-                </button>
-              </div>
-
-              <div className="spec-label" style={{ marginTop: 10, marginBottom: 4 }}>
-                Bộ Chuyển Động Đấu Sĩ (FK Motion Library)
-              </div>
-              <div className="btn-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  id="btn-motion-library"
-                  className={`btn btn-sm ${motionStyle === 'library' ? 'btn-primary' : ''}`}
-                  onClick={() => {
-                    setMotionStyle('library');
-                    setMotionStyleState('library');
-                    void ensureMotionLibrary();
-                  }}
-                >
-                  Thư Viện Chuyển Động (18 Clip FK)
-                </button>
-                <button
-                  type="button"
-                  id="btn-motion-classic"
-                  className={`btn btn-sm ${motionStyle === 'classic' ? 'btn-primary' : ''}`}
-                  onClick={() => {
-                    setMotionStyle('classic');
-                    setMotionStyleState('classic');
-                  }}
-                >
-                  Cổ Điển
-                </button>
-              </div>
-            </div>
-
-            <div className="panel" style={{ padding: 12, marginTop: 10 }} id="panel-byod-import">
-              <div className="spec-label" style={{ marginBottom: 6 }}>
-                Nhập Model Gốc Từ Đĩa Game Của Bạn (BYOD) &amp; Kiểm Tra Bằng Sculta
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                Trích xuất model từ đĩa/ISO bạn sở hữu (VD: Noesis → .dae/.fbx/.obj), chạy script chuẩn hoá Blender, rồi dán đường dẫn thư mục bên dưới. Launcher tự quét thư mục con, nhận tên đấu sĩ theo tên file/thư mục và đóng gói kèm texture.
-              </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <input
-                  id="byod-folder-input"
-                  type="text"
-                  className="input mono"
-                  style={{ flex: '1 1 260px' }}
-                  placeholder="VD: D:\\BloodyRoar\\extracted"
-                  value={byodFolder}
-                  onChange={(e) => setByodFolder(e.target.value)}
-                />
-                <button
-                  type="button"
-                  id="btn-import-byod-folder"
-                  className="btn btn-sm btn-primary"
-                  disabled={busyImport}
-                  onClick={() => void handleImportOriginalFolder()}
-                >
-                  <FolderSearch size={13} /> Nhập Thư Mục Model Gốc
-                </button>
-                <a
-                  id="btn-dl-dcc-byod"
-                  href="/api/dcc/script/blender_byod_normalize.py"
-                  download="blender_byod_normalize.py"
-                  className="btn btn-sm"
-                >
-                  Script Chuẩn Hoá (.py)
-                </a>
-                <button
-                  type="button"
-                  id="btn-refresh-byod-models"
-                  className="btn btn-sm"
-                  onClick={() => void refreshServerModelsList()}
-                >
-                  <RefreshCw size={12} /> Quét models/
-                </button>
-              </div>
-
-              {inspectableServerFiles.length > 0 && (
-                <div style={{ marginTop: 10 }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 5 }}>
-                    Kiểm tra hình học bằng Sculta (<code>.glb / .obj / .stl</code> trong <code>models/</code>):
+            {/* Clean Built-in Style, Accessories & FK Motion Controls */}
+            <div className="spec-box stack-sm" id="panel-model-style">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                <span className="spec-label" style={{ marginBottom: 0 }}>Kiểu Model &amp; Phụ Kiện</span>
+                <div className="btn-row">
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      id="btn-style-realistic"
+                      className={`seg-btn ${modelStyle === 'realistic' ? 'active' : ''}`}
+                      onClick={() => {
+                        setBuiltInModelStyle('realistic');
+                        setModelStyle('realistic');
+                      }}
+                    >
+                      Thực Tế
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-style-stylized"
+                      className={`seg-btn ${modelStyle === 'stylized' ? 'active' : ''}`}
+                      onClick={() => {
+                        setBuiltInModelStyle('stylized');
+                        setModelStyle('stylized');
+                      }}
+                    >
+                      Stylized
+                    </button>
                   </div>
-                  <div className="btn-row" style={{ gap: 5, flexWrap: 'wrap' }}>
-                    {inspectableServerFiles.slice(0, 10).map((f) => (
-                      <button
-                        key={f.name}
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={scultaInspectBusy === f.name}
-                        onClick={() => void handleScultaInspect(f.name)}
-                      >
-                        <Box size={11} />
-                        {scultaInspectBusy === f.name ? `Đang kiểm tra ${f.name}...` : `Kiểm tra ${f.name}`}
-                      </button>
-                    ))}
+
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      id="btn-accessories-on"
+                      className={`seg-btn ${accessoriesOn ? 'active' : ''}`}
+                      disabled={modelStyle !== 'realistic'}
+                      onClick={() => {
+                        setAccessoriesEnabled(true);
+                        setAccessoriesOn(true);
+                      }}
+                    >
+                      Phụ Kiện: Bật
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-accessories-off"
+                      className={`seg-btn ${!accessoriesOn ? 'active' : ''}`}
+                      disabled={modelStyle !== 'realistic'}
+                      onClick={() => {
+                        setAccessoriesEnabled(false);
+                        setAccessoriesOn(false);
+                      }}
+                    >
+                      Tắt
+                    </button>
                   </div>
                 </div>
-              )}
+              </div>
 
-              {scultaInspectError && (
-                <div style={{ marginTop: 8, fontSize: 11, color: '#f87171' }}>
-                  {scultaInspectError}
-                </div>
-              )}
-
-              {scultaInspectResult && (
-                <div
-                  id="sculta-inspect-card"
-                  style={{
-                    marginTop: 8,
-                    padding: '8px 10px',
-                    borderRadius: 6,
-                    border: '1px solid var(--border-subtle)',
-                    background: 'rgba(2, 6, 23, 0.55)',
-                    fontSize: 11,
-                  }}
-                >
-                  <div style={{ fontWeight: 700, marginBottom: 4 }}>
-                    Sculta Inspect: <code>{scultaInspectResult.name}</code>
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
-                    <span className="tag">Tam giác: <strong>{scultaInspectResult.summary.tris}</strong></span>
-                    <span className="tag">Đỉnh: <strong>{scultaInspectResult.summary.verts}</strong></span>
-                    <span className="tag">Cao: <strong>{scultaInspectResult.summary.heightMeters} m</strong></span>
-                    <span className={`tag ${scultaInspectResult.summary.watertight ? 'ok' : ''}`}>
-                      Watertight: <strong>{scultaInspectResult.summary.watertight ? 'Có' : 'Không'}</strong>
-                    </span>
-                    <span className="tag">
-                      Non-manifold: <strong>{scultaInspectResult.summary.nonManifoldEdges}</strong>
-                    </span>
-                  </div>
-                  {scultaInspectResult.hints.map((hint, idx) => (
-                    <div key={idx} style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
-                      • {hint}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="panel" style={{ padding: 12, marginTop: 10 }}>
-              <div className="spec-label" style={{ marginBottom: 6 }}>
-                Vẽ &amp; Chỉnh Sửa Trong Blender / Autodesk Maya / 3ds Max (.GLB &amp; .FBX)
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                Cả 25 nhân vật (50 mẫu Human/Beast) đều dựng sẵn bằng Blender 4.2 + MPFB theo khung xương chuẩn 15 khớp <code>BR_*</code>. Xuất <code>.GLB</code> để điêu khắc lại hoặc tải script rig cho phần mềm 3D của bạn:
-              </div>
-              <div className="btn-row" style={{ flexWrap: 'wrap', gap: 6 }}>
-                <button
-                  type="button"
-                  id="btn-export-fighter-glb"
-                  className="btn btn-sm btn-amber"
-                  disabled={busyImport}
-                  onClick={() => void handleExportGlbForDcc()}
-                >
-                  <Download size={12} /> Xuất .GLB Sang Blender / Maya / 3ds Max
-                </button>
-                <a
-                  id="btn-dl-dcc-blender"
-                  href="/api/dcc/script/blender_zoanthrope_rig.py"
-                  download="blender_zoanthrope_rig.py"
-                  className="btn btn-sm"
-                >
-                  Blender (.py)
-                </a>
-                <a
-                  id="btn-dl-dcc-maya"
-                  href="/api/dcc/script/maya_zoanthrope_rig.py"
-                  download="maya_zoanthrope_rig.py"
-                  className="btn btn-sm"
-                >
-                  Maya (.py)
-                </a>
-                <a
-                  id="btn-dl-dcc-max"
-                  href="/api/dcc/script/3dsmax_zoanthrope_rig.ms"
-                  download="3dsmax_zoanthrope_rig.ms"
-                  className="btn btn-sm"
-                >
-                  3ds Max (.ms)
-                </a>
-                <a
-                  id="btn-dl-dcc-readme"
-                  href="/api/dcc/script/README-DCC-VI.md"
-                  download="README-DCC-VI.md"
-                  className="btn btn-sm"
-                >
-                  Hướng Dẫn Rig
-                </a>
-              </div>
-            </div>
-
-            <div className="panel" style={{ padding: 12, marginTop: 10 }}>
-              <div className="spec-label" style={{ marginBottom: 6 }}>
-                Đồng Bộ Nhanh The Models Resource (PS1 / Primal Fury / BR4)
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                Tải gói <code>.zip</code> bằng trình duyệt đã đăng nhập tài khoản của bạn, rồi bấm quét thư mục <code>Downloads</code> để tự động phân loại &amp; gắn vào game:
-              </div>
-              <div className="btn-row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                <a
-                  href="https://models.spriters-resource.com/playstation/bloodyroar/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm"
-                >
-                  <ExternalLink size={12} /> PS1 BR1
-                </a>
-                <a
-                  href="https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm"
-                >
-                  <ExternalLink size={12} /> GC Primal Fury (21 Packs)
-                </a>
-                <a
-                  href="https://models.spriters-resource.com/playstation_2/bloodyroar4/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm"
-                >
-                  <ExternalLink size={12} /> PS2 BR4
-                </a>
-              </div>
-              <button
-                type="button"
-                id="btn-sync-downloads-models"
-                className="btn btn-sm btn-primary"
-                disabled={busyImport}
-                onClick={() => void handleSyncDownloadsModels()}
-              >
-                <FolderSearch size={13} />
-                Quét Thư Mục Downloads → Nạp Tự Động Vào Game
-              </button>
-            </div>
-
-            <div className="panel" style={{ padding: 12, marginTop: 10 }}>
-              <div className="spec-label" style={{ marginBottom: 6 }}>
-                Tải &amp; Nạp Trực Tiếp Từ Sketchfab / Link URL
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <input
-                  id="sketchfab-url-input"
-                  type="text"
-                  className="input mono"
-                  placeholder="Dán URL Sketchfab hoặc UID 32 ký tự (VD: fe8bbb1b32b748e7a532914c2978ef8d)"
-                  value={sketchfabUrlInput}
-                  onChange={(e) => setSketchfabUrlInput(e.target.value)}
-                />
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input
-                    id="sketchfab-token-input"
-                    type="password"
-                    className="input mono"
-                    placeholder="Sketchfab API Token cá nhân (tùy chọn cho tải tự động)"
-                    value={sketchfabTokenInput}
-                    onChange={(e) => setSketchfabTokenInput(e.target.value)}
-                    style={{ flex: 1 }}
-                  />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                <span className="spec-label" style={{ marginBottom: 0 }}>Chuyển Động FK</span>
+                <div className="segmented">
                   <button
                     type="button"
-                    id="btn-sketchfab-auto-import"
-                    className="btn btn-sm btn-primary"
-                    disabled={busyImport}
-                    onClick={() => handleSketchfabAutoImport()}
+                    id="btn-motion-library"
+                    className={`seg-btn ${motionStyle === 'library' ? 'active' : ''}`}
+                    onClick={() => {
+                      setMotionStyle('library');
+                      setMotionStyleState('library');
+                      void ensureMotionLibrary();
+                    }}
                   >
-                    <Download size={13} />
-                    Tải &amp; Gắn Vào Game
+                    18 Clip FK
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-motion-classic"
+                    className={`seg-btn ${motionStyle === 'classic' ? 'active' : ''}`}
+                    onClick={() => {
+                      setMotionStyle('classic');
+                      setMotionStyleState('classic');
+                    }}
+                  >
+                    Cổ Điển
                   </button>
                 </div>
               </div>
             </div>
 
             {uploadStatus && (
-              <div className={`alert-banner ${uploadStatus.ok ? 'ok' : 'error'}`} style={{ marginTop: 10 }}>
+              <div className={`alert-banner ${uploadStatus.ok ? 'ok' : 'error'}`} style={{ marginBottom: 0 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <CheckCircle2 size={15} />
+                  <CheckCircle2 size={14} />
                   {uploadStatus.msg}
                 </span>
               </div>
             )}
           </div>
 
-          {/* Right Column: Live Calibration Sliders + Verified Asset Sources + Wiki */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="panel" style={{ padding: 14 }}>
-              <div className="panel-header" style={{ marginBottom: 8 }}>
-                <h4 className="panel-title" style={{ fontSize: 14 }}>
-                  Chỉnh Sửa Model Cho Phù Hợp Sàn Đấu
-                </h4>
-                {customEntry && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() =>
-                      updateCustomModelCalibration(cleanFighterId, selectedForm, DEFAULT_MODEL_CALIBRATION)
-                    }
-                  >
-                    <RotateCcw size={12} /> Reset
-                  </button>
-                )}
-              </div>
-
-              {!customEntry ? (
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  Đấu sĩ này đang dùng <strong>Model 3D Tích Hợp Chuẩn Wiki</strong> đã căn chuẩn
-                  tỷ lệ &amp; xương khớp sẵn. Khi bạn tải file <span className="mono">.zip / .dae / .glb / .obj</span> từ
-                  The Models Resource hoặc Sketchfab vào nút bên trái (hoặc chép vào thư mục{' '}
-                  <span className="mono">models\</span> trên máy), bộ thanh trượt chỉnh hướng, lật
-                  trục Z-Up, chiều cao và sửa lỗi texture/alpha sẽ mở khóa ngay tại đây.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div>
-                    <div className="spec-label" style={{ marginBottom: 4 }}>
-                      Hướng Mặt (Yaw): {activeCal.yawDeg}°
-                    </div>
-                    <div className="btn-row" style={{ marginBottom: 6 }}>
-                      {[-90, 0, 90, 180].map((deg) => (
-                        <button
-                          key={deg}
-                          type="button"
-                          className={`btn btn-sm ${activeCal.yawDeg === deg ? 'btn-primary' : ''}`}
-                          onClick={() =>
-                            updateCustomModelCalibration(cleanFighterId, selectedForm, { yawDeg: deg })
-                          }
-                        >
-                          {deg}°
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="range"
-                      min={-180}
-                      max={180}
-                      step={5}
-                      value={activeCal.yawDeg}
-                      onChange={(e) =>
-                        updateCustomModelCalibration(cleanFighterId, selectedForm, {
-                          yawDeg: Number(e.target.value),
-                        })
-                      }
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-
-                  <div>
-                    <div className="spec-label" style={{ marginBottom: 4 }}>
-                      Dựng Thẳng Đứng (Trục Z-Up → Y-Up): {activeCal.pitchDeg}°
-                    </div>
-                    <div className="btn-row">
-                      {[-90, 0, 90].map((deg) => (
-                        <button
-                          key={deg}
-                          type="button"
-                          className={`btn btn-sm ${activeCal.pitchDeg === deg ? 'btn-primary' : ''}`}
-                          onClick={() =>
-                            updateCustomModelCalibration(cleanFighterId, selectedForm, { pitchDeg: deg })
-                          }
-                        >
-                          {deg === 0 ? '0° (Y-Up)' : `${deg}°`}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="spec-label">Tỷ Lệ Chiều Cao (Scale): {activeCal.scaleMult.toFixed(2)}x</div>
-                    <input
-                      type="range"
-                      min={0.5}
-                      max={2.0}
-                      step={0.05}
-                      value={activeCal.scaleMult}
-                      onChange={(e) =>
-                        updateCustomModelCalibration(cleanFighterId, selectedForm, {
-                          scaleMult: Number(e.target.value),
-                        })
-                      }
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-
-                  <div>
-                    <div className="spec-label">Chỉnh Độ Cao Chân Sàn (Y-Offset): {activeCal.yOffset.toFixed(2)}m</div>
-                    <input
-                      type="range"
-                      min={-0.5}
-                      max={0.5}
-                      step={0.02}
-                      value={activeCal.yOffset}
-                      onChange={(e) =>
-                        updateCustomModelCalibration(cleanFighterId, selectedForm, {
-                          yOffset: Number(e.target.value),
-                        })
-                      }
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <label className="mod-item" style={{ padding: '6px 8px' }}>
-                      <span className="mod-left" style={{ fontSize: 12 }}>
-                        <input
-                          type="checkbox"
-                          checked={activeCal.unlitMode}
-                          onChange={(e) =>
-                            updateCustomModelCalibration(cleanFighterId, selectedForm, {
-                              unlitMode: e.target.checked,
-                            })
-                          }
-                        />
-                        <span>Giữ Màu Texture Gốc PS1/GameCube (Unlit)</span>
-                      </span>
-                    </label>
-                    <label className="mod-item" style={{ padding: '6px 8px' }}>
-                      <span className="mod-left" style={{ fontSize: 12 }}>
-                        <input
-                          type="checkbox"
-                          checked={activeCal.alphaCutout}
-                          onChange={(e) =>
-                            updateCustomModelCalibration(cleanFighterId, selectedForm, {
-                              alphaCutout: e.target.checked,
-                            })
-                          }
-                        />
-                        <span>Alpha Cutout (Sửa tóc/lông GC bị mờ xuyên)</span>
-                      </span>
-                    </label>
-                    <label className="mod-item" style={{ padding: '6px 8px' }}>
-                      <span className="mod-left" style={{ fontSize: 12 }}>
-                        <input
-                          type="checkbox"
-                          checked={activeCal.doubleSided}
-                          onChange={(e) =>
-                            updateCustomModelCalibration(cleanFighterId, selectedForm, {
-                              doubleSided: e.target.checked,
-                            })
-                          }
-                        />
-                        <span>Hiển Thị 2 Mặt (Double-Sided Áo Choàng / Cánh)</span>
-                      </span>
-                    </label>
-                  </div>
-                </div>
-              )}
+          {/* Right Column: 3 Focused Sub-tabs */}
+          <div className="stack-sm">
+            <div className="subtab-bar" style={{ marginBottom: 4 }}>
+              <button
+                type="button"
+                id="vault-tab-import"
+                className={`subtab-btn ${vaultTab === 'import' ? 'active' : ''}`}
+                onClick={() => setVaultTab('import')}
+              >
+                Nạp Model
+              </button>
+              <button
+                type="button"
+                id="vault-tab-calibrate"
+                className={`subtab-btn ${vaultTab === 'calibrate' ? 'active' : ''}`}
+                onClick={() => setVaultTab('calibrate')}
+              >
+                Căn Chỉnh
+              </button>
+              <button
+                type="button"
+                id="vault-tab-dcc"
+                className={`subtab-btn ${vaultTab === 'dcc' ? 'active' : ''}`}
+                onClick={() => setVaultTab('dcc')}
+              >
+                Blender / DCC
+              </button>
             </div>
 
-            <div className="panel" style={{ padding: 14 }}>
-              <h4 className="panel-title" style={{ fontSize: 14, marginBottom: 8 }}>
-                Nguồn Tải Model 3D Gốc Cho Đấu Sĩ Này
-              </h4>
-              {catalogEntries.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
-                  {catalogEntries.map((item) => (
-                    <div
-                      key={item.url + item.label}
-                      className="mod-item"
-                      style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, padding: '8px 10px' }}
-                    >
-                      <div style={{ fontSize: 12 }}>
-                        <strong>{item.label}</strong>
-                        <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>
-                          {item.source} &bull; {item.format} &bull; {item.license}
-                        </div>
-                      </div>
-                      <div className="btn-row">
-                        {item.downloadable && item.sketchfabUid && (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary"
-                            disabled={busyImport}
-                            onClick={() =>
-                              handleSketchfabAutoImport(
-                                item.sketchfabUid,
-                                item.forms[0] === 'beast' ? 'beast' : 'human'
-                              )
-                            }
-                          >
-                            <Download size={12} /> Tải &amp; Gắn Vào Game
-                          </button>
-                        )}
-                        {item.embedUrl && (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-amber"
-                            onClick={() => {
-                              setActiveEmbedUrl(item.embedUrl || '');
-                              setPreviewTab('sketchfab');
-                            }}
-                          >
-                            <Eye size={12} /> Xem 3D Sketchfab Ngay
-                          </button>
-                        )}
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn-sm"
-                        >
-                          <ExternalLink size={12} /> Mở Trang Gốc
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                  Chưa có bản rip riêng trên trang công khai cho nhân vật này — bạn có thể xuất glTF trực tiếp từ đĩa game gốc bằng công cụ <strong>OpenKumite Converter</strong> bên dưới.
-                </div>
-              )}
-
-              <div className="btn-row" style={{ marginBottom: 10 }}>
-                <a
-                  href="https://models.spriters-resource.com/playstation/bloodyroar/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm"
-                >
-                  <ExternalLink size={12} /> MR PS1 (19 pack)
-                </a>
-                <a
-                  href="https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm"
-                >
-                  <ExternalLink size={12} /> MR GC Primal Fury (21 pack)
-                </a>
-                <a
-                  href="https://models.spriters-resource.com/playstation_2/bloodyroar4/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm"
-                >
-                  <ExternalLink size={12} /> MR PS2 BR4
-                </a>
-                <a
-                  href="https://github.com/openkumite"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm"
-                >
-                  <ExternalLink size={12} /> OpenKumite glTF
-                </a>
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  paddingTop: 10,
-                  borderTop: '1px solid var(--border-subtle)',
-                }}
-              >
-                <img
-                  src={wikiRef.wikiImage}
-                  alt={cleanFighterId}
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).style.display = 'none';
-                  }}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    objectFit: 'cover',
-                    borderRadius: 6,
-                    border: '1px solid var(--border-strong)',
-                    flexShrink: 0,
-                  }}
-                />
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', flex: 1 }}>
-                  <div>
-                    <strong>Bloody Roar Wiki</strong>: {WIKI_ROSTER_BREAKDOWN.totalCategoryEntries} mục ={' '}
-                    <strong>{WIKI_ROSTER_BREAKDOWN.mainlinePlayableCount}</strong> đấu sĩ chính thức +{' '}
-                    {WIKI_ROSTER_BREAKDOWN.storyAndMangaNpcs.length} nhân vật phụ/manga +{' '}
-                    {WIKI_ROSTER_BREAKDOWN.subcategoriesCount} danh mục con.
+            {vaultTab === 'import' && (
+              <div className="stack-sm">
+                <div className="spec-box stack-sm">
+                  <div className="spec-label" style={{ marginBottom: 0 }}>
+                    Nạp Gói Model (.ZIP / .GLB / .FBX / .DAE / .OBJ)
                   </div>
-                  <div className="btn-row" style={{ marginTop: 4 }}>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      id="btn-upload-custom-model"
+                      className="btn btn-primary"
+                      disabled={busyImport}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload size={13} />
+                      {busyImport ? 'Đang nạp...' : 'Chọn File Model Từ Máy'}
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept=".zip,.glb,.gltf,.fbx,.dae,.obj"
+                      style={{ display: 'none' }}
+                      onChange={(e) => handleFileUpload(e.target.files)}
+                    />
+                    {customEntry && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={async () => {
+                          await removeCustomModel(cleanFighterId, selectedForm);
+                          setUploadStatus({ ok: true, msg: 'Đã khôi phục model mặc định.' });
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        Mặc Định
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="spec-box stack-sm" id="panel-byod-import">
+                  <div className="spec-label" style={{ marginBottom: 0 }}>
+                    Nhập Thư Mục Model Gốc (BYOD) &amp; Kiểm Định Sculta
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <input
+                      id="byod-folder-input"
+                      type="text"
+                      className="input mono"
+                      style={{ flex: '1 1 200px' }}
+                      placeholder="VD: D:\\BloodyRoar\\extracted"
+                      value={byodFolder}
+                      onChange={(e) => setByodFolder(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      id="btn-import-byod-folder"
+                      className="btn btn-sm btn-amber"
+                      disabled={busyImport}
+                      onClick={() => void handleImportOriginalFolder()}
+                    >
+                      <FolderSearch size={12} /> Nhập Thư Mục
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-refresh-byod-models"
+                      className="btn btn-sm"
+                      onClick={() => void refreshServerModelsList()}
+                    >
+                      <RefreshCw size={11} />
+                    </button>
+                  </div>
+
+                  {inspectableServerFiles.length > 0 && (
+                    <div className="btn-row">
+                      {inspectableServerFiles.slice(0, 6).map((f) => (
+                        <button
+                          key={f.name}
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={scultaInspectBusy === f.name}
+                          onClick={() => void handleScultaInspect(f.name)}
+                        >
+                          <Box size={11} />
+                          {scultaInspectBusy === f.name ? 'Đang quét...' : f.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {scultaInspectError && (
+                    <div style={{ fontSize: 11.5, color: '#f99b98' }}>{scultaInspectError}</div>
+                  )}
+
+                  {scultaInspectResult && (
+                    <div id="sculta-inspect-card" className="code-block">
+                      <div>
+                        <strong>{scultaInspectResult.name}</strong> •{' '}
+                        {scultaInspectResult.summary.tris} tris •{' '}
+                        {scultaInspectResult.summary.heightMeters}m •{' '}
+                        {scultaInspectResult.summary.watertight ? 'Watertight' : 'Open Mesh'}
+                      </div>
+                      {scultaInspectResult.hints.map((hint, idx) => (
+                        <div key={idx} style={{ color: 'var(--text-secondary)' }}>
+                          • {hint}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <details className="classic-details">
+                  <summary>Đồng Bộ Downloads &amp; Tải Từ Sketchfab</summary>
+                  <div className="classic-details-body stack-sm">
+                    <div className="btn-row">
+                      <button
+                        type="button"
+                        id="btn-sync-downloads-models"
+                        className="btn btn-sm btn-primary"
+                        disabled={busyImport}
+                        onClick={() => void handleSyncDownloadsModels()}
+                      >
+                        <FolderSearch size={12} />
+                        Quét Thư Mục Downloads
+                      </button>
+                      <a
+                        href="https://models.spriters-resource.com/playstation/bloodyroar/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-sm"
+                      >
+                        <ExternalLink size={11} /> PS1 BR1
+                      </a>
+                      <a
+                        href="https://models.spriters-resource.com/gamecube/bloodyroarprimalfury/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-sm"
+                      >
+                        <ExternalLink size={11} /> GC Primal Fury
+                      </a>
+                      <a
+                        href="https://models.spriters-resource.com/playstation_2/bloodyroar4/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-sm"
+                      >
+                        <ExternalLink size={11} /> PS2 BR4
+                      </a>
+                    </div>
+
+                    <input
+                      id="sketchfab-url-input"
+                      type="text"
+                      className="input mono"
+                      placeholder="URL Sketchfab hoặc UID 32 ký tự"
+                      value={sketchfabUrlInput}
+                      onChange={(e) => setSketchfabUrlInput(e.target.value)}
+                    />
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        id="sketchfab-token-input"
+                        type="password"
+                        className="input mono"
+                        placeholder="Sketchfab API Token (tùy chọn)"
+                        value={sketchfabTokenInput}
+                        onChange={(e) => setSketchfabTokenInput(e.target.value)}
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        id="btn-sketchfab-auto-import"
+                        className="btn btn-sm btn-amber"
+                        disabled={busyImport}
+                        onClick={() => handleSketchfabAutoImport()}
+                      >
+                        <Download size={12} />
+                        Tải Sketchfab
+                      </button>
+                    </div>
+                  </div>
+                </details>
+
+                {catalogEntries.length > 0 && (
+                  <details className="classic-details">
+                    <summary>Nguồn Model Tham Chiếu ({catalogEntries.length})</summary>
+                    <div className="classic-details-body stack-sm">
+                      {catalogEntries.map((item) => (
+                        <div key={item.url + item.label} className="list-row">
+                          <div style={{ fontSize: 12 }}>
+                            <strong>{item.label}</strong>
+                            <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>
+                              {item.source} • {item.format}
+                            </div>
+                          </div>
+                          <div className="btn-row">
+                            {item.downloadable && item.sketchfabUid && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-primary"
+                                disabled={busyImport}
+                                onClick={() =>
+                                  handleSketchfabAutoImport(
+                                    item.sketchfabUid,
+                                    item.forms[0] === 'beast' ? 'beast' : 'human'
+                                  )
+                                }
+                              >
+                                <Download size={11} /> Gắn
+                              </button>
+                            )}
+                            {item.embedUrl && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-amber"
+                                onClick={() => {
+                                  setActiveEmbedUrl(item.embedUrl || '');
+                                  setPreviewTab('sketchfab');
+                                }}
+                              >
+                                <Eye size={11} /> Xem
+                              </button>
+                            )}
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn btn-sm"
+                            >
+                              <ExternalLink size={11} />
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
+                <div className="list-row">
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    Hồ sơ chuẩn <strong>{WIKI_ROSTER_BREAKDOWN.mainlinePlayableCount}</strong> đấu sĩ dòng chính
+                  </div>
+                  <div className="btn-row">
                     <a href={wikiRef.wikiUrl} target="_blank" rel="noreferrer" className="btn btn-sm">
-                      <ExternalLink size={11} /> Hồ Sơ Wiki Nhân Vật
+                      <ExternalLink size={11} /> Wiki
                     </a>
                     <a
                       href={WIKI_ROSTER_BREAKDOWN.tvTropesUrl}
@@ -1356,7 +1051,232 @@ export const Model3DManagerModal: React.FC<Model3DManagerModalProps> = ({
                   </div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {vaultTab === 'calibrate' && (
+              <div className="spec-box stack-sm">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="spec-label" style={{ marginBottom: 0 }}>
+                    Căn Chỉnh Tọa Độ &amp; Vật Liệu
+                  </span>
+                  {customEntry && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() =>
+                        updateCustomModelCalibration(cleanFighterId, selectedForm, DEFAULT_MODEL_CALIBRATION)
+                      }
+                    >
+                      <RotateCcw size={11} /> Reset
+                    </button>
+                  )}
+                </div>
+
+                {!customEntry ? (
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '8px 0' }}>
+                    Đang sử dụng <strong>Model Tích Hợp</strong> đã căn chuẩn khung xương <code>BR_*</code>. Hãy nạp model tùy chỉnh ở ngăn <strong>Nạp &amp; Nguồn Model</strong> để mở khóa thanh trượt xoay trục, chiều cao và sửa alpha texture.
+                  </div>
+                ) : (
+                  <div className="stack-sm">
+                    <div>
+                      <div className="spec-label">Hướng Mặt (Yaw): {activeCal.yawDeg}°</div>
+                      <div className="btn-row" style={{ marginBottom: 4 }}>
+                        {[-90, 0, 90, 180].map((deg) => (
+                          <button
+                            key={deg}
+                            type="button"
+                            className={`btn btn-sm ${activeCal.yawDeg === deg ? 'btn-primary' : ''}`}
+                            onClick={() =>
+                              updateCustomModelCalibration(cleanFighterId, selectedForm, { yawDeg: deg })
+                            }
+                          >
+                            {deg}°
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        step={5}
+                        value={activeCal.yawDeg}
+                        onChange={(e) =>
+                          updateCustomModelCalibration(cleanFighterId, selectedForm, {
+                            yawDeg: Number(e.target.value),
+                          })
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+
+                    <div>
+                      <div className="spec-label">Trục Đứng (Z-Up → Y-Up): {activeCal.pitchDeg}°</div>
+                      <div className="btn-row">
+                        {[-90, 0, 90].map((deg) => (
+                          <button
+                            key={deg}
+                            type="button"
+                            className={`btn btn-sm ${activeCal.pitchDeg === deg ? 'btn-primary' : ''}`}
+                            onClick={() =>
+                              updateCustomModelCalibration(cleanFighterId, selectedForm, { pitchDeg: deg })
+                            }
+                          >
+                            {deg === 0 ? '0° (Y-Up)' : `${deg}°`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="spec-label">Tỷ Lệ (Scale): {activeCal.scaleMult.toFixed(2)}x</div>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={2.0}
+                        step={0.05}
+                        value={activeCal.scaleMult}
+                        onChange={(e) =>
+                          updateCustomModelCalibration(cleanFighterId, selectedForm, {
+                            scaleMult: Number(e.target.value),
+                          })
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+
+                    <div>
+                      <div className="spec-label">Độ Cao Sàn (Y-Offset): {activeCal.yOffset.toFixed(2)}m</div>
+                      <input
+                        type="range"
+                        min={-0.5}
+                        max={0.5}
+                        step={0.02}
+                        value={activeCal.yOffset}
+                        onChange={(e) =>
+                          updateCustomModelCalibration(cleanFighterId, selectedForm, {
+                            yOffset: Number(e.target.value),
+                          })
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mod-item">
+                        <span className="mod-left">
+                          <input
+                            type="checkbox"
+                            checked={activeCal.unlitMode}
+                            onChange={(e) =>
+                              updateCustomModelCalibration(cleanFighterId, selectedForm, {
+                                unlitMode: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Màu Texture Gốc (Unlit PS1/GC)</span>
+                        </span>
+                      </label>
+                      <label className="mod-item">
+                        <span className="mod-left">
+                          <input
+                            type="checkbox"
+                            checked={activeCal.alphaCutout}
+                            onChange={(e) =>
+                              updateCustomModelCalibration(cleanFighterId, selectedForm, {
+                                alphaCutout: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Alpha Cutout (Tóc / Lông)</span>
+                        </span>
+                      </label>
+                      <label className="mod-item">
+                        <span className="mod-left">
+                          <input
+                            type="checkbox"
+                            checked={activeCal.doubleSided}
+                            onChange={(e) =>
+                              updateCustomModelCalibration(cleanFighterId, selectedForm, {
+                                doubleSided: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Hiển Thị 2 Mặt (Áo Choàng / Cánh)</span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {vaultTab === 'dcc' && (
+              <div className="spec-box stack-md">
+                <div>
+                  <div className="spec-label">Xuất Nhân Vật Kèm Khung Xương 15 Khớp BR_*</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10 }}>
+                    Xuất mẫu đấu sĩ hiện tại ra định dạng <code>.GLB</code> để điêu khắc, thêm trang phục hoặc gắn phụ kiện trong Blender, Maya, 3ds Max rồi nạp lại vào game.
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-export-fighter-glb"
+                    className="btn btn-amber"
+                    disabled={busyImport}
+                    onClick={() => void handleExportGlbForDcc()}
+                  >
+                    <Download size={13} /> Xuất .GLB Sang Blender / Maya / 3ds Max
+                  </button>
+                </div>
+
+                <div>
+                  <div className="spec-label" style={{ marginBottom: 6 }}>
+                    Bộ Script Chuẩn Hóa Rig &amp; BYOD
+                  </div>
+                  <div className="btn-row">
+                    <a
+                      id="btn-dl-dcc-blender"
+                      href="/api/dcc/script/blender_zoanthrope_rig.py"
+                      download="blender_zoanthrope_rig.py"
+                      className="btn btn-sm"
+                    >
+                      Blender Rig (.py)
+                    </a>
+                    <a
+                      id="btn-dl-dcc-maya"
+                      href="/api/dcc/script/maya_zoanthrope_rig.py"
+                      download="maya_zoanthrope_rig.py"
+                      className="btn btn-sm"
+                    >
+                      Maya Rig (.py)
+                    </a>
+                    <a
+                      id="btn-dl-dcc-max"
+                      href="/api/dcc/script/3dsmax_zoanthrope_rig.ms"
+                      download="3dsmax_zoanthrope_rig.ms"
+                      className="btn btn-sm"
+                    >
+                      3ds Max (.ms)
+                    </a>
+                    <a
+                      id="btn-dl-dcc-byod"
+                      href="/api/dcc/script/blender_byod_normalize.py"
+                      download="blender_byod_normalize.py"
+                      className="btn btn-sm"
+                    >
+                      Chuẩn Hóa BYOD (.py)
+                    </a>
+                    <a
+                      id="btn-dl-dcc-readme"
+                      href="/api/dcc/script/README-DCC-VI.md"
+                      download="README-DCC-VI.md"
+                      className="btn btn-sm"
+                    >
+                      Hướng Dẫn (.md)
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

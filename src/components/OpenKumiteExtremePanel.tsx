@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Box,
-  CheckCircle2,
   Download,
   ExternalLink,
   FolderSearch,
@@ -105,7 +104,7 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
           recompName:
             gameId === 'brextreme'
               ? 'BloodyRoarExtremeRecomp v1.0.5'
-              : 'OpenKumiteBeast v0.2.0 (Rust + wgpu)',
+              : 'OpenKumiteBeast v0.2.0',
         });
       }
       if (!resp.ok || !data?.ok) {
@@ -115,13 +114,13 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
             data?.error ||
             (dryRun
               ? `Đã hiển thị mẫu lệnh CLI chuẩn (HTTP ${resp.status}).`
-              : `Chưa gọi được API khởi chạy cục bộ (HTTP ${resp.status}). Hãy chạy bản Desktop/Portable trên máy của bạn.`),
+              : `Chưa gọi được API khởi chạy cục bộ (HTTP ${resp.status}). Hãy chạy bản Portable trên máy của bạn.`),
         });
         return;
       }
       const msg = dryRun
-        ? `Đã tạo lệnh khởi chạy chuẩn: ${data.plan?.commandPreview || ''}`
-        : `Đã khởi chạy ${data.plan?.recompName || gameId} (PID ${data.pid}). Nhấn F1 trong game để mở 3D Model Viewer / Cấu hình.`;
+        ? `Lệnh khởi chạy: ${data.plan?.commandPreview || ''}`
+        : `Đã khởi chạy ${data.plan?.recompName || gameId} (PID ${data.pid}). Nhấn F1 trong game để mở 3D Viewer / Cấu hình.`;
       setPanelMsg({ kind: 'ok', text: msg });
       onStatusMessage?.(msg);
     } catch (err) {
@@ -136,7 +135,7 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
     if (!exportDir.trim()) {
       setPanelMsg({
         kind: 'warn',
-        text: 'Hãy dán đường dẫn thư mục chứa file .glTF / .glb bạn đã trích xuất từ đĩa gốc bằng okconv-br1/br2/br3 hoặc OpenKumiteBeast.',
+        text: 'Hãy dán đường dẫn thư mục chứa file .glTF / .glb đã trích xuất từ đĩa gốc.',
       });
       return;
     }
@@ -147,8 +146,8 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
         kind: res.importedCount > 0 ? 'ok' : 'warn',
         text:
           res.importedCount > 0
-            ? `Đã nạp ${res.importedCount}/${res.scanned} model nhân vật gốc từ ${res.directory} vào Tủ Model 3D & Sàn Đấu!`
-            : `Đã quét ${res.scanned} file trong ${res.directory} nhưng chưa khớp tên đấu sĩ (yugo, alice, long, shenlong...).`,
+            ? `Đã nạp ${res.importedCount}/${res.scanned} model nhân vật gốc từ ${res.directory} vào Tủ Model 3D!`
+            : `Đã quét ${res.scanned} file trong ${res.directory} nhưng chưa khớp tên đấu sĩ.`,
       });
     } catch (err) {
       setPanelMsg({
@@ -171,32 +170,30 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
   };
 
   return (
-    <div id="openkumite-extreme-panel" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div id="openkumite-extreme-panel" className="stack-md">
       {panelMsg && (
         <div className={`alert-banner ${panelMsg.kind}`} style={{ marginBottom: 0 }}>
           <span>{panelMsg.text}</span>
         </div>
       )}
 
-      <div className="grid-2" style={{ alignItems: 'start' }}>
-        {/* Left: OpenKumiteBeast v0.2.0 (Rust + wgpu Desktop & WebAssembly) */}
-        <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-          <div className="panel-header">
+      <div className="grid-equal">
+        {/* Left: OpenKumiteBeast v0.2.0 */}
+        <div className="panel stack-sm">
+          <div className="panel-header" style={{ marginBottom: 4 }}>
             <div>
               <h2 className="panel-title">
-                <Globe size={17} style={{ color: 'var(--accent-amber)' }} />
-                OpenKumiteBeast v0.2.0 (BR2 PS1 &amp; BR3 PS2 • Rust + wgpu)
+                <Globe size={15} style={{ color: 'var(--accent-amber)' }} />
+                OpenKumiteBeast v0.2.0
               </h2>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                Engine mô phỏng số nguyên chuẩn từng khung hình • Phím <code>F1</code> mở 3D Fighter/Beast/Animation Viewer
-              </div>
+              <div className="panel-sub">BR2 PS1 &amp; BR3 PS2 • Rust + wgpu • Phím F1 mở 3D Viewer</div>
             </div>
             <div className="tag-list">
               <span className={`tag ${okStatus?.installed ? 'ok' : ''}`}>
-                {okStatus?.installed ? 'Native: Đã cài' : 'Native: Chưa cài'}
+                {okStatus?.installed ? 'Desktop: Đã cài' : 'Desktop: Chưa cài'}
               </span>
               <span className={`tag ${okStatus?.webInstalled ? 'ok' : ''}`}>
-                {okStatus?.webInstalled ? 'Web WASM: Sẵn sàng' : 'Web WASM: Chưa cài'}
+                {okStatus?.webInstalled ? 'WASM: Sẵn sàng' : 'WASM: Chưa cài'}
               </span>
             </div>
           </div>
@@ -209,10 +206,8 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               disabled={installingTarget !== null}
               onClick={() => void onInstallRuntime('okBeast')}
             >
-              <ShieldCheck size={14} />
-              {installingTarget === 'okBeast'
-                ? 'Đang tải & kiểm tra SHA-256...'
-                : 'Cài 1-Click OpenKumiteBeast Desktop'}
+              <ShieldCheck size={13} />
+              {installingTarget === 'okBeast' ? 'Đang cài...' : 'Cài Desktop'}
             </button>
             <button
               type="button"
@@ -221,10 +216,8 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               disabled={installingTarget !== null}
               onClick={() => void onInstallRuntime('okBeastWeb')}
             >
-              <Download size={14} />
-              {installingTarget === 'okBeastWeb'
-                ? 'Đang tải gói WASM...'
-                : 'Cài Bản Web WASM (3.01 MB)'}
+              <Download size={13} />
+              {installingTarget === 'okBeastWeb' ? 'Đang tải...' : 'Cài Web WASM'}
             </button>
             <a
               href={OFFICIAL_RUNTIME_RELEASES.okBeast.releaseUrl}
@@ -232,14 +225,8 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               rel="noreferrer"
               className="btn btn-sm"
             >
-              <ExternalLink size={12} /> GitHub v0.2.0
+              <ExternalLink size={11} /> GitHub
             </a>
-          </div>
-
-          <div style={{ fontSize: '0.77rem', color: 'var(--text-secondary)' }}>
-            SHA-256 Windows ZIP: <code>{OFFICIAL_RUNTIME_RELEASES.okBeast.windows.sha256.slice(0, 14)}...</code> •
-            Linux TAR.GZ: <code>{OFFICIAL_RUNTIME_RELEASES.okBeast.linux.sha256.slice(0, 14)}...</code> •
-            Web WASM: <code>{OFFICIAL_RUNTIME_RELEASES.okBeastWeb.windows.sha256.slice(0, 14)}...</code>
           </div>
 
           <div className="btn-row">
@@ -249,7 +236,7 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               className="btn btn-sm btn-primary"
               onClick={() => void runPlayOrPreview('br2', 'okbeast', false)}
             >
-              <Play size={13} /> Chạy BR2 (--game br2)
+              <Play size={12} /> Chạy BR2
             </button>
             <button
               type="button"
@@ -257,7 +244,7 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               className="btn btn-sm btn-primary"
               onClick={() => void runPlayOrPreview('br3', 'okbeast-br3', false)}
             >
-              <Play size={13} /> Chạy BR3 PS2 (--game br3)
+              <Play size={12} /> Chạy BR3 PS2
             </button>
             <button
               type="button"
@@ -265,37 +252,22 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               className="btn btn-sm"
               onClick={() => void runPlayOrPreview('br3', 'okbeast-br3', true)}
             >
-              <Terminal size={13} /> Xem Trước Lệnh CLI
+              <Terminal size={12} /> Lệnh CLI
             </button>
             {okStatus?.webInstalled && okStatus.webUrl && (
-              <>
-                <button
-                  type="button"
-                  id="btn-toggle-okbeast-web-embed"
-                  className="btn btn-sm btn-amber"
-                  onClick={() => setShowWebEmbed((v) => !v)}
-                >
-                  <Globe size={13} /> {showWebEmbed ? 'Ẩn Khung Web WASM' : 'Mở Khung Web WASM Tại Đây'}
-                </button>
-                <a
-                  href={okStatus.webUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-sm"
-                >
-                  <ExternalLink size={12} /> Tab Mới
-                </a>
-              </>
+              <button
+                type="button"
+                id="btn-toggle-okbeast-web-embed"
+                className="btn btn-sm btn-amber"
+                onClick={() => setShowWebEmbed((v) => !v)}
+              >
+                <Globe size={12} /> {showWebEmbed ? 'Đóng WASM' : 'Mở WASM'}
+              </button>
             )}
           </div>
 
           {showWebEmbed && okStatus?.webUrl && (
             <div className="arena-frame-box">
-              <div className="arena-hud">
-                <span className="mono" style={{ fontSize: 12, color: 'var(--accent-amber)' }}>
-                  OPENKUMITEBEAST v0.2.0 WEBASSEMBLY • CHỌN ĐĨA BIN/CUE CỦA BẠN ĐỂ CONVERT TRÊN TRÌNH DUYỆT
-                </span>
-              </div>
               <iframe
                 src={okStatus.webUrl}
                 title="OpenKumiteBeast WebAssembly"
@@ -304,33 +276,29 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
             </div>
           )}
 
-          <div className="spec-box">
-            <div className="spec-label">Phím Tắt OpenKumiteBeast &amp; Trình Xem Model 3D Gốc (F1)</div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              • Trong game: <code>WASD</code> di chuyển, <code>J</code> Đấm, <code>K</code> Đá, <code>L</code> Hóa Thú, <code>Enter</code> Start, <code>Backspace</code> chế độ 2v2 / 4 người (BR3).<br />
-              • Nhấn <strong><code>F1</code></strong> bất kỳ lúc nào để mở <strong>3D Model Viewer</strong>: <code>←/→</code> đổi đấu sĩ, <code>↑/↓</code> đổi đòn đánh, <code>B</code> chuyển Người/Thú, <code>C</code> đổi trang phục 1P–4P, <code>Q/E</code> đổi sàn đấu!
-            </div>
+          <div className="spec-box" style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+            Phím tắt: <code>WASD</code> Di chuyển • <code>J/K/L</code> Đấm/Đá/Hóa Thú • <code>F1</code>{' '}
+            mở <strong>3D Fighter &amp; Animation Viewer</strong> (<code>B</code> đổi Người/Thú,{' '}
+            <code>C</code> đổi trang phục 1P–4P).
           </div>
         </div>
 
-        {/* Right: BloodyRoarExtremeRecomp v1.0.5 (Xbox XBE -> Native C++) */}
-        <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-          <div className="panel-header">
+        {/* Right: BloodyRoarExtremeRecomp v1.0.5 */}
+        <div className="panel stack-sm">
+          <div className="panel-header" style={{ marginBottom: 4 }}>
             <div>
               <h2 className="panel-title">
-                <Layers size={17} style={{ color: 'var(--accent-crimson-hover)' }} />
-                BloodyRoarExtremeRecomp v1.0.5 (Xbox XBE → Native C++)
+                <Layers size={15} style={{ color: 'var(--accent-crimson-hover)' }} />
+                ExtremeRecomp v1.0.5
               </h2>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                Biên dịch tĩnh <code>default.xbe</code> (USA / EUR / JPN) chạy Native PC • Phím <code>F1</code> mở Menu Render Scale
-              </div>
+              <div className="panel-sub">Xbox default.xbe → Native PC (USA / EUR / JPN)</div>
             </div>
             <span className={`tag ${exStatus?.installed ? 'ok' : exStatus?.archiveSaved ? 'warn' : ''}`}>
               {exStatus?.installed
-                ? 'Đã cài Native .EXE'
+                ? 'Đã cài .EXE'
                 : exStatus?.archiveSaved
-                  ? 'Đã tải gói RAR (SHA-256 OK)'
-                  : 'Chưa cài'}
+                ? 'Đã tải RAR'
+                : 'Chưa cài'}
             </span>
           </div>
 
@@ -342,10 +310,8 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               disabled={installingTarget !== null}
               onClick={() => void onInstallRuntime('brExtremeRecomp')}
             >
-              <ShieldCheck size={14} />
-              {installingTarget === 'brExtremeRecomp'
-                ? 'Đang tải & xác thực SHA-256...'
-                : 'Tải & Xác Thực ExtremeRecomp v1.0.5 (17.4 MB)'}
+              <ShieldCheck size={13} />
+              {installingTarget === 'brExtremeRecomp' ? 'Đang tải...' : 'Tải ExtremeRecomp v1.0.5'}
             </button>
             <button
               type="button"
@@ -353,7 +319,7 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               className="btn btn-sm"
               onClick={() => void runPlayOrPreview('brextreme', 'direct', true, 'USA')}
             >
-              <Terminal size={13} /> Xem Trước CLI &amp; settings.toml
+              <Terminal size={12} /> Lệnh CLI
             </button>
             <a
               href={OFFICIAL_RUNTIME_RELEASES.brExtremeRecomp.releaseUrl}
@@ -361,7 +327,7 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
               rel="noreferrer"
               className="btn btn-sm"
             >
-              <ExternalLink size={12} /> GitHub MIT
+              <ExternalLink size={11} /> GitHub
             </a>
           </div>
 
@@ -369,9 +335,9 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Phân vùng</th>
-                  <th>Thực thi Native</th>
-                  <th>SHA-1 <code>default.xbe</code> chuẩn</th>
+                  <th>Bản</th>
+                  <th>Tệp Thực Thi</th>
+                  <th>Mã Đĩa</th>
                 </tr>
               </thead>
               <tbody>
@@ -379,82 +345,48 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
                   .filter((d) => d.platform === 'Xbox')
                   .map((d) => (
                     <tr key={d.serial}>
-                      <td><strong>{d.region}</strong></td>
+                      <td>
+                        <strong>{d.region}</strong>
+                      </td>
                       <td>
                         <code>
                           {d.region === 'EUR'
                             ? 'BloodyRoarExtreme_EUR.exe'
                             : d.region === 'JPN'
-                              ? 'BloodyRoarExtreme_JPN.exe'
-                              : 'BloodyRoarExtreme.exe'}
+                            ? 'BloodyRoarExtreme_JPN.exe'
+                            : 'BloodyRoarExtreme.exe'}
                         </code>
                       </td>
-                      <td><code>{d.sha1?.slice(0, 16)}...</code></td>
+                      <td className="mono">{d.serial}</td>
                     </tr>
                   ))}
               </tbody>
             </table>
           </div>
-
-          {previewPlan && (
-            <div className="code-block">
-              <div style={{ color: 'var(--accent-amber)', fontWeight: 700, marginBottom: 4 }}>
-                CLI Preview ({previewPlan.recompName || previewPlan.launcherMode}):
-              </div>
-              <div>{previewPlan.commandPreview}</div>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Bottom Full-Width Bridge: "Do those open-source repos contain character models?" -> Disc-to-glTF Model Extractor */}
-      <div className="panel" id="panel-opensource-gltf-bridge">
-        <div className="panel-header">
+      {previewPlan && (
+        <div className="code-block">
+          <span style={{ color: 'var(--accent-amber)', fontWeight: 700 }}>
+            {previewPlan.recompName || previewPlan.launcherMode}:{' '}
+          </span>
+          {previewPlan.commandPreview}
+        </div>
+      )}
+
+      {/* Disc-to-glTF Model Extractor Bridge */}
+      <div className="panel stack-sm" id="panel-opensource-gltf-bridge">
+        <div className="panel-header" style={{ marginBottom: 2 }}>
           <div>
             <h3 className="panel-title">
-              <Box size={17} style={{ color: 'var(--accent-amber)' }} />
-              Giải Đáp &amp; Cầu Nối Model Nhân Vật Gốc: Từ Đĩa Hợp Pháp (BYOD) → Skinned glTF → Tủ Model 3D
+              <Box size={15} style={{ color: 'var(--accent-amber)' }} />
+              Trích Xuất Model Nhân Vật Gốc (.glTF) Từ Đĩa BYOD
             </h3>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: 3 }}>
-              Các kho GitHub mã nguồn mở <strong>không đính kèm sẵn file 3D có bản quyền</strong> để tránh vi phạm DMCA — thay vào đó, bộ <code>ok_br1/br2/br3_converter</code> giải mã <strong>100% model nhân vật gốc (kèm xương skinning, đủ trang phục &amp; animation)</strong> trực tiếp từ đĩa <code>.bin/.cue/.iso</code> của bạn ra chuẩn <code>.glTF</code> chỉ trong 5–25 giây! (Khi chưa có đĩa, Launcher vẫn trang bị sẵn 50 model Thực Tế + 50 bộ phụ kiện Sculta nguyên bản để chơi ngay.)
+            <div className="panel-sub">
+              Giải mã model 3D, trang phục &amp; animation gốc từ đĩa .bin/.iso hợp pháp bằng bộ công cụ OpenKumite rồi nạp thẳng vào Tủ Model 3D.
             </div>
           </div>
-          <span className="tag ok">
-            <CheckCircle2 size={12} /> Tương thích Tủ Model 3D
-          </span>
-        </div>
-
-        <div className="grid-equal" style={{ gap: 10, marginBottom: 14 }}>
-          {(OPEN_SOURCE_MODEL_CONVERTERS as Array<{
-            id: string;
-            title: string;
-            repo: string;
-            discs: string[];
-            outputs: string;
-            cliExample: string;
-          }>).map((conv) => (
-            <div key={conv.id} className="spec-box" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <strong style={{ fontSize: '0.83rem', color: 'var(--text-primary)' }}>{conv.title}</strong>
-                <a href={conv.repo} target="_blank" rel="noreferrer" className="tag warn">
-                  GitHub ↗
-                </a>
-              </div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>{conv.outputs}</div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <code style={{ fontSize: '0.73rem', color: 'hsl(41, 80%, 74%)', wordBreak: 'break-all' }}>
-                  {conv.cliExample}
-                </code>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => void copyCmd(conv.id, conv.cliExample)}
-                >
-                  {copiedId === conv.id ? 'Đã copy' : 'Copy'}
-                </button>
-              </div>
-            </div>
-          ))}
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -462,8 +394,8 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
             id="okconv-gltf-folder-input"
             type="text"
             className="input mono"
-            style={{ flex: '1 1 320px' }}
-            placeholder="Dán thư mục xuất glTF từ okconv-br1/br2/br3 hoặc OpenKumite (VD: D:\\BloodyRoar\\okb2_export)"
+            style={{ flex: '1 1 300px' }}
+            placeholder="Đường dẫn thư mục xuất glTF (VD: D:\\BloodyRoar\\okb2_export)"
             value={exportDir}
             onChange={(e) => setExportDir(e.target.value)}
           />
@@ -474,10 +406,46 @@ export const OpenKumiteExtremePanel: React.FC<OpenKumiteExtremePanelProps> = ({
             disabled={importingModels}
             onClick={() => void handleImportConvertedGltfFolder()}
           >
-            <FolderSearch size={14} />
-            {importingModels ? 'Đang quét & nạp glTF...' : 'Nạp Thư Mục glTF Gốc Vào Tủ Model 3D'}
+            <FolderSearch size={13} />
+            {importingModels ? 'Đang nạp...' : 'Nạp Thư Mục glTF Vào Tủ Model'}
           </button>
         </div>
+
+        <details className="classic-details">
+          <summary>Xem Lệnh Trích Xuất okconv-br1 / br2 / br3</summary>
+          <div className="classic-details-body">
+            <div className="grid-equal" style={{ gap: 8 }}>
+              {(
+                OPEN_SOURCE_MODEL_CONVERTERS as Array<{
+                  id: string;
+                  title: string;
+                  repo: string;
+                  outputs: string;
+                  cliExample: string;
+                }>
+              ).map((conv) => (
+                <div key={conv.id} className="spec-box stack-sm" style={{ gap: 5 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: 12 }}>{conv.title}</strong>
+                    <a href={conv.repo} target="_blank" rel="noreferrer" className="tag warn">
+                      GitHub ↗
+                    </a>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <code style={{ fontSize: 11, wordBreak: 'break-all' }}>{conv.cliExample}</code>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => void copyCmd(conv.id, conv.cliExample)}
+                    >
+                      {copiedId === conv.id ? 'Đã copy' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   );

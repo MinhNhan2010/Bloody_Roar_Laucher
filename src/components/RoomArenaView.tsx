@@ -686,56 +686,83 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
     rtcState === 'p2p-connected' ? dcRemoteButtons : remoteRelayButtons;
 
   return (
-    <div>
-      {/* Room Header */}
-      <div className="panel" style={{ marginBottom: 16 }}>
-        <div className="panel-header" style={{ marginBottom: 0 }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h2 className="panel-title">{room.title}</h2>
-              <span className="tag mono">Mã phòng: {room.roomCode}</span>
-              <button type="button" className="btn btn-sm" onClick={handleCopyCode}>
-                <Copy size={12} />
-                {copiedCode ? 'Đã chép' : 'Chép Mã'}
-              </button>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-              {game.title} • {room.discSerial} ({room.discRegion}) • Chế độ:{' '}
-              {room.runtimeMode === 'browser' ? 'Trình duyệt PS1 Wasm' : 'Desktop 60 FPS'}
-            </div>
-          </div>
+    <div className="stack-md">
+      {/* Compact Room Header Bar */}
+      <div className="section-bar" style={{ marginBottom: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h2 className="panel-title">{room.title}</h2>
+          <span className="tag warn mono">Mã: {room.roomCode}</span>
+          <button type="button" className="btn btn-sm" onClick={handleCopyCode}>
+            <Copy size={11} />
+            {copiedCode ? 'Đã chép' : 'Copy'}
+          </button>
+          <span className="tag mono">
+            {game.title} • {room.discSerial} ({room.discRegion})
+          </span>
+        </div>
 
-          <div className="btn-row">
-            <span className="tag mono">
-              <Wifi size={12} />
-              Ping của bạn: {pingMs ?? '--'} ms
-            </span>
-            <button type="button" className="btn btn-sm" onClick={onLeaveRoom}>
-              <LogOut size={13} />
-              Rời Phòng
-            </button>
-          </div>
+        <div className="btn-row">
+          <span className="tag mono">
+            <Wifi size={11} />
+            {pingMs ?? '--'}ms
+          </span>
+          <button type="button" className="btn btn-sm" onClick={onLeaveRoom}>
+            <LogOut size={12} />
+            Rời Phòng
+          </button>
         </div>
       </div>
 
-      {/* P1 vs P2 Seats */}
-      <div className="room-vs-row">
+      {/* Classic P1 VS P2 Matchup Plaque */}
+      <div className="room-vs-row" style={{ marginBottom: 0 }}>
         <div className={`fighter-slot ${room.hostReady ? 'ready' : ''}`}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="tag warn mono">P1 • HOST</span>
             <span className={`tag ${room.hostReady ? 'ok' : ''}`}>
-              {room.hostReady ? 'Đã Sẵn Sàng' : 'Đang Chờ'}
+              {room.hostReady ? 'Sẵn Sàng' : 'Đang Chờ'}
             </span>
           </div>
-          <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{room.hostName}</div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-            Đấu sĩ: {hostFighterInfo ? `${hostFighterInfo.name} (${hostFighterInfo.beast})` : room.hostFighter}
-            {' • '}Ping: <span className="mono">{room.hostPingMs ?? '--'} ms</span>
+          <div style={{ fontSize: 16, fontWeight: 700, marginTop: 6 }}>{room.hostName}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+            {hostFighterInfo ? `${hostFighterInfo.name} (${hostFighterInfo.beast})` : room.hostFighter}
+            {' • '}
+            <span className="mono">{room.hostPingMs ?? '--'}ms</span>
           </div>
-          <div className="tag-list" style={{ marginTop: 10 }}>
-            <span className="tag ok mono">
-              {room.discSerial} • {room.discRegion}
-            </span>
+          <div className="btn-row" style={{ marginTop: 10 }}>
+            {(isHost || isGuest) && (
+              <button
+                type="button"
+                id="btn-toggle-ready"
+                className={`btn btn-sm ${(isHost ? room.hostReady : room.guestReady) ? 'btn-emerald' : 'btn-amber'}`}
+                disabled={isGuest && !room.guestDiscMatched}
+                onClick={onToggleReady}
+              >
+                {(isHost ? room.hostReady : room.guestReady) ? 'Hủy Sẵn Sàng' : 'Sẵn Sàng'}
+              </button>
+            )}
+            {isHost && (
+              <button
+                type="button"
+                id="btn-start-match"
+                className="btn btn-sm btn-primary"
+                disabled={!(room.hostReady && room.guestReady && room.guestDiscMatched)}
+                onClick={onStartMatch}
+              >
+                <Play size={12} />
+                {room.status === 'playing' ? 'Đang Thi Đấu' : 'Bắt Đầu'}
+              </button>
+            )}
+            {room.guestId && (
+              <button
+                type="button"
+                id="btn-open-report-score"
+                className="btn btn-sm"
+                onClick={() => setShowReportModal(true)}
+              >
+                <Trophy size={12} />
+                Báo Tỷ Số
+              </button>
+            )}
           </div>
         </div>
 
@@ -748,7 +775,7 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
             </span>
             {room.guestId ? (
               <span className={`tag ${room.guestReady ? 'ok' : ''}`}>
-                {room.guestReady ? 'Đã Sẵn Sàng' : 'Đang Chờ'}
+                {room.guestReady ? 'Sẵn Sàng' : 'Đang Chờ'}
               </span>
             ) : (
               <span className="tag">Trống</span>
@@ -756,42 +783,23 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
           </div>
           {room.guestId ? (
             <>
-              <div style={{ fontSize: 18, fontWeight: 700, marginTop: 8 }}>{room.guestName}</div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                Đấu sĩ:{' '}
+              <div style={{ fontSize: 16, fontWeight: 700, marginTop: 6 }}>{room.guestName}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                 {guestFighterInfo
                   ? `${guestFighterInfo.name} (${guestFighterInfo.beast})`
                   : getKumiteFighter(room.guestFighter)?.name || room.guestFighter}
-                {' • '}Ping:{' '}
+                {' • '}
                 <span className="mono">
-                  {isBotGuest ? '0 ms (AI 60 FPS)' : `${room.guestPingMs ?? '--'} ms`}
+                  {isBotGuest ? 'AI 60Hz' : `${room.guestPingMs ?? '--'}ms`}
                 </span>
-              </div>
-              <div className="tag-list" style={{ marginTop: 10 }}>
-                <span className={`tag mono ${room.guestDiscMatched ? 'ok' : 'danger'}`}>
-                  {room.guestDiscSerial
-                    ? `${room.guestDiscSerial} • ${room.guestDiscRegion}`
-                    : 'Chưa nạp đĩa P2'}
-                </span>
-                {isBotGuest && (
-                  <span className="tag warn">
-                    Bạn bè dùng mã {room.roomCode} sẽ tự động thế chỗ P2
-                  </span>
-                )}
               </div>
 
               {isHost && isBotGuest && onAddRoomBot && (
-                <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: 8,
-                    }}
-                  >
+                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="btn-row">
                     <select
                       id="room-bot-fighter-select"
-                      className="select"
+                      className="select-compact"
                       aria-label="Chọn đấu sĩ AI"
                       value={botFighterId}
                       onChange={(e) => {
@@ -808,7 +816,7 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
                     </select>
                     <select
                       id="room-bot-difficulty-select"
-                      className="select"
+                      className="select-compact"
                       aria-label="Chọn độ khó AI"
                       value={botDifficulty}
                       onChange={(e) => {
@@ -817,20 +825,18 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
                         onAddRoomBot(isChallengerBot ? 'challenger' : 'cpu', botFighterId, nextD);
                       }}
                     >
-                      <option value="easy">Dễ (Easy)</option>
-                      <option value="normal">Thường (Normal)</option>
-                      <option value="hard">Khó (Hard AI)</option>
+                      <option value="easy">AI: Dễ</option>
+                      <option value="normal">AI: Chuẩn</option>
+                      <option value="hard">AI: Khó</option>
                     </select>
-                  </div>
-                  <div className="btn-row">
                     <button
                       type="button"
                       id="btn-room-add-cpu"
                       className={`btn btn-sm ${!isChallengerBot ? 'btn-primary' : ''}`}
                       onClick={() => onAddRoomBot('cpu', botFighterId, botDifficulty)}
                     >
-                      <Bot size={14} />
-                      Đấu Với Máy (CPU)
+                      <Bot size={12} />
+                      CPU
                     </button>
                     <button
                       type="button"
@@ -838,8 +844,8 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
                       className={`btn btn-sm ${isChallengerBot ? 'btn-amber' : ''}`}
                       onClick={() => onAddRoomBot('challenger', botFighterId, 'hard')}
                     >
-                      <Zap size={14} />
-                      Gọi Challenger (Elo)
+                      <Zap size={12} />
+                      Challenger
                     </button>
                     {onRemoveRoomBot && (
                       <button
@@ -848,7 +854,7 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
                         className="btn btn-sm"
                         onClick={onRemoveRoomBot}
                       >
-                        Gỡ Máy / Chờ Bạn
+                        Gỡ AI
                       </button>
                     )}
                   </div>
@@ -856,13 +862,9 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
               )}
             </>
           ) : (
-            <div style={{ marginTop: 14 }}>
-              <div style={{ color: 'var(--text-muted)', marginBottom: 12 }}>
-                Đang chờ đấu sĩ thứ 2 vào phòng... Gửi mã{' '}
-                <strong className="mono" style={{ color: 'var(--accent-amber)' }}>
-                  {room.roomCode}
-                </strong>{' '}
-                cho bạn bè, hoặc giao đấu ngay với Máy / Challenger:
+            <div style={{ marginTop: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 10 }}>
+                Chờ bạn bè nhập mã <strong className="mono">{room.roomCode}</strong> hoặc gọi AI đấu ngay:
               </div>
               {isHost && onAddRoomBot && (
                 <div className="btn-row">
@@ -872,8 +874,8 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
                     className="btn btn-primary btn-sm"
                     onClick={() => onAddRoomBot('cpu', botFighterId, botDifficulty)}
                   >
-                    <Bot size={15} />
-                    Đấu Với Máy (CPU)
+                    <Bot size={13} />
+                    Đấu Máy (CPU)
                   </button>
                   <button
                     type="button"
@@ -881,8 +883,8 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
                     className="btn btn-amber btn-sm"
                     onClick={() => onAddRoomBot('challenger', botFighterId, 'hard')}
                   >
-                    <Zap size={15} />
-                    Gọi Challenger (Ranked)
+                    <Zap size={13} />
+                    Gọi Challenger (Elo)
                   </button>
                 </div>
               )}
@@ -891,150 +893,231 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
         </div>
       </div>
 
-      {/* Netplay Gate & Controls */}
-      <div className="grid-2" style={{ marginBottom: 18 }}>
-        <div className="panel">
-          <div className="panel-header">
+      {/* Embedded 60 FPS Room Kumite Arena — Placed Immediately Below VS Plaque */}
+      {roomKumiteActive && (
+        <section className="kumite-stage" aria-label="Sàn đấu phòng 60 FPS">
+          <div className="matchup-bar">
+            <div className="btn-row">
+              <Swords size={15} style={{ color: 'var(--accent-crimson)' }} />
+              <select
+                id="room-kumite-p1-select"
+                className="select-compact"
+                aria-label="Đấu sĩ P1"
+                value={p1FighterId}
+                onChange={(e) => setP1FighterId(e.target.value)}
+              >
+                {gameFighters.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    P1: {f.name} ({f.beast})
+                  </option>
+                ))}
+              </select>
+              <span className="vs-emblem">VS</span>
+              <span className="tag mono">{getKumiteFighter(botFighterId)?.name}</span>
+              {isChallengerBot && (
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    fontSize: 11.5,
+                    color: 'var(--text-secondary)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={local2pMode}
+                    onChange={(e) => setLocal2pMode(e.target.checked)}
+                  />
+                  <span>2P Chung Phím</span>
+                </label>
+              )}
+            </div>
+
+            <div className="btn-row">
+              <span className="tag ok mono">{kumiteFps} FPS</span>
+              <span className="tag warn mono">{transportLabel}</span>
+              <button
+                type="button"
+                id="btn-room-rematch"
+                className="btn btn-sm"
+                onClick={() => {
+                  setMatchEpoch((n) => n + 1);
+                  if (isHost && isBotGuest && onAddRoomBot) {
+                    onAddRoomBot(isChallengerBot ? 'challenger' : 'cpu', botFighterId, botDifficulty);
+                  }
+                }}
+              >
+                <RotateCcw size={12} />
+                Đấu Lại
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setKumiteMuted((m) => !m)}
+                title="Âm thanh"
+              >
+                {kumiteMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ position: 'relative' }}>
+            <Kumite3DArenaCanvas
+              ref={arena3dRef}
+              canvasId="room-kumite-canvas"
+              onOpenModelManager={() => setShowModelModal(true)}
+            />
+
+            {matchResultBanner && (
+              <div className="victory-overlay">
+                <Trophy size={30} style={{ color: 'var(--accent-amber)' }} />
+                <div className="victory-title">
+                  {matchResultBanner.winnerSlot === 1
+                    ? `${matchResultBanner.p1Name} WINS`
+                    : `${matchResultBanner.p2Name} WINS`}
+                </div>
+                <div className="mono" style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>
+                  Tỷ số: {matchResultBanner.p1Wins} – {matchResultBanner.p2Wins}
+                  {isChallengerBot
+                    ? ' • Đã cập nhật Elo Challenger'
+                    : isBotGuest
+                    ? ' • Đấu tập CPU'
+                    : ' • Đã cập nhật Elo'}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setMatchEpoch((n) => n + 1);
+                    if (isHost && isBotGuest && onAddRoomBot) {
+                      onAddRoomBot(
+                        isChallengerBot ? 'challenger' : 'cpu',
+                        botFighterId,
+                        botDifficulty
+                      );
+                    }
+                  }}
+                >
+                  Tái Đấu
+                </button>
+              </div>
+            )}
+          </div>
+
+          <details className="classic-details" style={{ border: 0, borderTop: '1px solid var(--border-subtle)' }}>
+            <summary>Phím Cảm Ứng Trong Phòng (WASD + Z/X/C/Q/V)</summary>
+            <div className="pad-grid">
+              {(
+                [
+                  ['left', '← Lùi'],
+                  ['right', '→ Tiến'],
+                  ['up', '↑ Nhảy'],
+                  ['down', '↓ Ngồi'],
+                  ['punch', 'Đấm (Z)'],
+                  ['kick', 'Đá (X)'],
+                  ['beast', 'Hóa Thú (C)'],
+                  ['guard', 'Thủ / Vật (Q)'],
+                  ['drive', 'Beast Drive (V)'],
+                ] as Array<[keyof ButtonMap, string]>
+              ).map(([btnKey, label]) => (
+                <button
+                  key={btnKey}
+                  type="button"
+                  className="btn btn-sm"
+                  onMouseDown={() => setKumiteTouchBtn(btnKey, true)}
+                  onMouseUp={() => setKumiteTouchBtn(btnKey, false)}
+                  onMouseLeave={() => setKumiteTouchBtn(btnKey, false)}
+                  onTouchStart={(e) => {
+                    e.preventDefault();
+                    setKumiteTouchBtn(btnKey, true);
+                  }}
+                  onTouchEnd={() => setKumiteTouchBtn(btnKey, false)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
+        </section>
+      )}
+
+      {/* Netplay Gate & Chat */}
+      <div className="grid-2">
+        <div className="panel stack-sm">
+          <div className="panel-header" style={{ marginBottom: 4 }}>
             <h3 className="panel-title">
-              <ShieldCheck size={17} style={{ color: 'var(--accent-amber)' }} />
-              Netplay Gate &amp; Đồng Bộ Mod
+              <ShieldCheck size={15} style={{ color: 'var(--accent-amber)' }} />
+              Đồng Bộ Đĩa &amp; Mod
             </h3>
             {room.guestId && (
               <span className={`tag ${room.guestDiscMatched ? 'ok' : 'danger'}`}>
-                {room.guestDiscMatched ? 'Khớp Đĩa 100%' : 'Bị Chặn Đồng Bộ'}
+                {room.guestDiscMatched ? 'Khớp 100%' : 'Lệch Đĩa'}
               </span>
             )}
           </div>
 
-          <div className={`alert-banner ${room.guestDiscMatched ? 'ok' : 'warn'}`}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {room.guestDiscMatched ? <CheckCircle2 size={16} /> : <ShieldAlert size={16} />}
+          <div className={`alert-banner ${room.guestDiscMatched ? 'ok' : 'warn'}`} style={{ marginBottom: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              {room.guestDiscMatched ? <CheckCircle2 size={14} /> : <ShieldAlert size={14} />}
               <span>{room.gateReason}</span>
             </div>
           </div>
 
           {isGuest && (
-            <div style={{ marginBottom: 14 }}>
-              <div className="spec-label" style={{ marginBottom: 6 }}>
-                Đối chiếu đĩa P2 của bạn với Host ({room.discSerial} • {room.discRegion})
-              </div>
-              <div className="btn-row">
-                {verifiedDiscs.map((vd) => (
-                  <button
-                    key={`${vd.serial}-${vd.fingerprint}`}
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => onSyncGuestDisc(vd)}
-                  >
-                    Dùng {vd.serial} ({vd.region})
-                  </button>
-                ))}
+            <div className="btn-row">
+              {verifiedDiscs.map((vd) => (
                 <button
+                  key={`${vd.serial}-${vd.fingerprint}`}
                   type="button"
-                  className="btn btn-sm btn-amber"
-                  onClick={() => guestFileInputRef.current?.click()}
+                  className="btn btn-sm"
+                  onClick={() => onSyncGuestDisc(vd)}
                 >
-                  <Upload size={13} />
-                  Chọn File Đĩa Từ Máy
+                  Dùng {vd.serial} ({vd.region})
                 </button>
-                <input
-                  ref={guestFileInputRef}
-                  type="file"
-                  accept=".bin,.iso,.gcm,.xiso,.xbe"
-                  style={{ display: 'none' }}
-                  onChange={(e) => handleGuestDiscUpload(e.target.files?.[0])}
-                />
-              </div>
+              ))}
+              <button
+                type="button"
+                className="btn btn-sm btn-amber"
+                onClick={() => guestFileInputRef.current?.click()}
+              >
+                <Upload size={12} />
+                Chọn File Đĩa P2
+              </button>
+              <input
+                ref={guestFileInputRef}
+                type="file"
+                accept=".bin,.iso,.gcm,.xiso,.xbe"
+                style={{ display: 'none' }}
+                onChange={(e) => handleGuestDiscUpload(e.target.files?.[0])}
+              />
             </div>
           )}
 
-          <div className="field">
-            <label>Kế hoạch Mod Chủ Phòng (Áp dụng đồng nhất cho cả 2 máy)</label>
-            <div className="tag-list">
-              {room.effectiveModPlan.length > 0 ? (
-                room.effectiveModPlan.map((m) => (
-                  <span key={m} className="tag ok mono">
-                    {m}
-                  </span>
-                ))
-              ) : (
-                <span className="tag">Chế độ Nguyên Bản (Vanilla)</span>
-              )}
-              {room.strippedMods.map((m) => (
-                <span key={m} className="tag danger mono">
-                  Đã chặn khi Netplay: {m}
+          <div className="tag-list">
+            {room.effectiveModPlan.length > 0 ? (
+              room.effectiveModPlan.map((m) => (
+                <span key={m} className="tag ok mono">
+                  {m}
                 </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="btn-row" style={{ marginTop: 16 }}>
-            {(isHost || isGuest) && (
-              <button
-                type="button"
-                id="btn-toggle-ready"
-                className={`btn ${(isHost ? room.hostReady : room.guestReady) ? 'btn-emerald' : 'btn-amber'}`}
-                disabled={isGuest && !room.guestDiscMatched}
-                onClick={onToggleReady}
-              >
-                {(isHost ? room.hostReady : room.guestReady) ? 'Hủy Sẵn Sàng' : 'Sẵn Sàng Thi Đấu'}
-              </button>
+              ))
+            ) : (
+              <span className="tag">Nguyên Bản (Vanilla)</span>
             )}
-
-            {isHost && (
-              <button
-                type="button"
-                id="btn-start-match"
-                className="btn btn-primary"
-                disabled={!(room.hostReady && room.guestReady && room.guestDiscMatched)}
-                onClick={onStartMatch}
-              >
-                <Play size={15} />
-                {room.status === 'playing' ? 'Trận Đấu Đang Diễn Ra' : 'Bắt Đầu Trận Đấu'}
-              </button>
-            )}
-
-            {isHost && !room.guestId && onAddRoomBot && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => onAddRoomBot('cpu', botFighterId, botDifficulty)}
-                >
-                  <Bot size={15} />
-                  Đấu Với Máy Ngay
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-amber"
-                  onClick={() => onAddRoomBot('challenger', botFighterId, 'hard')}
-                >
-                  <Zap size={15} />
-                  Gọi Challenger Ngay
-                </button>
-              </>
-            )}
-
-            {room.guestId && (
-              <button
-                type="button"
-                id="btn-open-report-score"
-                className="btn"
-                onClick={() => setShowReportModal(true)}
-              >
-                <Trophy size={14} />
-                Báo Tỷ Số &amp; Tính Elo
-              </button>
-            )}
+            {room.strippedMods.map((m) => (
+              <span key={m} className="tag danger mono">
+                Đã tắt: {m}
+              </span>
+            ))}
           </div>
         </div>
 
-        {/* Room Chat */}
         <div className="panel">
           <div className="panel-header">
-            <h3 className="panel-title">Kênh Chat Phòng Đấu</h3>
+            <h3 className="panel-title">Chat Phòng</h3>
             <span className="tag">
-              <Radio size={12} /> {transportLabel}
+              <Radio size={11} /> {transportLabel}
             </span>
           </div>
 
@@ -1051,7 +1134,7 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
           </div>
 
           <form
-            style={{ display: 'flex', gap: 8 }}
+            style={{ display: 'flex', gap: 6 }}
             onSubmit={(e) => {
               e.preventDefault();
               if (!chatInput.trim()) return;
@@ -1063,209 +1146,18 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
               type="text"
               className="input"
               maxLength={400}
-              placeholder="Nhắn tin với đối thủ (VD: Chọn sàn đấu, kiểm tra ping)..."
+              placeholder="Nhắn tin với đối thủ..."
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
             />
             <button type="submit" className="btn btn-primary">
-              <Send size={14} />
+              <Send size={13} />
             </button>
           </form>
         </div>
       </div>
 
-      {/* Embedded 60 FPS Room Kumite Arena (VS CPU / Challenger / Quick Play) */}
-      {roomKumiteActive && (
-        <div className="panel" style={{ marginBottom: 18 }}>
-          <div className="panel-header">
-            <div>
-              <h3 className="panel-title">
-                <Swords size={17} style={{ color: 'var(--accent-crimson)' }} />
-                {isChallengerBot
-                  ? 'Đấu Trường Challenger Trong Phòng (60 FPS • Ranked Elo)'
-                  : isBotGuest
-                  ? 'Đấu Trường VS Máy Trong Phòng (CPU AI 60 FPS • Trong Lúc Chờ Bạn)'
-                  : 'Đấu Trường Trực Tuyến 60 FPS'}
-              </h3>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                {game.title} • {gameFighters.length} đấu sĩ hợp chuẩn phần này • WASD + Z/X/C/Q/V (hoặc Tay cầm / Nút cảm ứng)
-              </div>
-            </div>
-            <div className="btn-row">
-              <span className="tag ok mono">{kumiteFps} FPS</span>
-              <span className="tag mono">Tường Phá Hủy • Ring Out • Beast Drive</span>
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
-              gap: 10,
-              alignItems: 'end',
-              marginBottom: 12,
-            }}
-          >
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="room-kumite-p1-select">Đấu sĩ của bạn (P1)</label>
-              <select
-                id="room-kumite-p1-select"
-                className="select"
-                value={p1FighterId}
-                onChange={(e) => setP1FighterId(e.target.value)}
-              >
-                {gameFighters.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} ({f.beast} • {f.era})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {isChallengerBot && (
-              <label className="mod-item" style={{ padding: '7px 10px' }}>
-                <span className="mod-left" style={{ fontSize: 12 }}>
-                  <input
-                    type="checkbox"
-                    checked={local2pMode}
-                    onChange={(e) => setLocal2pMode(e.target.checked)}
-                  />
-                  <span>Chế độ 2P Chung Bàn Phím (Mũi tên + 1/2/3/0/4)</span>
-                </span>
-              </label>
-            )}
-
-            <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                id="btn-room-rematch"
-                className="btn btn-sm"
-                onClick={() => {
-                  setMatchEpoch((n) => n + 1);
-                  if (isHost && isBotGuest && onAddRoomBot) {
-                    onAddRoomBot(isChallengerBot ? 'challenger' : 'cpu', botFighterId, botDifficulty);
-                  }
-                }}
-              >
-                <RotateCcw size={14} />
-                Đấu Lại (BO3)
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setKumiteMuted((m) => !m)}
-                title="Bật/Tắt âm thanh"
-              >
-                {kumiteMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-              </button>
-            </div>
-          </div>
-
-          <div className="arena-frame-box">
-            <div className="arena-hud">
-              <div className="btn-row">
-                <span className="tag ok mono">{kumiteFps} FPS</span>
-                <span className="tag warn mono">{transportLabel}</span>
-              </div>
-              <span className="tag mono">
-                {getKumiteFighter(p1FighterId)?.name} vs {getKumiteFighter(botFighterId)?.name}
-              </span>
-            </div>
-
-            <div style={{ position: 'relative' }}>
-              <Kumite3DArenaCanvas
-                ref={arena3dRef}
-                canvasId="room-kumite-canvas"
-                onOpenModelManager={() => setShowModelModal(true)}
-              />
-
-              {matchResultBanner && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    background: 'rgba(10, 8, 8, 0.78)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 12,
-                    padding: 16,
-                    textAlign: 'center',
-                  }}
-                >
-                  <Trophy size={34} style={{ color: 'var(--accent-amber)' }} />
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700 }}>
-                    {matchResultBanner.winnerSlot === 1
-                      ? `${matchResultBanner.p1Name} CHIẾN THẮNG!`
-                      : `${matchResultBanner.p2Name} CHIẾN THẮNG!`}
-                  </div>
-                  <div className="mono" style={{ color: 'var(--text-secondary)' }}>
-                    Tỷ số: {matchResultBanner.p1Wins} – {matchResultBanner.p2Wins}
-                    {isChallengerBot
-                      ? ' (Đã cập nhật điểm Elo Challenger)'
-                      : isBotGuest
-                      ? ' (Đấu tập CPU - Không trừ Elo)'
-                      : ' (Đã cập nhật điểm Elo)'}
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => {
-                      setMatchEpoch((n) => n + 1);
-                      if (isHost && isBotGuest && onAddRoomBot) {
-                        onAddRoomBot(
-                          isChallengerBot ? 'challenger' : 'cpu',
-                          botFighterId,
-                          botDifficulty
-                        );
-                      }
-                    }}
-                  >
-                    Tái Đấu Ngay
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="pad-grid" style={{ justifyContent: 'space-between' }}>
-              <div className="btn-row">
-                {(
-                  [
-                    ['left', '← Lùi (A)'],
-                    ['right', '→ Tiến (D)'],
-                    ['up', '↑ Nhảy (W)'],
-                    ['down', '↓ Ngồi (S)'],
-                    ['punch', 'Đấm (Z)'],
-                    ['kick', 'Đá (X)'],
-                    ['beast', 'Hóa Thú (C)'],
-                    ['guard', 'Thủ / Ném (Q)'],
-                    ['drive', 'Beast Drive (V)'],
-                  ] as Array<[keyof ButtonMap, string]>
-                ).map(([btnKey, label]) => (
-                  <button
-                    key={btnKey}
-                    type="button"
-                    className="btn btn-sm"
-                    onMouseDown={() => setKumiteTouchBtn(btnKey, true)}
-                    onMouseUp={() => setKumiteTouchBtn(btnKey, false)}
-                    onMouseLeave={() => setKumiteTouchBtn(btnKey, false)}
-                    onTouchStart={(e) => {
-                      e.preventDefault();
-                      setKumiteTouchBtn(btnKey, true);
-                    }}
-                    onTouchEnd={() => setKumiteTouchBtn(btnKey, false)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Runtime Arena */}
+      {/* External Runtime Arena (PS1 Wasm or Desktop 60 FPS Tunnel) */}
       {game.browserPlayable && room.runtimeMode === 'browser' ? (
         <BrowserPs1Arena
           game={game}
@@ -1285,47 +1177,48 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
           onOpenReportModal={() => setShowReportModal(true)}
         />
       ) : (
-        <div className="panel">
-          <div className="panel-header">
-            <h3 className="panel-title">
-              <Monitor size={17} style={{ color: 'var(--accent-crimson)' }} />
-              Khởi Chạy Desktop 60 FPS &amp; UDP NAT Relay Tunnel
-            </h3>
-            <span className={`tag ${desktopHealth?.ok ? 'ok' : 'warn'}`}>
-              {desktopHealth?.ok
-                ? `Desktop Bridge Sẵn Sàng (${desktopHealth.discsCount} đĩa)`
-                : 'Desktop Bridge Chưa Kết Nối'}
-            </span>
-          </div>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
-            Đối với <strong>{game.title}</strong>, Desktop Companion tự động mở đường hầm UDP cục
-            bộ <span className="mono">127.0.0.1:7777</span> nối qua WebSocket Relay của máy chủ để
-            chạy bản Native Recomp hoặc Giả lập ở 60 FPS không cần mở port router.
-          </p>
-          <div className="btn-row" style={{ marginBottom: 12 }}>
-            <button type="button" className="btn btn-primary" onClick={handleDesktopLaunch}>
-              <Play size={15} />
-              Kích Hoạt Desktop Launcher Ngay
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                navigator.clipboard?.writeText(cliCommand);
-                setCopiedCli(true);
-                setTimeout(() => setCopiedCli(false), 1800);
-              }}
-            >
-              <Copy size={14} />
-              {copiedCli ? 'Đã chép lệnh CLI' : 'Chép Lệnh Chạy Tay'}
-            </button>
+        <div className="panel stack-sm">
+          <div className="panel-header" style={{ marginBottom: 0 }}>
+            <div>
+              <h3 className="panel-title">
+                <Monitor size={15} style={{ color: 'var(--accent-crimson)' }} />
+                Khởi Chạy Desktop 60Hz ({game.title})
+              </h3>
+              <div className="panel-sub">Đường hầm UDP 127.0.0.1:7777 nối qua WebSocket Relay</div>
+            </div>
+            <div className="btn-row">
+              <span className={`tag ${desktopHealth?.ok ? 'ok' : 'warn'}`}>
+                {desktopHealth?.ok ? 'Đã nối Bridge :19970' : 'Chưa bật Bridge'}
+              </span>
+              <button type="button" className="btn btn-sm btn-primary" onClick={handleDesktopLaunch}>
+                <Play size={13} />
+                Mở Desktop Launcher
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  navigator.clipboard?.writeText(cliCommand);
+                  setCopiedCli(true);
+                  setTimeout(() => setCopiedCli(false), 1800);
+                }}
+              >
+                <Copy size={12} />
+                {copiedCli ? 'Đã copy' : 'Copy CLI'}
+              </button>
+            </div>
           </div>
           {desktopLaunchMsg && (
-            <div className="alert-banner warn" style={{ marginBottom: 10 }}>
+            <div className="alert-banner warn" style={{ marginBottom: 0 }}>
               <span>{desktopLaunchMsg}</span>
             </div>
           )}
-          <div className="code-block">{cliCommand}</div>
+          <details className="classic-details">
+            <summary>Xem Lệnh Khởi Chạy Thủ Công</summary>
+            <div className="classic-details-body">
+              <div className="code-block">{cliCommand}</div>
+            </div>
+          </details>
         </div>
       )}
 
@@ -1334,7 +1227,7 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Cập nhật kết quả trận đấu">
           <div className="modal-card">
             <div className="panel-header">
-              <h3 className="panel-title">Ghi Nhận Tỷ Số &amp; Tính Điểm Elo</h3>
+              <h3 className="panel-title">Báo Tỷ Số &amp; Cập Nhật Elo</h3>
               <button type="button" className="btn btn-sm" onClick={() => setShowReportModal(false)}>
                 Đóng
               </button>
@@ -1377,7 +1270,7 @@ export const RoomArenaView: React.FC<RoomArenaViewProps> = ({
                   setShowReportModal(false);
                 }}
               >
-                Xác Nhận Cập Nhật Elo
+                Lưu Kết Quả
               </button>
             </div>
           </div>

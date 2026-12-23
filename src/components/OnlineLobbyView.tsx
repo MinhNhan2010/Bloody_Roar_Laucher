@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, Lock, Plus, Radio, Swords, Users, Wifi } from 'lucide-react';
+import { KeyRound, Lock, Plus, Users, Wifi } from 'lucide-react';
 import { BLOODY_ROAR_GAMES, ZOANTHROPE_FIGHTERS } from '../../shared/bloodyRoarCatalog.js';
 import { GameCatalogEntry, OnlinePlayer, RoomState } from '../types';
 import { VerifiedDiscInfo } from '../lib/discScanner';
@@ -93,80 +93,69 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
     filterGame === 'all' ? rooms : rooms.filter((r) => r.gameId === filterGame);
 
   return (
-    <div>
-      <div className="panel" style={{ marginBottom: 18 }}>
-        <div className="panel-header" style={{ marginBottom: 0 }}>
-          <div>
-            <h2 className="panel-title">
-              <Swords size={18} style={{ color: 'var(--accent-crimson)' }} />
-              Sảnh Đấu Trực Tuyến (Lobby 5 Phần)
-            </h2>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-              Ghép trận theo đúng mã đĩa &amp; phân vùng (Netplay Gate) • Hỗ trợ WebRTC P2P và NAT Relay
-            </div>
-          </div>
+    <div className="stack-md">
+      <div className="section-bar" style={{ marginBottom: 0 }}>
+        <div className="btn-row">
+          <select
+            className="select-compact"
+            aria-label="Lọc theo phần game"
+            value={filterGame}
+            onChange={(e) => setFilterGame(e.target.value)}
+          >
+            <option value="all">Tất cả 5 phần ({rooms.length} phòng)</option>
+            {games.map((g) => (
+              <option key={g.id} value={g.id}>
+                Phần {g.order}: {g.title}
+              </option>
+            ))}
+          </select>
+        </div>
 
-          <div className="btn-row">
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input
-                id="join-code-input"
-                type="text"
-                className="input mono"
-                style={{ width: 150, textTransform: 'uppercase' }}
-                maxLength={8}
-                placeholder="Mã mời 6 ký tự"
-                value={inviteCodeInput}
-                onChange={(e) => setInviteCodeInput(e.target.value.toUpperCase())}
-              />
-              <button
-                type="button"
-                id="btn-join-by-code"
-                className="btn"
-                disabled={inviteCodeInput.trim().length < 4}
-                onClick={() => onJoinRoom('', inviteCodeInput.trim())}
-              >
-                <KeyRound size={14} />
-                Vào Bằng Mã
-              </button>
-            </div>
+        <div className="btn-row">
+          <input
+            id="join-code-input"
+            type="text"
+            className="input mono"
+            style={{ width: 132, height: 32, padding: '0 9px', textTransform: 'uppercase' }}
+            maxLength={8}
+            placeholder="Mã phòng"
+            value={inviteCodeInput}
+            onChange={(e) => setInviteCodeInput(e.target.value.toUpperCase())}
+          />
+          <button
+            type="button"
+            id="btn-join-by-code"
+            className="btn"
+            disabled={inviteCodeInput.trim().length < 4}
+            onClick={() => onJoinRoom('', inviteCodeInput.trim())}
+          >
+            <KeyRound size={13} />
+            Vào Mã
+          </button>
 
-            <button
-              type="button"
-              id="btn-open-create-room"
-              className="btn btn-primary"
-              onClick={() => setShowCreateModal(true)}
-            >
-              <Plus size={15} />
-              Tạo Phòng Đấu
-            </button>
-          </div>
+          <button
+            type="button"
+            id="btn-open-create-room"
+            className="btn btn-primary"
+            onClick={() => setShowCreateModal(true)}
+          >
+            <Plus size={14} />
+            Tạo Phòng
+          </button>
         </div>
       </div>
 
       <div className="grid-2">
-        {/* Left: Rooms */}
+        {/* Left: Open Rooms */}
         <div className="panel">
           <div className="panel-header">
-            <h3 className="panel-title">Phòng Đang Mở ({filteredRooms.length})</h3>
-            <select
-              className="select"
-              style={{ width: 'auto', minWidth: 180 }}
-              value={filterGame}
-              onChange={(e) => setFilterGame(e.target.value)}
-            >
-              <option value="all">Tất cả 5 phần Bloody Roar</option>
-              {games.map((g) => (
-                <option key={g.id} value={g.id}>
-                  Phần {g.order}: {g.title}
-                </option>
-              ))}
-            </select>
+            <h2 className="panel-title">Phòng Đang Mở ({filteredRooms.length})</h2>
+            <span className="tag mono">WebRTC P2P • NAT Relay</span>
           </div>
 
           {filteredRooms.length === 0 ? (
-            <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-              Chưa có phòng đấu nào mở cho bộ lọc này. Hãy bấm <strong>Tạo Phòng Đấu</strong> để mở
-              bàn thách đấu đầu tiên!
+            <div style={{ padding: '28px 12px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              Chưa có phòng đấu nào đang mở. Nhấn <strong>Tạo Phòng</strong> để mở bàn thách đấu.
             </div>
           ) : (
             <div className="room-list">
@@ -177,18 +166,18 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                   <div key={room.id} className="room-card">
                     <div className="room-card-top">
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: 15 }}>{room.title}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                          {game.title} • Chủ phòng: <strong>{room.hostName}</strong>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>{room.title}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                          {game.title} • Host: <strong>{room.hostName}</strong>
                         </div>
                       </div>
                       {room.isPublic ? (
                         <span className={`tag ${hasSeat ? 'ok' : 'warn'}`}>
-                          {hasSeat ? '1/2 Chờ đối thủ' : '2/2 Đang đấu'}
+                          {hasSeat ? '1/2 Chờ' : '2/2 Đầy'}
                         </span>
                       ) : (
                         <span className="tag warn">
-                          <Lock size={11} /> Riêng tư
+                          <Lock size={10} /> Riêng tư
                         </span>
                       )}
                     </div>
@@ -198,11 +187,11 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                         {room.discSerial} ({room.discRegion})
                       </span>
                       <span className="tag">
-                        {room.runtimeMode === 'browser' ? 'Trình duyệt Wasm' : 'Desktop 60 FPS'}
+                        {room.runtimeMode === 'browser' ? 'Web PS1' : 'Desktop 60Hz'}
                       </span>
                       {room.hostPingMs !== null && (
                         <span className="tag mono">
-                          <Wifi size={11} /> {room.hostPingMs} ms
+                          <Wifi size={10} /> {room.hostPingMs}ms
                         </span>
                       )}
                     </div>
@@ -213,7 +202,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                       disabled={!hasSeat}
                       onClick={() => onJoinRoom(room.id, room.roomCode)}
                     >
-                      {hasSeat ? 'Vào Ghế P2 & Đối Chiếu Đĩa' : 'Phòng Đã Đủ Người'}
+                      {hasSeat ? 'Vào Ghế P2' : 'Đang Thi Đấu'}
                     </button>
                   </div>
                 );
@@ -222,55 +211,37 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
           )}
         </div>
 
-        {/* Right: Online Fighters Roster */}
+        {/* Right: Online Fighters */}
         <div className="panel">
           <div className="panel-header">
-            <h3 className="panel-title">
-              <Users size={17} style={{ color: 'var(--accent-amber)' }} />
-              Đấu Sĩ Đang Online ({onlinePlayers.length})
-            </h3>
+            <h2 className="panel-title">
+              <Users size={15} style={{ color: 'var(--accent-amber)' }} />
+              Đấu Sĩ Online ({onlinePlayers.length})
+            </h2>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="stack-sm">
             {onlinePlayers.map((p) => {
               const fighter = ZOANTHROPE_FIGHTERS.find((f) => f.id === p.favoriteFighter);
               return (
-                <div
-                  key={p.sessionId}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    padding: '9px 11px',
-                    background: 'var(--bg-input)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--radius-sm)',
-                  }}
-                >
+                <div key={p.sessionId} className="list-row">
                   <div>
                     <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span className="dot online" />
                       {p.callsign}
-                      {p.desktopConnected && (
-                        <span className="tag ok" style={{ padding: '1px 6px', fontSize: 10 }}>
-                          Desktop
-                        </span>
-                      )}
+                      {p.desktopConnected && <span className="tag ok">Desktop</span>}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {fighter ? `${fighter.name} (${fighter.beast})` : p.favoriteFighter} •{' '}
-                      {p.activity === 'vs-cpu' ? 'Đang đánh với Máy' : p.region}
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                      {fighter ? `${fighter.name} (${fighter.beast})` : p.favoriteFighter} • {p.region}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ textAlign: 'right' }}>
-                      <div className="mono" style={{ fontWeight: 700, color: 'var(--accent-amber)' }}>
-                        {p.elo} Elo
+                      <div className="mono" style={{ fontWeight: 700, color: 'var(--accent-amber)', fontSize: 12 }}>
+                        {p.elo}
                       </div>
-                      <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                        <Radio size={10} style={{ verticalAlign: 'middle', marginRight: 3 }} />
-                        {p.pingMs ?? '--'} ms
+                      <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                        {p.pingMs ?? '--'}ms
                       </div>
                     </div>
                     {p.sessionId !== sessionId && p.acceptingChallenges !== false && (
@@ -279,7 +250,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                         className="btn btn-sm btn-primary"
                         onClick={() => onChallengePlayer(p.sessionId)}
                       >
-                        Thách Đấu!
+                        Thách Đấu
                       </button>
                     )}
                   </div>
@@ -295,7 +266,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Tạo phòng đấu mới">
           <form className="modal-card" onSubmit={handleSubmitCreate}>
             <div className="panel-header">
-              <h3 className="panel-title">Mở Phòng Đấu Online</h3>
+              <h3 className="panel-title">Tạo Phòng Đấu Online</h3>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -306,7 +277,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="room-game-select">Chọn phần game (1–5)</label>
+              <label htmlFor="room-game-select">Phần game</label>
               <select
                 id="room-game-select"
                 className="select"
@@ -322,7 +293,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="room-serial-select">Phân vùng &amp; Mã Đĩa Chủ Phòng (Netplay Gate)</label>
+              <label htmlFor="room-serial-select">Mã Đĩa &amp; Phân Vùng</label>
               <select
                 id="room-serial-select"
                 className="select"
@@ -335,7 +306,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                   );
                   return (
                     <option key={d.serial} value={d.serial}>
-                      {d.serial} • {d.region} ({d.platform}){owned ? ' [Đã xác thực trên máy]' : ''}
+                      {d.serial} • {d.region} ({d.platform}){owned ? ' [Đã có đĩa]' : ''}
                     </option>
                   );
                 })}
@@ -343,20 +314,20 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
             </div>
 
             <div className="field">
-              <label htmlFor="room-title-input">Tên phòng đấu</label>
+              <label htmlFor="room-title-input">Tên phòng</label>
               <input
                 id="room-title-input"
                 type="text"
                 className="input"
                 maxLength={48}
-                placeholder={`VD: FT3 ${activeFormGame.title} giao lưu`}
+                placeholder={`VD: FT3 ${activeFormGame.title}`}
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
               />
             </div>
 
             <div className="field">
-              <label htmlFor="room-runtime-select">Chế độ chạy trận đấu</label>
+              <label htmlFor="room-runtime-select">Chế độ chạy</label>
               <select
                 id="room-runtime-select"
                 className="select"
@@ -364,22 +335,20 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                 onChange={(e) => setFormRuntime(e.target.value as 'browser' | 'desktop')}
               >
                 {activeFormGame.browserPlayable && (
-                  <option value="browser">Chơi ngay trên trình duyệt (PS1 Wasm + WebRTC/Relay)</option>
+                  <option value="browser">Trình duyệt (PS1 Wasm + WebRTC/Relay)</option>
                 )}
-                <option value="desktop">
-                  Desktop Companion 60 FPS (Native Recomp / Emulator + UDP Tunnel)
-                </option>
+                <option value="desktop">Desktop 60Hz (Native Recomp / Giả lập)</option>
               </select>
             </div>
 
-            <label className="mod-item" style={{ marginBottom: 16 }}>
+            <label className="mod-item" style={{ marginBottom: 14 }}>
               <span className="mod-left">
                 <input
                   type="checkbox"
                   checked={formPublic}
                   onChange={(e) => setFormPublic(e.target.checked)}
                 />
-                <span>Hiển thị công khai tại Sảnh Đấu (tắt để tạo phòng riêng chỉ vào bằng Mã Mời)</span>
+                <span>Phòng công khai tại sảnh</span>
               </span>
             </label>
 
@@ -388,7 +357,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                 Hủy
               </button>
               <button type="submit" id="btn-submit-create-room" className="btn btn-primary">
-                Xác Nhận Mở Phòng
+                Mở Phòng
               </button>
             </div>
           </form>
